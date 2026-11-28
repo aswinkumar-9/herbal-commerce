@@ -99,12 +99,14 @@ export const salesExportQuerySchema = withRules(
 );
 export type SalesExportQuery = z.infer<typeof salesExportQuerySchema>;
 
-// A download of the customers, orders or stock report (part 15F).
-export const TAB_FORMATS = ['csv'] as const;
+// A download of the customers, orders or stock report (part 15F): CSV
+// files or a PDF.
+export const TAB_FORMATS = ['csv', 'pdf'] as const;
+export type TabFormat = (typeof TAB_FORMATS)[number];
 export const tabExportQuerySchema = withRules(
   z.object({
     ...queryFields,
-    format: z.enum(TAB_FORMATS, 'Choose a file type: csv'),
+    format: z.enum(TAB_FORMATS, 'Choose a file type: csv or pdf'),
   }),
 );
 export type TabExportQuery = z.infer<typeof tabExportQuerySchema>;

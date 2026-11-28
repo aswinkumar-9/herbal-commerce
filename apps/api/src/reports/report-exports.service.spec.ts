@@ -105,6 +105,21 @@ const CUSTOMERS = {
     },
   ],
 };
+const NO_ORDERS = {
+  placed: 0,
+  paid: 0,
+  waitingForPayment: 0,
+  toPack: 0,
+  toShip: 0,
+  onTheWay: 0,
+  delivered: 0,
+  expired: 0,
+  cancelled: 0,
+  customerCancelledUnpaid: 0,
+  customerCancelledPaid: 0,
+  staffCancelledUnpaid: 0,
+  staffCancelledPaid: 0,
+};
 const WAITING = { orders: 0, since: null };
 const NO_REFUNDS = { refunds: 0, rupees: 0, since: null };
 const ORDERS = {
@@ -486,4 +501,40 @@ describe('ReportExportsService, the tabs', () => {
       'never narrows',
     );
   });
+
+  it.each([
+    ['customers', 'Customers report', ''],
+    ['orders', 'Orders report', ''],
+    ['stock', 'Stock report', '-narrowed'],
+  ] as const)(
+    'makes the %s report as a PDF, named for its period, audited',
+    async (name, title, narrowed) => {
+      const { exports, ordersReport, audit, prisma } = setup();
+      ordersReport.orders.mockResolvedValue({
+        ...ORDERS,
+        totals: NO_ORDERS,
+        previousTotals: NO_ORDERS,
+      });
+
+      const { fileName, type, file } = await exports[name](PDF, CONTEXT, NOW);
+      expect(fileName).toBe(
+        `herbal-commerce-${name}-2026-11-20-to-2026-11-21${narrowed}.pdf`,
+      );
+      expect(type).toBe('application/pdf');
+      expect(file.subarray(0, 5).toString()).toBe('%PDF-');
+      expect(file.toString('latin1')).toContain(
+        `(${title}, 20 Nov 2026 to 21 Nov 2026`,
+      );
+      expect(audit.record).toHaveBeenCalledWith(prisma, {
+        ...CONTEXT,
+        action: `report.${name}_exported`,
+        targetType: 'report',
+        after: {
+          format: 'pdf',
+          from: '2026-11-20',
+          to: '2026-11-21',
+        },
+      });
+    },
+  );
 });

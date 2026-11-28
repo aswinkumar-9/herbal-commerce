@@ -18,6 +18,7 @@ import type {
   SalesExportQuery,
   SalesFormat,
   TabExportQuery,
+  TabFormat,
 } from './reports.schemas';
 import { salesPdf } from './sales-pdf';
 import type { Period, SalesFilters } from './sales-report.service';
@@ -25,6 +26,7 @@ import { MAX_REGISTER_LINES, SalesReportService } from './sales-report.service';
 import { figuresOf, salesTables, summaryTable } from './sales-tables';
 import { salesWorkbook, XLSX_TYPE } from './sales-workbook';
 import { StockReportService } from './stock-report.service';
+import { customersPdf, ordersPdf, stockPdf } from './tab-pdf';
 import { customersTables, ordersTables, stockTables } from './tab-tables';
 
 export const TOO_MANY_LINES = `More than ${MAX_REGISTER_LINES.toLocaleString('en-IN')} lines were sold or refunded in this period: download a shorter one`;
@@ -44,6 +46,13 @@ const SALES_FILES: Record<
   csv: { extension: 'zip', type: ZIP_TYPE },
   pdf: { extension: 'pdf', type: PDF_TYPE },
 };
+
+// The other reports' files.
+const TAB_FILES: Record<TabFormat, { extension: 'zip' | 'pdf'; type: string }> =
+  {
+    csv: { extension: 'zip', type: ZIP_TYPE },
+    pdf: { extension: 'pdf', type: PDF_TYPE },
+  };
 
 // The zip's note: what the download is, then how its files read.
 function aboutLines(about: About): string[] {
@@ -75,7 +84,8 @@ const readLive = (readAt: Date) => ({
 
 // The reports as files, for Super Users (part 15D, ADR 0047; part 15F):
 // the sales report as an Excel workbook, as CSV files or as a PDF, and the
-// customers, orders and stock reports as CSV files. Each download is
+// customers, orders and stock reports as CSV files or as a PDF. Each
+// download is
 // written to the audit log: a file can be passed on, so who took a copy,
 // of what, is kept. No file names a customer.
 @Injectable()
@@ -187,23 +197,23 @@ export class ReportExportsService {
     now: Date = new Date(),
   ): Promise<ExportFile> {
     const report = await this.customersReport.customers(query);
-    const file = await csvZip(
-      aboutLines({
-        title: 'Customers report',
-        period: periodName(report.period),
-        comparedWith: periodName(report.previousPeriod),
-        filters: report.filters,
-        asOf: figuresAsOf(report.refreshedAt),
-        preparedAt: now,
-        preparedBy: await this.preparedBy(context),
-        notes: [
-          'Customers are counted from their payments, in India’s days: new ones paid for the first time ever, returning ones had paid before.',
-          'Customers’ names and emails are not in this download: they are on the Sales page only.',
-        ],
-      }),
-      customersTables(report),
-      now,
-    );
+    const about: About = {
+      title: 'Customers report',
+      period: periodName(report.period),
+      comparedWith: periodName(report.previousPeriod),
+      filters: report.filters,
+      asOf: figuresAsOf(report.refreshedAt),
+      preparedAt: now,
+      preparedBy: await this.preparedBy(context),
+      notes: [
+        'Customers are counted from their payments, in India’s days: new ones paid for the first time ever, returning ones had paid before.',
+        'Customers’ names and emails are not in this download: they are on the Sales page only.',
+      ],
+    };
+    const file =
+      query.format === 'pdf'
+        ? await customersPdf(report, about)
+        : await csvZip(aboutLines(about), customersTables(report), now);
     return this.recorded(context, 'customers', query, report, file);
   }
 
@@ -213,23 +223,23 @@ export class ReportExportsService {
     now: Date = new Date(),
   ): Promise<ExportFile> {
     const report = await this.ordersReport.orders(query, now);
-    const file = await csvZip(
-      aboutLines({
-        title: 'Orders report',
-        period: periodName(report.period),
-        comparedWith: periodName(report.previousPeriod),
-        filters: report.filters,
-        asOf: readLive(report.readAt),
-        preparedAt: now,
-        preparedBy: await this.preparedBy(context),
-        notes: [
-          'What waits now is now, whatever the period.',
-          'The orders placed in the period are counted on their day in India, at the step each is at now.',
-        ],
-      }),
-      ordersTables(report),
-      now,
-    );
+    const about: About = {
+      title: 'Orders report',
+      period: periodName(report.period),
+      comparedWith: periodName(report.previousPeriod),
+      filters: report.filters,
+      asOf: readLive(report.readAt),
+      preparedAt: now,
+      preparedBy: await this.preparedBy(context),
+      notes: [
+        'What waits now is now, whatever the period.',
+        'The orders placed in the period are counted on their day in India, at the step each is at now.',
+      ],
+    };
+    const file =
+      query.format === 'pdf'
+        ? await ordersPdf(report, about)
+        : await csvZip(aboutLines(about), ordersTables(report), now);
     return this.recorded(context, 'orders', query, report, file);
   }
 
@@ -241,27 +251,27 @@ export class ReportExportsService {
     const report = await this.stockReport.stock(query, now);
     const placed =
       report.filters.state !== null || report.filters.method !== null;
-    const file = await csvZip(
-      aboutLines({
-        title: 'Stock report',
-        period: `${periodName(report.period)}, for the rate of sale over its ${report.rateDays} days up to today`,
-        comparedWith: null,
-        filters: report.filters,
-        asOf: readLive(report.readAt),
-        preparedAt: now,
-        preparedBy: await this.preparedBy(context),
-        notes: [
-          'The stock is as it is now; the period gives only each pack size’s rate of sale.',
-          ...(placed
-            ? [
-                'A state or a way of paying never narrows the stock: the shop keeps one store for all.',
-              ]
-            : []),
-        ],
-      }),
-      stockTables(report),
-      now,
-    );
+    const about: About = {
+      title: 'Stock report',
+      period: `${periodName(report.period)}, for the rate of sale over its ${report.rateDays} days up to today`,
+      comparedWith: null,
+      filters: report.filters,
+      asOf: readLive(report.readAt),
+      preparedAt: now,
+      preparedBy: await this.preparedBy(context),
+      notes: [
+        'The stock is as it is now; the period gives only each pack size’s rate of sale.',
+        ...(placed
+          ? [
+              'A state or a way of paying never narrows the stock: the shop keeps one store for all.',
+            ]
+          : []),
+      ],
+    };
+    const file =
+      query.format === 'pdf'
+        ? await stockPdf(report, about)
+        : await csvZip(aboutLines(about), stockTables(report), now);
     return this.recorded(context, 'stock', query, report, file);
   }
 
@@ -284,9 +294,10 @@ export class ReportExportsService {
     file: Buffer,
   ): Promise<ExportFile> {
     await this.record(context, `report.${name}_exported`, query, {});
+    const { extension, type } = TAB_FILES[query.format];
     return {
-      fileName: reportFileName(name, report.period, report.filters, 'zip'),
-      type: ZIP_TYPE,
+      fileName: reportFileName(name, report.period, report.filters, extension),
+      type,
       file,
     };
   }

@@ -1,6 +1,6 @@
 # API specification
 
-Status: **Draft v0.44.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
+Status: **Draft v0.45.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
 
 Base path: `/v1` for business endpoints. Health endpoints are unversioned. Image files are served at `/media` (see "Image files").
 
@@ -3107,16 +3107,21 @@ Response `200`:
 
 ### GET `/v1/staff/reports/customers/export`, `/orders/export` and `/stock/export`
 
-The Customers, Orders and Stock reports as CSV files in a zip (since part 15F, the owner's choice on 2026-11-28). Needs a **Super User's** staff access token. Takes the same parameters as the report, with the same rules and errors, and:
+The Customers, Orders and Stock reports as CSV files in a zip or as a PDF (since part 15F, the owner's choice on 2026-11-28). Needs a **Super User's** staff access token. Takes the same parameters as the report, with the same rules and errors, and:
 
 | Parameter | Rules | Meaning |
 |---|---|---|
-| `format` | `csv`, else `Choose a file type: csv` | The CSV files. PDF comes later in part 15F |
+| `format` | `csv` or `pdf`, else `Choose a file type: csv or pdf` | The CSV files, or the PDF |
 
-Response `200`, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="herbal-commerce-customers-2026-11-01-to-2026-11-25.zip"` (`orders` or `stock` in place of `customers`, and `-narrowed` before `.zip` when filtered in any way), `Cache-Control: no-store`. Each zip starts with `00-about.txt`, as the sales report's does: the orders and the stock say when they were read live, and the stock gives the days its rate of sale is taken over and, when a state or a way of paying was chosen, that neither narrows it. Then:
+**As CSV files** (`format=csv`), response `200`, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="herbal-commerce-customers-2026-11-01-to-2026-11-25.zip"` (`orders` or `stock` in place of `customers`, and `-narrowed` before `.zip` when filtered in any way), `Cache-Control: no-store`. Each zip starts with `00-about.txt`, as the sales report's does: the orders and the stock say when they were read live, and the stock gives the days its rate of sale is taken over and, when a state or a way of paying was chosen, that neither narrows it. Then:
 - **customers:** `01-summary.csv`, the five figures of `totals` beside `previousTotals`, the change and the change as a percentage; `02-customers-by-day.csv` (or by week, month, quarter or financial year, as the bars), each bar's day, or its first and last day for a longer bar, its five counts and the period before's. **Never the best customers' names, emails, orders or sales** (the owner's choice, 2026-11-27);
 - **orders:** `01-waiting-now.csv`, each step waiting now with its orders or refunds, their rupees and since when the oldest, in India's time; `02-summary.csv`, the thirteen counts of `totals` beside `previousTotals`; `03-orders-by-day.csv` (or by the bars), each bar's day, or its first and last day for a longer bar, its thirteen counts and the orders placed on the same days of the period before; `04-refunds-by-status.csv` and `05-refunds-by-reason.csv`, each named as the console names it, with its refunds and rupees;
 - **stock:** `01-summary.csv`, the figures of `totals` and `rateDays`; `02-pack-sizes.csv`, each pack size's product, SKU, size, whether on sale, level, low-stock number, packs that may be sold, packs sold in the period, packs sold a day and days of cover (empty when it did not sell); `03-running-out-of-shelf-life.csv`, each batch's product, SKU, size, batch number, expiry, the day it stops selling, the days left, its packs and those likely left over.
+
+**As a PDF** (`format=pdf`), response `200`, `Content-Type: application/pdf`, the same file name ending `.pdf`, `Cache-Control: no-store`. Each reads like its tab of the Sales page (see "PDF files" below):
+- **customers:** the five tiles beside the period before (customers, new, returning, bought more than once, accounts made), a line chart of the customers of each bar over the same days of the period before, then the customers of each bar in full. The tiles are its summary. **Never a customer's name or email**;
+- **orders:** what waits now, each step's count and how long the oldest had waited when the orders were read, the refunds to give back by hand in red; the orders placed beside the period before, a line chart of those placed each bar, where they are now and who cancelled them as bars; the refunds asked for, their count and amount, by how each is now and by why; then the five tables of the CSV files in full;
+- **stock:** the five tiles of the stock now (out of stock and too near expiry in red when there are any), the 10 pack sizes with the fewest days of cover, how many are out of stock or low, and the batches running out of shelf life with what will likely be left; then the pack sizes on sale out of stock or low, those out first, to order more of (in the PDF only), and the two tables of pack sizes and batches of the CSV files. The summary is the tiles.
 
 Each download is written to the audit log as `report.customers_exported`, `report.orders_exported` or `report.stock_exported` (`targetType` `report`, no `targetId`), with `after` holding `format`, `from`, `to`, and any `productId`, `categoryId`, `brandId`, `state` and `method`, before the file is sent.
 
@@ -3133,8 +3138,8 @@ Every CSV file of a report download (since part 15F):
 
 Every PDF of a report download (since part 15F) is made by the API, so it looks the same every time:
 - A4, in Poppins (kept with the API in `apps/api/assets/fonts`, under the SIL Open Font License), in the console's light colours;
-- first, on upright pages, the report's name, its period, the period before, what it is narrowed to, when the figures were last worked out or read, and who prepared it and when; then its tiles and charts; then notes on the figures;
-- then each table in full on landscape pages: its title, a line on reading it and its column names head every page it runs onto; its Total row, when it adds up, comes first, under the column names, so a page break never parts it from them; figures sit to the right, amounts as `₹1,23,456`, below 0 as `−₹428`, shares as `12.5%`, changes as `+12%`; a table of up to 20 rows is kept on one page;
+- first, on upright pages, the report's name, its period, the period before, what it is narrowed to, when the figures were last worked out or read, and who prepared it and when; then its tiles, charts and lists, each list pointing at the page of its table in full; then notes on the figures;
+- then each table in full on landscape pages: its title, a line on reading it and its column names head every page it runs onto; its Total row, when it adds up, comes first, under the column names, so a page break never parts it from them; figures sit to the right, amounts as `₹1,23,456`, below 0 as `−₹428`, shares as `12.5%`, changes as `+12%`; a long text column such as a name shares the width the others leave; a table of up to 31 rows, a month of days, is kept on one page;
 - every page but the first is headed with the report and its period, and every page ends with who prepared it and `Page 2 of 8`;
 - its title, the shop as its author, and when it was prepared are in its document information. It fetches nothing and reads no file while it is made.
 

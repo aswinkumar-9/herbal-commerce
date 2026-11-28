@@ -113,6 +113,35 @@ const sign = (value: number) => (value < 0 ? MINUS : '');
 export const signedRupees = (amount: number) =>
   `${sign(amount)}₹${grouped(amount)}`;
 export const signedCount = (value: number) => `${sign(value)}${grouped(value)}`;
+// "1 order", "1,204 orders".
+export const counted = (value: number, one: string, many: string) =>
+  `${signedCount(value)} ${Math.abs(value) === 1 ? one : many}`;
+// A share of a whole, as the page writes it: "12%", "less than 1%".
+export function shareName(part: number, whole: number): string {
+  if (whole <= 0 || part <= 0) {
+    return '0%';
+  }
+  const share = Math.round((part / whole) * 100);
+  return share === 0 ? 'less than 1%' : `${share}%`;
+}
+// Where a table is: its page, once the PDF is laid out, in the room of
+// two figures till then (which pdfmake reads, though its types forbid it).
+export const pageOf = (id: string) =>
+  ({ text: '00', pageReference: id }) as unknown as Content;
+
+// Text as runs, to sit beside other runs in one paragraph.
+export function runs(text: string): Content[] {
+  const shown = words(text);
+  return Array.isArray(shown) ? shown : [shown];
+}
+
+// A line pointing at a table, ending with its page. Never wrapped: pdfmake
+// puts the page number in only on a paragraph's first line.
+export const pointer = (text: string, id: string): Content => ({
+  text: [...runs(text), pageOf(id)],
+  style: 'note',
+  noWrap: true,
+});
 
 // A cell's text, as its column shows it.
 export function shownText(value: Value, shown: Shown | undefined): string {
@@ -190,6 +219,8 @@ export interface PdfFigure {
   // Which way is better: up, but down for refunds.
   better?: 'up' | 'down';
   note?: string;
+  // Something for a Super User to put right: its note in red, with a mark.
+  alert?: boolean;
 }
 export interface PdfPart {
   label: string;
@@ -200,8 +231,10 @@ export interface PdfTile {
   figures: PdfFigure[];
   // Smaller figures under a line, such as the GST beside the sales.
   parts?: PdfPart[];
-  // Two of a row's three places, for the headline.
+  // Two of a row's three places.
   wide?: boolean;
+  // Its figure larger, for the headline.
+  large?: boolean;
 }
 
 function toneOf(figure: PdfFigure): string {
@@ -228,8 +261,55 @@ function figureOf(figure: PdfFigure, large: boolean): Content[] {
           },
         ]
       : []),
-    ...(figure.note ? [{ text: words(figure.note), style: 'tileNote' }] : []),
+    ...(figure.note && figure.alert
+      ? [alertNote(figure.note)]
+      : figure.note
+        ? [{ text: words(figure.note), style: 'tileNote' }]
+        : []),
   ];
+}
+
+// A note in red beside a warning triangle, as the page shows it.
+function alertNote(note: string): Content {
+  return {
+    columns: [
+      {
+        width: 10,
+        canvas: [
+          {
+            type: 'polyline',
+            points: [
+              { x: 0, y: 8.5 },
+              { x: 3.75, y: 1.5 },
+              { x: 7.5, y: 8.5 },
+            ],
+            closePath: true,
+            lineWidth: 0.8,
+            lineColor: DANGER,
+          },
+          {
+            type: 'line',
+            x1: 3.75,
+            y1: 4,
+            x2: 3.75,
+            y2: 6,
+            lineWidth: 0.8,
+            lineColor: DANGER,
+          },
+          {
+            type: 'ellipse',
+            x: 3.75,
+            y: 7.2,
+            r1: 0.45,
+            r2: 0.45,
+            color: DANGER,
+          },
+        ],
+      },
+      { text: words(note), style: 'tileNote', color: DANGER },
+    ],
+    columnGap: 2,
+  };
 }
 
 // Three tiles and two gaps across the page. A table's widths leave out its
@@ -247,7 +327,7 @@ function tileCell(tile: PdfTile): TableCell {
     stack: [
       ...tile.figures.flatMap((figure, i) => [
         ...(i > 0 ? [{ text: '', margin: [0, 6, 0, 0] } as Content] : []),
-        ...figureOf(figure, tile.wide === true),
+        ...figureOf(figure, tile.large === true),
       ]),
       ...(tile.parts
         ? [
@@ -405,9 +485,9 @@ export interface ChartBar {
   before: number;
 }
 
-// Columns for the period, from 0, rounded at their data end, and the period
-// before as a dashed line behind them; gridlines at clean steps.
-export function columnChart(bars: readonly ChartBar[], height = 170): Content {
+// A chart's frame, the page's width across: gridlines at clean steps with
+// their figures, a band for each bar, and the bars' names under them.
+function chartFrame(bars: readonly ChartBar[], height: number) {
   const width = UPRIGHT_WIDTH;
   const left = 36;
   const right = 14;
@@ -427,6 +507,48 @@ export function columnChart(bars: readonly ChartBar[], height = 170): Content {
     );
   }
   const band = plotWidth / Math.max(1, bars.length);
+  const centre = (i: number) => left + i * band + band / 2;
+  // The period before, dashed: across a single bar, else from bar to bar.
+  const before = () => {
+    if (bars.length === 0) {
+      return;
+    }
+    const points =
+      bars.length === 1
+        ? `${at(left + band * 0.1)},${at(y(bars[0]?.before ?? 0))} ${at(left + band * 0.9)},${at(y(bars[0]?.before ?? 0))}`
+        : bars
+            .map((bar, i) => `${at(centre(i))},${at(y(bar.before))}`)
+            .join(' ');
+    marks.push(
+      `<polyline points="${points}" fill="none" stroke="${LINE_STRONG}" stroke-width="1.1" stroke-dasharray="3 2"/>`,
+    );
+  };
+  // As many names as fit, evenly spaced, from the first bar; then the
+  // chart, done.
+  const done = (): Content => {
+    const longest = Math.max(...bars.map((bar) => bar.label.length), 1);
+    const fits = Math.max(1, Math.floor(plotWidth / (longest * 3.9 + 10)));
+    const every = Math.ceil(bars.length / fits);
+    bars.forEach((bar, i) => {
+      if (i % every === 0) {
+        marks.push(
+          `<text x="${at(centre(i))}" y="${height - 4}" text-anchor="middle" fill="${MUTED}">${xml(bar.label)}</text>`,
+        );
+      }
+    });
+    return {
+      svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${at(width)}" height="${height}" viewBox="0 0 ${at(width)} ${height}" font-family="${FONT}" font-size="7">${marks.join('')}</svg>`,
+      width,
+      font: FONT,
+    } as Content;
+  };
+  return { y, left, band, centre, marks, before, done };
+}
+
+// Columns for the period, from 0, rounded at their data end, and the period
+// before as a dashed line behind them.
+export function columnChart(bars: readonly ChartBar[], height = 170): Content {
+  const { y, left, band, marks, before, done } = chartFrame(bars, height);
   const barWidth = Math.max(0.6, band * 0.68);
   const zero = y(0);
   bars.forEach((bar, i) => {
@@ -442,42 +564,49 @@ export function columnChart(bars: readonly ChartBar[], height = 170): Content {
       `<path d="M${at(x)} ${at(zero)}V${at(end + out)}Q${at(x)} ${at(end)} ${at(x + r)} ${at(end)}H${at(x + barWidth - r)}Q${at(x + barWidth)} ${at(end)} ${at(x + barWidth)} ${at(end + out)}V${at(zero)}Z" fill="${SERIES}"/>`,
     );
   });
-  const centre = (i: number) => left + i * band + band / 2;
-  const before =
-    bars.length === 1
-      ? `${at(left + band * 0.1)},${at(y(bars[0]?.before ?? 0))} ${at(left + band * 0.9)},${at(y(bars[0]?.before ?? 0))}`
-      : bars.map((bar, i) => `${at(centre(i))},${at(y(bar.before))}`).join(' ');
-  if (bars.length > 0) {
-    marks.push(
-      `<polyline points="${before}" fill="none" stroke="${LINE_STRONG}" stroke-width="1.1" stroke-dasharray="3 2"/>`,
-    );
-  }
-  // As many labels as fit, evenly spaced, from the first bar.
-  const longest = Math.max(...bars.map((bar) => bar.label.length), 1);
-  const fits = Math.max(1, Math.floor(plotWidth / (longest * 3.9 + 10)));
-  const every = Math.ceil(bars.length / fits);
-  bars.forEach((bar, i) => {
-    if (i % every === 0) {
-      marks.push(
-        `<text x="${at(centre(i))}" y="${height - 4}" text-anchor="middle" fill="${MUTED}">${xml(bar.label)}</text>`,
-      );
-    }
-  });
-  return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${at(width)}" height="${height}" viewBox="0 0 ${at(width)} ${height}" font-family="${FONT}" font-size="7">${marks.join('')}</svg>`,
-    width,
-    font: FONT,
-  } as Content;
+  before();
+  return done();
 }
 
-// What the chart's marks are: a green square, a dashed grey line.
-export function chartKey(): Content {
+// Counts over time, as the page draws them: a line for the period over
+// the dashed period before, a dot when there is a single bar.
+export function lineChart(bars: readonly ChartBar[], height = 150): Content {
+  const { y, centre, marks, before, done } = chartFrame(bars, height);
+  before();
+  if (bars.length === 1) {
+    marks.push(
+      `<circle cx="${at(centre(0))}" cy="${at(y(bars[0]?.value ?? 0))}" r="2.2" fill="${SERIES}"/>`,
+    );
+  } else if (bars.length > 1) {
+    const points = bars
+      .map((bar, i) => `${at(centre(i))},${at(y(bar.value))}`)
+      .join(' ');
+    marks.push(
+      `<polyline points="${points}" fill="none" stroke="${SERIES}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`,
+    );
+  }
+  return done();
+}
+
+// What the chart's marks are: a green square, or a green line; a dashed
+// grey line.
+export function chartKey(kind: 'columns' | 'line' = 'columns'): Content {
   const swatch = (canvas: Content) => ({ width: 14, stack: [canvas] });
   return {
     columns: [
       swatch({
         canvas: [
-          { type: 'rect', x: 0, y: 2.5, w: 8, h: 6, r: 1, color: SERIES },
+          kind === 'columns'
+            ? { type: 'rect', x: 0, y: 2.5, w: 8, h: 6, r: 1, color: SERIES }
+            : {
+                type: 'line',
+                x1: 0,
+                y1: 5.5,
+                x2: 10,
+                y2: 5.5,
+                lineWidth: 1.6,
+                lineColor: SERIES,
+              },
         ],
       }),
       { width: 'auto', text: 'This period', style: 'note' },
@@ -511,13 +640,26 @@ export interface ListItem {
   value: number;
 }
 
+// How a list's figures read, what it says with none, and a line on it.
+export interface ListWords {
+  show?: (value: number) => string;
+  empty?: string;
+  note?: string;
+}
+
 // The best of a grouping as thin bars, each with its name and its figure,
-// from 0, or from a line at 0 when some are below it.
+// in rupees unless shown otherwise, from 0, or from a line at 0 when some
+// are below it.
 export function barList(
   title: string,
   items: readonly ListItem[],
   width: number,
   more: Content | null,
+  {
+    show = signedRupees,
+    empty = 'Nothing sold in this period.',
+    note,
+  }: ListWords = {},
 ): Content {
   const barWidth = Math.round(width * 0.3);
   const least = Math.min(0, ...items.map((item) => item.value));
@@ -560,7 +702,7 @@ export function barList(
         ],
       },
       {
-        text: words(signedRupees(item.value)),
+        text: words(show(item.value)),
         style: 'listValue',
         noWrap: true,
       },
@@ -569,6 +711,9 @@ export function barList(
   return {
     stack: [
       { text: words(title), style: 'listTitle' },
+      ...(note
+        ? [{ text: words(note), style: 'note', margin: [0, -2, 0, 4] }]
+        : []),
       items.length > 0
         ? {
             table: { widths: ['*', barWidth, 'auto'], body: rows },
@@ -581,8 +726,8 @@ export function barList(
               paddingBottom: () => 2,
             },
           }
-        : { text: 'Nothing sold in this period.', style: 'note' },
-      ...(more ? [{ text: more, style: 'note', margin: [0, 3, 0, 0] }] : []),
+        : { text: words(empty), style: 'note' },
+      ...(more ? [{ stack: [more], margin: [0, 3, 0, 0] }] : []),
     ],
     unbreakable: true,
   } as Content;
@@ -625,11 +770,23 @@ const cellOf = (
   ...(bold ? { bold: true } : {}),
 });
 
+// The long text columns, such as names, share what the others leave; the
+// short ones, such as SKUs, and the figures take what they need. Without
+// a long one, the text columns share; without text, all do.
+export function widthsOf(columns: readonly ReportColumn[]): ('*' | 'auto')[] {
+  const texts = columns.filter((column) => !column.shown);
+  const long = texts.filter((column) => column.width >= LONG_TEXT);
+  const sharing = long.length > 0 ? long : texts.length > 0 ? texts : columns;
+  return columns.map((column) => (sharing.includes(column) ? '*' : 'auto'));
+}
+const LONG_TEXT = 20;
+
 // A table in full, on a landscape page: its title and its line on reading
 // it over its column names, all three again on each page it runs onto;
 // its total, when it adds up, under the column names, so a page break
 // never parts it from them; then every row, a light band on every other.
-const SHORT_TABLE = 20;
+// A table of up to a month of days is kept on one page.
+const SHORT_TABLE = 31;
 export function pdfTable(table: ReportTable, id?: string): Content {
   const { columns } = table;
   const span = (cell: object): TableCell[] => [
@@ -682,19 +839,19 @@ export function pdfTable(table: ReportTable, id?: string): Content {
     paddingTop: (row) => (row < 2 ? 0 : 2),
     paddingBottom: (row) => (row < 2 ? 0 : 2),
   };
-  // Text columns share what the figures leave; with none, all share.
-  const texts = columns.some((column) => !column.shown);
   return {
     table: {
       headerRows: 3,
       // The total, or the first row, never apart from the column names.
       keepWithHeaderRows: 1,
       dontBreakRows: true,
-      widths: columns.map((column) => (!texts || !column.shown ? '*' : 'auto')),
+      widths: widthsOf(columns),
       body,
     },
     layout,
     fontSize: columns.length > 12 ? 6.6 : 7.2,
+    // Rows close enough for a month of days on one page.
+    lineHeight: 1,
     margin: [0, 0, 0, 16],
     // A short table on one page; a long one runs on from where it starts.
     unbreakable: table.rows.length <= SHORT_TABLE,

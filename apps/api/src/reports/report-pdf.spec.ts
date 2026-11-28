@@ -1,4 +1,5 @@
 import type {
+  Content,
   ContentColumns,
   ContentStack,
   ContentTable,
@@ -9,20 +10,28 @@ import type {
 import {
   barList,
   changeFrom,
+  chartKey,
   columnChart,
+  counted,
+  lineChart,
   PDF_TYPE,
   pdfDocument,
   pdfTable,
   type PdfReport,
+  pointer,
   reportPdf,
+  runs,
   scaleFor,
+  shareName,
   shownText,
   signedRupees,
   tickText,
   tiles,
   totalsOf,
+  widthsOf,
   words,
 } from './report-pdf';
+import type { ReportColumn } from './report-tables';
 import { type About, type ReportTable, tableOf } from './report-tables';
 import { BEFORE, NET } from './sales-tables';
 
@@ -297,18 +306,154 @@ describe('pdfTable', () => {
     expect(table.table.widths).toEqual(['*', 'auto', 'auto', 'auto']);
   });
 
-  it('keeps a short table on one page, and lets a long one run on', () => {
+  it('sets its rows close, a month of days to a page', () => {
+    expect(table).toMatchObject({ lineHeight: 1 });
+  });
+
+  it('keeps a month of days on one page, and lets a longer table run on', () => {
     expect(table.unbreakable).toBe(true);
-    const long = pdfTable(
-      grouping(Array.from({ length: 21 }, (_, i) => [`B${i}`, i, i])),
-    ) as ContentTable;
-    expect(long.unbreakable).toBe(false);
+    const rows = (length: number) =>
+      pdfTable(
+        grouping(Array.from({ length }, (_, i) => [`B${i}`, i, i])),
+      ) as ContentTable;
+    expect(rows(31).unbreakable).toBe(true);
+    expect(rows(32).unbreakable).toBe(false);
   });
 
   it('says what a table without rows means, with no total', () => {
     const empty = pdfTable(grouping([])) as ContentTable;
     expect(empty.table.body).toHaveLength(4);
     expect(textOf(empty.table.body[3]?.[0])).toBe('Nothing was sold.');
+  });
+});
+
+describe('widthsOf', () => {
+  const column = (
+    name: string,
+    width: number,
+    shown?: ReportColumn['shown'],
+  ): ReportColumn => ({ name, width, ...(shown ? { shown } : {}) });
+
+  it('lets the long text columns share what the others leave', () => {
+    expect(
+      widthsOf([
+        column('SKU', 14),
+        column('Product', 30),
+        column('Packs', 10, 'count'),
+      ]),
+    ).toEqual(['auto', '*', 'auto']);
+    // Twenty letters are long.
+    expect(widthsOf([column('Brand', 20), column('Batch', 19)])).toEqual([
+      '*',
+      'auto',
+    ]);
+  });
+
+  it('lets short text columns share without a long one, and all without text', () => {
+    expect(
+      widthsOf([
+        column('SKU', 14),
+        column('Batch', 14),
+        column('Packs', 10, 'count'),
+      ]),
+    ).toEqual(['*', '*', 'auto']);
+    expect(
+      widthsOf([column('Day', 12, 'day'), column('Orders', 12, 'count')]),
+    ).toEqual(['*', '*']);
+  });
+});
+
+describe('pointer', () => {
+  it('ends with a table’s page, on a line of its own that never wraps', () => {
+    const line = pointer(
+      'Each batch: “Batches”, page ',
+      'shelfLife',
+    ) as ContentText;
+    expect(line).toMatchObject({ style: 'note', noWrap: true });
+    expect((line.text as unknown[]).at(-1)).toEqual({
+      text: '00',
+      pageReference: 'shelfLife',
+    });
+    expect(textOf(line)).toBe('Each batch: “Batches”, page 00');
+  });
+
+  it('puts text beyond Latin beside other runs', () => {
+    expect(runs('In all ₹5')).toEqual([
+      'In all ',
+      { text: '₹', font: 'PoppinsExtra' },
+      '5',
+    ]);
+    expect(runs('In all')).toEqual(['In all']);
+  });
+});
+
+describe('counted and shareName', () => {
+  it('counts as the page does', () => {
+    expect(counted(1, 'order', 'orders')).toBe('1 order');
+    expect(counted(1204, 'order', 'orders')).toBe('1,204 orders');
+    expect(counted(0, 'order', 'orders')).toBe('0 orders');
+    expect(counted(-1, 'day', 'days')).toBe('−1 day');
+  });
+
+  it('gives a share of a whole as the page does', () => {
+    expect(shareName(57, 412)).toBe('14%');
+    expect(shareName(1, 400)).toBe('less than 1%');
+    expect(shareName(0, 5)).toBe('0%');
+    expect(shareName(3, 0)).toBe('0%');
+  });
+});
+
+describe('lineChart', () => {
+  const svgOf = (content: unknown) => (content as { svg: string }).svg;
+
+  it('draws the period as a line over the dashed period before', () => {
+    const svg = svgOf(
+      lineChart([
+        { label: '1 Nov', value: 12, before: 9 },
+        { label: '2 Nov', value: 4, before: 10 },
+        { label: '3 Nov', value: 7, before: 0 },
+      ]),
+    );
+    const before = svg.search(
+      /<polyline points="(\S+ ){2}\S+" fill="none" stroke="#7f8d82"[^>]*stroke-dasharray/,
+    );
+    const now = svg.search(
+      /<polyline points="(\S+ ){2}\S+" fill="none" stroke="#1f7a55" stroke-width="1.6"/,
+    );
+    expect(before).toBeGreaterThan(0);
+    // The period over the period before.
+    expect(now).toBeGreaterThan(before);
+    expect(svg).not.toContain('<path');
+    expect(svg).toContain('>3 Nov</text>');
+  });
+
+  it('draws a single bar as a dot, at its height', () => {
+    // A scale of 0 to 6: 6 at the top of the plot.
+    const svg = svgOf(lineChart([{ label: '1 Nov', value: 6, before: 2 }]));
+    expect(svg).toContain(
+      '<circle cx="268.64" cy="6" r="2.2" fill="#1f7a55"/>',
+    );
+    expect(svg.match(/<polyline/g)).toHaveLength(1);
+  });
+
+  it('draws only the axis without bars', () => {
+    const svg = svgOf(lineChart([]));
+    expect(svg).not.toContain('<polyline');
+    expect(svg).not.toContain('<circle');
+  });
+
+  it('keys a line as a line, and columns as a square', () => {
+    const mark = (content: Content) =>
+      (
+        ((content as ContentColumns).columns[0] as ContentStack).stack[0] as {
+          canvas: { type: string; lineColor?: string }[];
+        }
+      ).canvas[0];
+    expect(mark(chartKey('line'))).toMatchObject({
+      type: 'line',
+      lineColor: '#1f7a55',
+    });
+    expect(mark(chartKey())).toMatchObject({ type: 'rect' });
   });
 });
 
@@ -366,12 +511,12 @@ describe('barList', () => {
         { name: 'Not recorded', value: -428 },
       ],
       250,
-      'The full list',
+      pointer('The full list: page ', 'brands'),
     ) as ContentStack;
     const [title, table, more] = list.stack as [
       ContentText,
       ContentTable,
-      ContentText,
+      ContentStack,
     ];
     expect(title.text).toBe('Top brands');
     expect(
@@ -384,8 +529,29 @@ describe('barList', () => {
     const bar = table.table.body[0]?.[1] as
       { canvas: { type: string }[] } | undefined;
     expect(bar?.canvas.map((mark) => mark.type)).toEqual(['line', 'rect']);
-    expect(more.text).toBe('The full list');
+    expect(textOf(more.stack)).toBe('The full list: page 00');
     expect(list.unbreakable).toBe(true);
+  });
+
+  it('shows other figures, notes what it lists, and says what none means', () => {
+    const list = barList(
+      'Where they are now',
+      [{ name: 'Delivered', value: 690 }],
+      250,
+      null,
+      {
+        show: (value) => `${value} orders`,
+        empty: 'No order.',
+        note: 'Each order at its step.',
+      },
+    ) as ContentStack;
+    expect(textOf(list.stack[1])).toBe('Each order at its step.');
+    const table = list.stack[2] as ContentTable;
+    expect(textOf(table.table.body[0]?.[2])).toBe('690 orders');
+    const none = barList('Steps', [], 250, null, {
+      empty: 'No order.',
+    }) as ContentStack;
+    expect(none.stack.map(textOf)).toEqual(['Steps', 'No order.']);
   });
 
   it('draws no line at 0 when nothing is below it', () => {
@@ -484,6 +650,52 @@ describe('a row of one tile', () => {
       (item) => item.style === 'tileChange',
     );
     expect(change).toMatchObject({ color: '#56665a' });
+  });
+});
+
+describe('a tile to put right', () => {
+  const [row] = tiles([
+    [
+      {
+        large: true,
+        figures: [
+          {
+            label: 'Out of stock',
+            value: '3',
+            change: null,
+            note: 'Pack sizes with nothing.',
+            alert: true,
+          },
+        ],
+      },
+      {
+        wide: true,
+        figures: [
+          { label: 'Low', value: '0', change: null, note: 'At their mark.' },
+        ],
+      },
+    ],
+  ]) as ContentTable[];
+  const cells = row?.table.body[0] ?? [];
+  const stackOf = (cell: unknown) => (cell as ContentStack).stack;
+
+  it('says it in red beside a warning mark', () => {
+    const note = stackOf(cells[0]).at(-1) as ContentColumns;
+    expect(note.columns[1]).toMatchObject({ color: '#b42318' });
+    expect(textOf(note.columns[1])).toBe('Pack sizes with nothing.');
+    const mark = note.columns[0] as { canvas: { type: string }[] };
+    expect(mark.canvas.map((part) => part.type)).toEqual([
+      'polyline',
+      'line',
+      'ellipse',
+    ]);
+  });
+
+  it('writes a large figure only when asked, however wide', () => {
+    expect(stackOf(cells[0])[1]).toMatchObject({ style: 'tileValueLarge' });
+    expect(stackOf(cells[2])[1]).toMatchObject({ style: 'tileValue' });
+    expect(stackOf(cells[2]).at(-1)).toMatchObject({ style: 'tileNote' });
+    expect(cells[2]).toMatchObject({ colSpan: 3 });
   });
 });
 

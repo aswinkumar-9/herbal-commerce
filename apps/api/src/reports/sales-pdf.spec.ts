@@ -204,6 +204,7 @@ describe('salesTiles', () => {
     ]);
     const [[sales], [, , refunds]] = salesTiles(REPORT);
     expect(sales?.wide).toBe(true);
+    expect(sales?.large).toBe(true);
     // Refunds down is for the better.
     expect(refunds?.figures[0]?.better).toBe('down');
   });
@@ -320,6 +321,15 @@ describe('salesPdfReport', () => {
     expect(lists[2]).toContain('Brand 9');
     expect(lists[2]).not.toContain('Brand 10');
     expect(lists[4]).toContain('Not recorded−₹428');
+    // Each pointing at its own table.
+    expect(lists.map((list) => /\[page of (\w+)\]/.exec(list)?.[1])).toEqual([
+      'products',
+      'categories',
+      'brands',
+      'states',
+      'methods',
+      undefined,
+    ]);
     expect(textOf(front[3])).toContain('Places and catalog');
   });
 

@@ -9,6 +9,8 @@ import type { StockReport } from './stock-report.service';
 import {
   customersTables,
   ordersTables,
+  shortOf,
+  shortTable,
   soldADay,
   stockTables,
 } from './tab-tables';
@@ -219,7 +221,7 @@ describe('ordersTables', () => {
 
   it('lists what waits now, each since the oldest, in India’s time', () => {
     expect(waiting?.sheet).toBe('Waiting now');
-    expect(waiting?.note).toContain('read at 2026-11-12 12:15 India time');
+    expect(waiting?.note).toContain('read at 12 Nov 2026, 12:15 India time');
     expect(waiting?.rows).toEqual([
       ['Waiting for payment', 1, null, '2026-11-12 12:10:00'],
       ['To pack', 2, null, '2026-11-10 09:30:00'],
@@ -352,7 +354,42 @@ describe('stockTables', () => {
       ['Packs too near expiry to sell, of any pack size', 5],
       ['Days the rate of sale is taken over', 12],
     ]);
-    expect(summary?.note).toContain('Read at 2026-11-12 12:15 India time');
+    expect(summary?.note).toContain('Read at 12 Nov 2026, 12:15 India time');
+  });
+
+  it('lists the pack sizes on sale out of stock or low, those out first', () => {
+    const out = {
+      ...size,
+      variantId: 'v3',
+      productName: 'Tulsi Tea',
+      sku: 'TUL-100',
+      sellable: 0,
+      level: 'OUT' as const,
+      daysOfCover: null,
+    };
+    const fine = { ...size, variantId: 'v4', level: 'OK' as const };
+    const short = { ...report, packSizes: [...report.packSizes, out, fine] };
+    // Neem Soap is out, but not on sale.
+    expect(shortOf(short).map((item) => item.variantId)).toEqual(['v3', 'v1']);
+    const table = shortTable(short);
+    expect(names(table)).toEqual([
+      'Product',
+      'SKU',
+      'Pack size',
+      'Level',
+      'May be sold',
+      'Low at',
+      'Sold in the period',
+      'Days of cover',
+    ]);
+    expect(table.rows).toEqual([
+      ['Tulsi Tea', 'TUL-100', '60 capsules', 'Out of stock', 0, 10, 3, null],
+      ['Ashwagandha Capsules', 'ASH-60', '60 capsules', 'Low', 8, 10, 3, 66],
+    ]);
+    expect(shortTable({ ...report, packSizes: [fine] })).toMatchObject({
+      rows: [],
+      empty: 'Every pack size on sale has more than its low mark.',
+    });
   });
 
   it('lists every pack size with its level, its rate and its cover', () => {

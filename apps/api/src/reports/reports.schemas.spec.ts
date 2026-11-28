@@ -171,17 +171,19 @@ describe('salesExportQuerySchema', () => {
 describe('tabExportQuerySchema', () => {
   const period = { from: '2026-11-01', to: '2026-11-25' };
 
-  it('downloads CSV files, asked for by name', () => {
-    expect(tabExportQuerySchema.parse({ ...period, format: 'csv' })).toEqual({
-      ...period,
-      format: 'csv',
-    });
+  it('downloads CSV files or a PDF, asked for by name', () => {
+    for (const format of ['csv', 'pdf']) {
+      expect(tabExportQuerySchema.parse({ ...period, format })).toEqual({
+        ...period,
+        format,
+      });
+    }
     expect(refusals(period, tabExportQuerySchema)).toEqual([
-      ['format', 'Choose a file type: csv'],
+      ['format', 'Choose a file type: csv or pdf'],
     ]);
     expect(
       refusals({ ...period, format: 'xlsx' }, tabExportQuerySchema),
-    ).toEqual([['format', 'Choose a file type: csv']]);
+    ).toEqual([['format', 'Choose a file type: csv or pdf']]);
   });
 
   it('keeps the report’s rules, its bars too', () => {

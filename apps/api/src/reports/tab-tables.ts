@@ -15,6 +15,7 @@ import {
   barsWithEnds,
   type Column,
   indiaText,
+  momentName,
   packSizeName,
   type ReportTable,
   tableOf,
@@ -157,7 +158,7 @@ function refundTable(
   });
 }
 
-const readName = (at: Date) => `${indiaText(at).slice(0, 16)} India time`;
+const readName = (at: Date) => `${momentName(at)} India time`;
 
 export function ordersTables(report: OrdersReport): ReportTable[] {
   type Bar = OrdersReport['series']['points'][number] & { end: string };
@@ -264,6 +265,49 @@ const LEVEL_NAMES: Record<StockLevel, string> = {
 export const soldADay = (size: StockPackSize, rateDays: number) =>
   rateDays > 0 ? Math.max(0, size.soldPacks) / rateDays : 0;
 
+const sizeName = (item: { quantity: number; unit: StockPackSize['unit'] }) =>
+  packSizeName(item.quantity, item.unit);
+
+// The pack sizes on sale out of stock or low, those out first, as the
+// Stock tab lists them to order more of.
+export function shortOf(report: StockReport): StockPackSize[] {
+  const short = report.packSizes.filter(
+    (item) => item.onSale && item.level !== 'OK',
+  );
+  return [
+    ...short.filter((item) => item.level === 'OUT'),
+    ...short.filter((item) => item.level === 'LOW'),
+  ];
+}
+
+export function shortTable(report: StockReport): ReportTable {
+  return tableOf<StockPackSize>({
+    sheet: 'Out of stock or low',
+    title: 'Out of stock or low',
+    note: 'The pack sizes on sale to order more of, those out of stock first. Days of cover is blank for a pack size that did not sell in the period.',
+    columns: [
+      { name: 'Product', width: 30, value: (item) => item.productName },
+      { name: 'SKU', width: 14, value: (item) => item.sku },
+      { name: 'Pack size', width: 14, value: sizeName },
+      { name: 'Level', width: 12, value: (item) => LEVEL_NAMES[item.level] },
+      countColumn<StockPackSize>('May be sold', (item) => item.sellable),
+      countColumn<StockPackSize>('Low at', (item) => item.lowStockAt),
+      countColumn<StockPackSize>(
+        'Sold in the period',
+        (item) => item.soldPacks,
+      ),
+      {
+        name: 'Days of cover',
+        width: 10,
+        shown: 'count',
+        value: (item) => item.daysOfCover,
+      },
+    ],
+    items: shortOf(report),
+    empty: 'Every pack size on sale has more than its low mark.',
+  });
+}
+
 export function stockTables(report: StockReport): ReportTable[] {
   const { totals, rateDays } = report;
   const figures: [string, number][] = [
@@ -275,8 +319,6 @@ export function stockTables(report: StockReport): ReportTable[] {
     ['Packs too near expiry to sell, of any pack size', totals.unsellablePacks],
     ['Days the rate of sale is taken over', rateDays],
   ];
-  const size = (item: { quantity: number; unit: StockPackSize['unit'] }) =>
-    packSizeName(item.quantity, item.unit);
   return [
     tableOf<[string, number]>({
       sheet: 'Summary',
@@ -296,7 +338,7 @@ export function stockTables(report: StockReport): ReportTable[] {
       columns: [
         { name: 'Product', width: 30, value: (item) => item.productName },
         { name: 'SKU', width: 14, value: (item) => item.sku },
-        { name: 'Pack size', width: 14, value: size },
+        { name: 'Pack size', width: 14, value: sizeName },
         {
           name: 'On sale',
           width: 8,
@@ -332,7 +374,7 @@ export function stockTables(report: StockReport): ReportTable[] {
       columns: [
         { name: 'Product', width: 30, value: (batch) => batch.productName },
         { name: 'SKU', width: 14, value: (batch) => batch.sku },
-        { name: 'Pack size', width: 14, value: size },
+        { name: 'Pack size', width: 14, value: sizeName },
         { name: 'Batch', width: 14, value: (batch) => batch.batchNumber },
         {
           name: 'Expires',

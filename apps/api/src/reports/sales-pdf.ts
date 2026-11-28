@@ -5,9 +5,11 @@ import {
   changeFrom,
   chartKey,
   columnChart,
+  counted,
   heading,
   type ListItem,
   type PdfReport,
+  pointer,
   type PdfTile,
   quietNote,
   reportPdf,
@@ -62,9 +64,6 @@ export function barLabel(start: string, unit: SeriesUnit): string {
   }
 }
 
-const counted = (count: number, one: string, many: string) =>
-  `${count.toLocaleString('en-IN')} ${count === 1 ? one : many}`;
-
 // The average order's change: a period without orders has none.
 function averageChange(now: number | null, before: number | null): Change {
   if (before === null) {
@@ -93,6 +92,7 @@ export function salesTiles(report: SalesReport): PdfTile[][] {
     [
       {
         wide: true,
+        large: true,
         figures: [
           {
             label: 'Sales',
@@ -199,10 +199,12 @@ function lists(report: SalesReport): Content[] {
     table: string,
     id: string,
   ): Content =>
-    barList(title, items.slice(0, 10), HALF, [
-      words(`The full list: “${table}”, page `),
-      { text: '00', pageReference: id },
-    ] as Content);
+    barList(
+      title,
+      items.slice(0, 10),
+      HALF,
+      pointer(`The full list: “${table}”, page `, id),
+    );
   const pairs: Content[][] = [
     [
       list(
