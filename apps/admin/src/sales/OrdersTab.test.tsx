@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openSignedIn } from '../test/console';
 import { RAVI, json } from '../test/fake-api';
+import { EXPORT, FILE_TYPES, fileOf, savedFiles } from '../test/downloads';
 import { LAST_30, SALES, reportOf, salesOf } from '../test/sales-fixtures';
 import type { OrderCounts, OrdersReport } from './sales-api';
 import { orderPoints, partsOf, waitedName } from './OrdersTab';
@@ -553,5 +554,36 @@ describe('how long something has waited', () => {
     expect(waitedName('2026-11-23T06:45:00.000Z', at)).toBe('2 days');
     // A clock a little ahead never says "−1 minutes".
     expect(waitedName('2026-11-25T06:46:00.000Z', at)).toBe('under a minute');
+  });
+});
+
+describe('downloading the orders', () => {
+  it('offers a PDF or CSV files of the orders report', async () => {
+    const saved = savedFiles();
+    const { user, api } = openOrders('/sales/orders', {
+      [EXPORT('orders', 'from=2026-10-27&to=2026-11-25&format=pdf')]: fileOf(
+        FILE_TYPES.pdf,
+        'herbal-commerce-orders-2026-10-27-to-2026-11-25.pdf',
+      ),
+    });
+    await tile('To pack');
+
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    const choices = screen.getByRole('group', { name: 'The orders report as' });
+    expect(
+      within(choices)
+        .getAllByRole('button')
+        .map((each) => each.textContent),
+    ).toEqual([
+      'PDFLaid out like this tab, then every table in full.',
+      'CSV filesEvery table in a zip, for other programs.',
+    ]);
+    await user.click(within(choices).getByRole('button', { name: 'PDF' }));
+    await waitFor(() =>
+      expect(saved.map((file) => file.name)).toEqual([
+        'herbal-commerce-orders-2026-10-27-to-2026-11-25.pdf',
+      ]),
+    );
+    expect(api.unexpected).toEqual([]);
   });
 });

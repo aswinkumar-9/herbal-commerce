@@ -341,7 +341,11 @@ export function tell(entry: AuditEntry): Told {
         ],
       };
     }
-    case 'report.sales_exported': {
+    case 'report.sales_exported':
+    case 'report.customers_exported':
+    case 'report.orders_exported':
+    case 'report.stock_exported': {
+      const name = entry.action.slice('report.'.length, -'_exported'.length);
       const from = text(entry.after, 'from');
       const to = text(entry.after, 'to');
       const narrowed = (
@@ -355,10 +359,14 @@ export function tell(entry: AuditEntry): Told {
       )
         .filter(([key]) => text(entry.after, key) !== null)
         .map(([, name]) => name);
-      const report =
-        from && to
-          ? `downloaded the sales report of ${periodName({ from, to })}`
-          : 'downloaded the sales report';
+      // As what: none was kept before part 15F, when it was always Excel.
+      const format = text(entry.after, 'format');
+      const as = format && format in FILE_WORDS ? FILE_WORDS[format] : null;
+      const report = [
+        `downloaded the ${name} report`,
+        ...(from && to ? [`of ${periodName({ from, to })}`] : []),
+        ...(as ? [as] : []),
+      ].join(' ');
       return {
         who,
         words: [
@@ -457,6 +465,21 @@ const FIELD_NAMES: Record<string, string> = {
   from: 'First day',
   to: 'Last day',
   registerLines: 'Lines in the register',
+  format: 'File',
+  state: 'State',
+  method: 'Payment method',
+};
+
+// A report's file, as staff say it (part 15F).
+const FILE_WORDS: Record<string, string> = {
+  pdf: 'as a PDF',
+  xlsx: 'as an Excel file',
+  csv: 'as CSV files',
+};
+const FILE_NAMES: Record<string, string> = {
+  pdf: 'PDF',
+  xlsx: 'Excel',
+  csv: 'CSV files',
 };
 
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -481,6 +504,9 @@ export function valueText(key: string, value: unknown): string {
     }
     if (key === 'reason' && value in REASON_NAMES) {
       return REASON_NAMES[value as StockReason];
+    }
+    if (key === 'format' && value in FILE_NAMES) {
+      return FILE_NAMES[value] ?? value;
     }
     // A batch's dates are days, kept at midnight.
     if (key.endsWith('On') && (DAY.test(value) || MOMENT.test(value))) {

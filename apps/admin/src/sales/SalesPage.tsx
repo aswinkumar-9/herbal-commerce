@@ -11,7 +11,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { transition } from '../motion';
 import { usePageTitle } from '../page-title';
-import type { SalesReport, SalesTotals } from './sales-api';
+import type { ReportName, SalesReport, SalesTotals } from './sales-api';
 import {
   averageChange,
   changeFrom,
@@ -114,6 +114,16 @@ function filterNames(
 }
 
 export type SalesTab = 'overview' | 'places' | 'customers' | 'orders' | 'stock';
+
+// The report each tab downloads: the overview and the places and catalog
+// are both the sales report.
+const REPORTS: Record<SalesTab, ReportName> = {
+  overview: 'sales',
+  places: 'sales',
+  customers: 'customers',
+  orders: 'orders',
+  stock: 'stock',
+};
 
 const TITLES: Record<SalesTab, string> = {
   overview: 'Sales',
@@ -224,7 +234,12 @@ export function SalesPage({ tab = 'overview' }: { tab?: SalesTab }) {
             just before it.
           </p>
         </div>
-        <DownloadReport period={period} filter={filter} />
+        <DownloadReport
+          report={REPORTS[tab]}
+          period={period}
+          filter={filter}
+          unit={tab === 'stock' ? undefined : unit}
+        />
       </header>
 
       <PeriodPicker

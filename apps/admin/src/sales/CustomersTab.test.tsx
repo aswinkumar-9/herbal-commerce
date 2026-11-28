@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openSignedIn } from '../test/console';
 import { RAVI, json } from '../test/fake-api';
+import { EXPORT, FILE_TYPES, fileOf, savedFiles } from '../test/downloads';
 import { LAST_30, SALES, reportOf, salesOf } from '../test/sales-fixtures';
 import type { CustomerCounts, CustomersReport } from './sales-api';
 import { customerPoints } from './CustomersTab';
@@ -332,5 +333,50 @@ describe('the customers over time', () => {
     expect(customerPoints(report, 'accountsMade').map((p) => p.value)).toEqual([
       3, 0, 2,
     ]);
+  });
+});
+
+describe('downloading the customers', () => {
+  it('offers a PDF or CSV files, in the chart’s bars, never naming a customer', async () => {
+    const saved = savedFiles();
+    const { user, api } = openCustomers('/sales/customers?unit=week', {
+      [SALES('2026-10-27', '2026-11-25', '&unit=week')]: salesOf(
+        '2026-10-27',
+        '2026-11-25',
+      ),
+      [CUSTOMERS('2026-10-27', '2026-11-25', '&unit=week')]: () =>
+        json(200, customersOf('2026-10-27', '2026-11-25')),
+      [EXPORT(
+        'customers',
+        'from=2026-10-27&to=2026-11-25&unit=week&format=csv',
+      )]: fileOf(
+        FILE_TYPES.csv,
+        'herbal-commerce-customers-2026-10-27-to-2026-11-25.zip',
+      ),
+    });
+    await figure('Customers');
+
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    const choices = screen.getByRole('group', {
+      name: 'The customers report as',
+    });
+    expect(
+      within(choices)
+        .getAllByRole('button')
+        .map((each) => each.textContent),
+    ).toEqual([
+      'PDFLaid out like this tab, then every table in full. Never names a customer.',
+      'CSV filesEvery table in a zip, for other programs. Never names a customer.',
+    ]);
+
+    await user.click(
+      within(choices).getByRole('button', { name: 'CSV files' }),
+    );
+    await waitFor(() =>
+      expect(saved.map((file) => file.name)).toEqual([
+        'herbal-commerce-customers-2026-10-27-to-2026-11-25.zip',
+      ]),
+    );
+    expect(api.unexpected).toEqual([]);
   });
 });

@@ -16,7 +16,7 @@ const SALES = '/v1/staff/reports/sales';
 const CUSTOMERS = '/v1/staff/reports/customers';
 const ORDERS = '/v1/staff/reports/orders';
 const STOCK = '/v1/staff/reports/stock';
-const SALES_EXPORT = '/v1/staff/reports/sales/export';
+const REPORTS = '/v1/staff/reports';
 export const XLSX_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -167,15 +167,36 @@ export function getSalesReport(
   });
 }
 
-// The same period and filter as an Excel file (part 15D): a summary, each
-// day, each grouping and the register of every line sold or refunded. The
-// API writes each download to the audit log.
-export function downloadSalesReport(
+// The reports as files: the sales report as an Excel file (part 15D), and
+// since part 15F every report as a PDF or as CSV files in a zip.
+export type ReportName = 'sales' | 'customers' | 'orders' | 'stock';
+export type FileFormat = 'pdf' | 'xlsx' | 'csv';
+const FILE_TYPES: Record<FileFormat, string> = {
+  pdf: 'application/pdf',
+  xlsx: XLSX_TYPE,
+  csv: 'application/zip',
+};
+
+// A report as a file, for the same period, filters and chart bars as the
+// page. The API writes each download to the audit log.
+export function downloadReport(
+  report: ReportName,
+  format: FileFormat,
   { from, to }: Period,
   filter: SalesFilter,
+  unit?: Unit,
 ): Promise<{ file: Blob; fileName: string }> {
-  const search = new URLSearchParams({ from, to, ...filterParams(filter) });
-  return apiDownload(`${SALES_EXPORT}?${search.toString()}`, XLSX_TYPE);
+  const search = new URLSearchParams({
+    from,
+    to,
+    ...filterParams(filter),
+    ...(unit ? { unit } : {}),
+    format,
+  });
+  return apiDownload(
+    `${REPORTS}/${report}/export?${search.toString()}`,
+    FILE_TYPES[format],
+  );
 }
 
 // A period's customers (part 15E): who paid, new or returning, who paid for

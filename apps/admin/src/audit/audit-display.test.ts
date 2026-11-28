@@ -537,4 +537,59 @@ describe('a report downloaded', () => {
     ).toEqual(['First day', 'Last day', 'Lines in the register']);
     expect(KIND_NAMES.reports).toBe('Reports downloaded');
   });
+
+  it('says which report, and as what file since part 15F', () => {
+    const days = { from: '2026-11-01', to: '2026-11-25' };
+    expect(
+      said({
+        ...download,
+        after: { format: 'pdf', ...days, registerLines: 3 },
+      }),
+    ).toBe('Ravi Kumar downloaded the sales report of 1–25 Nov 2026 as a PDF');
+    expect(said({ ...download, after: { format: 'xlsx', ...days } })).toBe(
+      'Ravi Kumar downloaded the sales report of 1–25 Nov 2026 as an Excel file',
+    );
+    expect(
+      said({
+        ...download,
+        action: 'report.customers_exported',
+        after: { format: 'csv', ...days, brandId: 'b1' },
+      }),
+    ).toBe(
+      'Ravi Kumar downloaded the customers report of 1–25 Nov 2026 as CSV files, narrowed to a brand',
+    );
+    expect(
+      said({
+        ...download,
+        action: 'report.orders_exported',
+        after: { format: 'pdf', ...days },
+      }),
+    ).toBe('Ravi Kumar downloaded the orders report of 1–25 Nov 2026 as a PDF');
+    // A file type it does not know is left unsaid.
+    expect(
+      said({
+        ...download,
+        action: 'report.stock_exported',
+        after: { format: 'docx' },
+      }),
+    ).toBe('Ravi Kumar downloaded the stock report');
+    expect(
+      changedFields(
+        entryOf({
+          ...download,
+          action: 'report.stock_exported',
+          after: { format: 'pdf', ...days, state: 'Kerala', method: 'UPI' },
+        }),
+      ).map((field) => [field.label, field.after]),
+    ).toEqual([
+      ['File', 'PDF'],
+      ['First day', '2026-11-01'],
+      ['Last day', '2026-11-25'],
+      ['State', 'Kerala'],
+      ['Payment method', 'UPI'],
+    ]);
+    expect(valueText('format', 'csv')).toBe('CSV files');
+    expect(valueText('format', 'xlsx')).toBe('Excel');
+    expect(valueText('format', 'docx')).toBe('docx');
+  });
 });
