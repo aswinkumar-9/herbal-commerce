@@ -136,18 +136,20 @@ describe('salesReportQuerySchema', () => {
 describe('salesExportQuerySchema', () => {
   const period = { from: '2026-11-01', to: '2026-11-25' };
 
-  it('downloads an Excel file unless asked for CSV files', () => {
+  it('downloads an Excel file unless asked for CSV files or a PDF', () => {
     expect(salesExportQuerySchema.parse(period)).toEqual({
       ...period,
       format: 'xlsx',
     });
-    expect(salesExportQuerySchema.parse({ ...period, format: 'csv' })).toEqual({
-      ...period,
-      format: 'csv',
-    });
+    for (const format of ['csv', 'pdf']) {
+      expect(salesExportQuerySchema.parse({ ...period, format })).toEqual({
+        ...period,
+        format,
+      });
+    }
     expect(
-      refusals({ ...period, format: 'pdf' }, salesExportQuerySchema),
-    ).toEqual([['format', 'Choose a file type: xlsx or csv']]);
+      refusals({ ...period, format: 'docx' }, salesExportQuerySchema),
+    ).toEqual([['format', 'Choose a file type: xlsx, csv or pdf']]);
   });
 
   it('keeps the report’s rules', () => {

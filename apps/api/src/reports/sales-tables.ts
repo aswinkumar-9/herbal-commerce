@@ -1,4 +1,7 @@
 import {
+  BAR_WORDS,
+  barColumns,
+  barsWithEnds,
   brandName,
   changeOf,
   type Column,
@@ -34,8 +37,9 @@ export const NET = 'Net sales';
 export const BEFORE = 'Net sales, period before';
 const CHANGE_SHARE = 'Change (%)';
 
-export const READING =
-  'Amounts in rupees, without GST unless a column says so. Filter or sort with the buttons on the header row: the Total row adds up the rows shown.';
+// What a table's amounts are, in any file.
+export const AMOUNTS =
+  'Amounts in rupees, without GST unless a column says so.';
 
 // A headline figure, beside the period before.
 export interface Figure {
@@ -323,7 +327,7 @@ function dayTable(input: SalesTablesInput): ReportTable {
   return tableOf({
     sheet: 'Sales by day',
     title: 'Sales by day',
-    note: READING,
+    note: AMOUNTS,
     columns,
     items: input.days,
     empty: 'No days in this period.',
@@ -336,7 +340,7 @@ function productTable(input: SalesTablesInput): ReportTable {
   return tableOf<Product>({
     sheet: 'Products',
     title: 'Sales by product',
-    note: READING,
+    note: AMOUNTS,
     columns: [
       { name: 'Product', width: 32, value: (product) => product.name },
       {
@@ -422,7 +426,7 @@ function packSizeTable(sizes: PackSize[]): ReportTable {
   return tableOf<PackSize>({
     sheet: 'Pack sizes',
     title: 'Sales by pack size (SKU)',
-    note: `${READING} From the sales register: this period only.`,
+    note: `${AMOUNTS} From the sales register: this period only.`,
     columns: [
       { name: 'SKU', width: 16, value: (size) => size.sku },
       { name: 'Product', width: 30, value: (size) => size.name },
@@ -477,7 +481,7 @@ function categoryTables(input: SalesTablesInput): {
     categories: tableOf<Category>({
       sheet: 'Categories',
       title: 'Sales by category',
-      note: `${READING} A category's sales include its subcategories'.`,
+      note: `${AMOUNTS} A category's sales include its subcategories'.`,
       columns: [
         {
           name: 'Category',
@@ -494,7 +498,7 @@ function categoryTables(input: SalesTablesInput): {
     subcategories: tableOf<Subcategory>({
       sheet: 'Subcategories',
       title: 'Sales by subcategory',
-      note: `${READING} Each category's subcategories, and what sold in it directly, add up to it.`,
+      note: `${AMOUNTS} Each category's subcategories, and what sold in it directly, add up to it.`,
       columns: [
         {
           name: 'Category',
@@ -527,7 +531,7 @@ function brandTable(input: SalesTablesInput): ReportTable {
   return tableOf<Brand>({
     sheet: 'Brands',
     title: 'Sales by brand',
-    note: READING,
+    note: AMOUNTS,
     columns: [
       { name: 'Brand', width: 22, value: brandName },
       productsSold<Brand>(),
@@ -617,7 +621,7 @@ function placeTables(input: SalesTablesInput): {
     states: tableOf<State>({
       sheet: 'States',
       title: 'Sales by state delivered to',
-      note: READING,
+      note: AMOUNTS,
       columns: [
         { name: 'State', width: 22, value: (state) => state.state },
         ...placeColumns(narrowed, states),
@@ -628,7 +632,7 @@ function placeTables(input: SalesTablesInput): {
     methods: tableOf<Method>({
       sheet: 'Payment methods',
       title: 'Sales by payment method',
-      note: READING,
+      note: AMOUNTS,
       columns: [
         {
           name: 'Payment method',
@@ -655,7 +659,7 @@ function registerTable(input: SalesTablesInput): ReportTable {
   return tableOf<RegisterLine>({
     sheet: 'Sales register',
     title: 'Sales register',
-    note: 'Each line sold or refunded, at its time in India, oldest first: refunds below 0, each order’s delivery charge on its own line. Filter or sort with the buttons on the header row: the Total row adds up the rows shown.',
+    note: 'Each line sold or refunded, at its time in India, oldest first: refunds below 0, each order’s delivery charge on its own line.',
     columns: [
       {
         name: 'Date and time (India)',
@@ -766,4 +770,64 @@ export function salesTables(
     methods,
     register: registerTable(input),
   };
+}
+
+// The sales of each bar of the page's chart, a day, a week, a month, a
+// quarter or a financial year, beside the same days of the period before:
+// for the PDF, which follows the page.
+export function seriesTable(report: SalesReport): ReportTable {
+  type Bar = SalesReport['series']['points'][number] & { end: string };
+  const unit = BAR_WORDS[report.series.unit];
+  return tableOf<Bar>({
+    sheet: 'Sales over time',
+    title: `Net sales each ${unit}`,
+    note: `${AMOUNTS} The period before is the same days, as many days earlier as the period is long.`,
+    columns: [
+      ...barColumns<Bar>(report.series.unit),
+      {
+        name: 'Orders',
+        width: 9,
+        shown: 'count',
+        value: (bar) => bar.orders,
+        total: 'sum',
+      },
+      {
+        name: NET,
+        width: 13,
+        shown: 'rupees',
+        value: (bar) => bar.salesRupees,
+        total: 'sum',
+      },
+      {
+        name: 'Orders, period before',
+        width: 10,
+        shown: 'count',
+        value: (bar) => bar.previous.orders,
+        total: 'sum',
+      },
+      {
+        name: BEFORE,
+        width: 15,
+        shown: 'rupees',
+        value: (bar) => bar.previous.salesRupees,
+        total: 'sum',
+      },
+      {
+        name: 'Change',
+        width: 13,
+        shown: 'rupees',
+        value: (bar) => bar.salesRupees - bar.previous.salesRupees,
+        total: 'sum',
+      },
+      {
+        name: CHANGE_SHARE,
+        width: 11,
+        shown: 'change',
+        value: (bar) => changeOf(bar.salesRupees, bar.previous.salesRupees),
+        total: 'change',
+      },
+    ],
+    items: barsWithEnds(report.series.points, report.period),
+    empty: 'No bars in this period.',
+  });
 }

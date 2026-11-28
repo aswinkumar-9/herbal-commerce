@@ -145,8 +145,11 @@ interface Table {
   letters: Map<string, string>;
 }
 
-// Each table's title, what it covers, and a line on reading it.
+// Each table's title, what it covers, and a line on reading it, with how
+// a sheet filters.
 const HEADER_ROW = 4;
+const FILTERING =
+  'Filter or sort with the buttons on the header row: the Total row adds up the rows shown.';
 function titled(
   sheet: Worksheet,
   input: SalesWorkbookInput,
@@ -162,7 +165,7 @@ function titled(
       )} · ${narrowedName(report.filters)}`,
     ),
   ]).font = { color: { argb: MUTED } };
-  sheet.addRow([note]).font = { color: { argb: MUTED } };
+  sheet.addRow([`${note} ${FILTERING}`]).font = { color: { argb: MUTED } };
 }
 
 // A sheet of one table: a row for each item, filter and sort buttons on

@@ -5,14 +5,21 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CustomersReportService } from './customers-report.service';
 import { OrdersReportService } from './orders-report.service';
 import { CSV_READING, csvZip, ZIP_TYPE } from './report-csv';
+import { PDF_TYPE } from './report-pdf';
 import {
+  type About,
   isNarrowed,
   momentName,
   narrowedName,
   periodName,
   reportFileName,
 } from './report-tables';
-import type { SalesExportQuery, TabExportQuery } from './reports.schemas';
+import type {
+  SalesExportQuery,
+  SalesFormat,
+  TabExportQuery,
+} from './reports.schemas';
+import { salesPdf } from './sales-pdf';
 import type { Period, SalesFilters } from './sales-report.service';
 import { MAX_REGISTER_LINES, SalesReportService } from './sales-report.service';
 import { figuresOf, salesTables, summaryTable } from './sales-tables';
@@ -28,19 +35,17 @@ export interface ExportFile {
   file: Buffer;
 }
 
-// What the zip's note says first: the report, its period and filters, how
-// fresh its figures are, and who prepared it.
-interface About {
-  title: string;
-  period: string;
-  comparedWith: string | null;
-  filters: SalesFilters;
-  asOf: string;
-  preparedAt: Date;
-  preparedBy: string;
-  notes: string[];
-}
+// The sales report's files: what each is called, and its type.
+const SALES_FILES: Record<
+  SalesFormat,
+  { extension: 'xlsx' | 'zip' | 'pdf'; type: string }
+> = {
+  xlsx: { extension: 'xlsx', type: XLSX_TYPE },
+  csv: { extension: 'zip', type: ZIP_TYPE },
+  pdf: { extension: 'pdf', type: PDF_TYPE },
+};
 
+// The zip's note: what the download is, then how its files read.
 function aboutLines(about: About): string[] {
   return [
     `${about.title} · Herbal Commerce`,
@@ -48,7 +53,7 @@ function aboutLines(about: About): string[] {
     `Period: ${about.period}`,
     ...(about.comparedWith ? [`Compared with: ${about.comparedWith}`] : []),
     `Narrowed to: ${narrowedName(about.filters)}`,
-    about.asOf,
+    `${about.asOf.label}: ${about.asOf.value}`,
     `Prepared: ${momentName(about.preparedAt)} India time, by ${about.preparedBy}`,
     '',
     ...about.notes,
@@ -57,15 +62,19 @@ function aboutLines(about: About): string[] {
   ];
 }
 
-const figuresAsOf = (refreshedAt: Date | null) =>
-  refreshedAt
-    ? `Figures as of: ${momentName(refreshedAt)} India time`
-    : 'Figures as of: not yet worked out';
-const readLive = (readAt: Date) =>
-  `Read live: ${momentName(readAt)} India time`;
+const figuresAsOf = (refreshedAt: Date | null) => ({
+  label: 'Figures as of',
+  value: refreshedAt
+    ? `${momentName(refreshedAt)} India time`
+    : 'not yet worked out',
+});
+const readLive = (readAt: Date) => ({
+  label: 'Read live',
+  value: `${momentName(readAt)} India time`,
+});
 
 // The reports as files, for Super Users (part 15D, ADR 0047; part 15F):
-// the sales report as an Excel workbook or as CSV files, and the
+// the sales report as an Excel workbook, as CSV files or as a PDF, and the
 // customers, orders and stock reports as CSV files. Each download is
 // written to the audit log: a file can be passed on, so who took a copy,
 // of what, is kept. No file names a customer.
@@ -91,9 +100,30 @@ export class ReportExportsService {
     }
     const preparedBy = await this.preparedBy(context);
     const { report } = data;
+    const narrowed = isNarrowed(report.filters);
+    // The notes, with a line on the register, which each file has its way.
+    const about = (register: string): About => ({
+      title: 'Sales report',
+      period: periodName(report.period),
+      comparedWith: periodName(report.previousPeriod),
+      filters: report.filters,
+      asOf: figuresAsOf(report.refreshedAt),
+      preparedAt: now,
+      preparedBy,
+      notes: [
+        'Sales are what the products sold for, without the GST in their prices, less what was refunded.',
+        'A payment counts on the day in India it was paid; a refund comes off on the day it was made.',
+        ...(narrowed
+          ? [
+              'Narrowed: every figure counts only these products. Delivery is charged on whole orders, so it is not split by product.',
+            ]
+          : []),
+        register,
+        'GST invoice numbers and the CGST, SGST and IGST split come once the company is registered.',
+      ],
+    });
     let file: Buffer;
     if (query.format === 'csv') {
-      const narrowed = isNarrowed(report.filters);
       const tables = salesTables(data);
       const summary = summaryTable(
         figuresOf(narrowed).map((figure) => ({
@@ -106,26 +136,11 @@ export class ReportExportsService {
         'The period’s figures beside the period before.',
       );
       file = await csvZip(
-        aboutLines({
-          title: 'Sales report',
-          period: periodName(report.period),
-          comparedWith: periodName(report.previousPeriod),
-          filters: report.filters,
-          asOf: figuresAsOf(report.refreshedAt),
-          preparedAt: now,
-          preparedBy,
-          notes: [
-            'Sales are what the products sold for, without the GST in their prices, less what was refunded.',
-            'A payment counts on the day in India it was paid; a refund comes off on the day it was made.',
-            ...(narrowed
-              ? [
-                  'Narrowed: every figure counts only these products. Delivery is charged on whole orders, so it is not split by product.',
-                ]
-              : []),
+        aboutLines(
+          about(
             'The sales register lists each line sold or refunded: refunds below 0, each order’s delivery charge on its own line.',
-            'GST invoice numbers and the CGST, SGST and IGST split come once the company is registered.',
-          ],
-        }),
+          ),
+        ),
         [
           summary,
           tables.days,
@@ -140,21 +155,28 @@ export class ReportExportsService {
         ],
         now,
       );
+    } else if (query.format === 'pdf') {
+      file = await salesPdf(
+        data,
+        about(
+          'The sales register, each line sold or refunded, is in the Excel and CSV downloads.',
+        ),
+      );
     } else {
       file = await salesWorkbook({ ...data, preparedAt: now, preparedBy });
     }
     await this.record(context, 'report.sales_exported', query, {
       registerLines: data.register.length,
     });
-    const csv = query.format === 'csv';
+    const { extension, type } = SALES_FILES[query.format];
     return {
       fileName: reportFileName(
         'sales',
         report.period,
         report.filters,
-        csv ? 'zip' : 'xlsx',
+        extension,
       ),
-      type: csv ? ZIP_TYPE : XLSX_TYPE,
+      type,
       file,
     };
   }

@@ -10,14 +10,15 @@ import type {
   RefundShown,
 } from './orders-report.service';
 import {
+  BAR_WORDS,
+  barColumns,
+  barsWithEnds,
   type Column,
   indiaText,
   packSizeName,
   type ReportTable,
   tableOf,
 } from './report-tables';
-import { addDays, type SeriesUnit } from './sales-periods';
-import type { Period } from './sales-report.service';
 import { summaryTable } from './sales-tables';
 import type {
   ShelfLifeBatch,
@@ -29,32 +30,6 @@ import type {
 // 15E, ADR 0048), as their downloads show them since part 15F. The best
 // customers' names and emails are never among them (the owner's choice,
 // 2026-11-27).
-
-const UNIT_WORDS: Record<SeriesUnit, string> = {
-  day: 'day',
-  week: 'week',
-  month: 'month',
-  quarter: 'quarter',
-  year: 'financial year',
-};
-
-// Each bar's first and last day: the next bar's first, or the period's end.
-function barsWithEnds<T extends { start: string }>(
-  points: readonly T[],
-  period: Period,
-): (T & { end: string })[] {
-  return points.map((point, i) => {
-    const next = points[i + 1];
-    return { ...point, end: next ? addDays(next.start, -1) : period.to };
-  });
-}
-
-function barColumns<T extends { start: string; end: string }>(): Column<T>[] {
-  return [
-    { name: 'From', width: 12, shown: 'day', value: (bar) => bar.start },
-    { name: 'To', width: 12, shown: 'day', value: (bar) => bar.end },
-  ];
-}
 
 // A count of each bar, and of the period before's.
 function countColumn<T>(name: string, pick: (item: T) => number): Column<T> {
@@ -71,7 +46,7 @@ const CUSTOMER_FIGURES: readonly [keyof CustomerCounts, string][] = [
 
 export function customersTables(report: CustomersReport): ReportTable[] {
   type Bar = CustomersReport['series']['points'][number] & { end: string };
-  const unit = UNIT_WORDS[report.series.unit];
+  const unit = BAR_WORDS[report.series.unit];
   return [
     summaryTable(
       CUSTOMER_FIGURES.map(([key, label]) => ({
@@ -88,7 +63,7 @@ export function customersTables(report: CustomersReport): ReportTable[] {
       title: `Customers each ${unit}`,
       note: 'A customer counts once in each bar they paid in, new in the bar of their first payment ever. The period before is the same days, as many days earlier as the period is long.',
       columns: [
-        ...barColumns<Bar>(),
+        ...barColumns<Bar>(report.series.unit),
         ...CUSTOMER_FIGURES.map(([key, label]) =>
           countColumn<Bar>(label, (bar) => bar[key]),
         ),
@@ -186,7 +161,7 @@ const readName = (at: Date) => `${indiaText(at).slice(0, 16)} India time`;
 
 export function ordersTables(report: OrdersReport): ReportTable[] {
   type Bar = OrdersReport['series']['points'][number] & { end: string };
-  const unit = UNIT_WORDS[report.series.unit];
+  const unit = BAR_WORDS[report.series.unit];
   const { waiting } = report;
   const orders = (what: string, step: OrdersReport['waiting']['toPack']) => ({
     what,
@@ -247,7 +222,7 @@ export function ordersTables(report: OrdersReport): ReportTable[] {
       title: `Orders placed each ${unit}`,
       note: 'Each bar’s orders by where each is now, and those placed on the same days of the period before.',
       columns: [
-        ...barColumns<Bar>(),
+        ...barColumns<Bar>(report.series.unit),
         ...ORDER_FIGURES.map(([key, label]) =>
           countColumn<Bar>(label, (bar) => bar[key]),
         ),

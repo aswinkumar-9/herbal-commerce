@@ -251,11 +251,13 @@ describe('ordersTables', () => {
 
   it('gives each bar every step and the orders placed in the period before', () => {
     expect(bars?.sheet).toBe('Orders by day');
-    expect(names(bars as ReportTable)).toHaveLength(2 + 13 + 1);
+    // A day's bar is one day: one column for it.
+    expect(names(bars as ReportTable)).toHaveLength(1 + 13 + 1);
+    expect(names(bars as ReportTable)[0]).toBe('Day');
     expect(names(bars as ReportTable).at(-1)).toBe('Placed, period before');
     expect(bars?.rows).toEqual([
-      ['2026-11-11', '2026-11-11', 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
-      ['2026-11-12', '2026-11-12', 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ['2026-11-11', 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+      ['2026-11-12', 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     ]);
   });
 

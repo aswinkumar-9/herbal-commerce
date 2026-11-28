@@ -86,13 +86,14 @@ export const salesReportQuerySchema = withRules(z.object(queryFields));
 export type SalesReportQuery = z.infer<typeof salesReportQuerySchema>;
 
 // A download of the sales report (part 15D): an Excel file unless asked
-// for CSV files (part 15F).
-export const SALES_FORMATS = ['xlsx', 'csv'] as const;
+// for CSV files or a PDF (part 15F).
+export const SALES_FORMATS = ['xlsx', 'csv', 'pdf'] as const;
+export type SalesFormat = (typeof SALES_FORMATS)[number];
 export const salesExportQuerySchema = withRules(
   z.object({
     ...queryFields,
     format: z
-      .enum(SALES_FORMATS, 'Choose a file type: xlsx or csv')
+      .enum(SALES_FORMATS, 'Choose a file type: xlsx, csv or pdf')
       .default('xlsx'),
   }),
 );

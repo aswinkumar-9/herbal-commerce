@@ -1,6 +1,6 @@
 # API specification
 
-Status: **Draft v0.43.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
+Status: **Draft v0.44.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
 
 Base path: `/v1` for business endpoints. Health endpoints are unversioned. Image files are served at `/media` (see "Image files").
 
@@ -2951,11 +2951,11 @@ Errors: `400 Validation failed` (a bad parameter, named in `errors`); `401` and 
 
 ### GET `/v1/staff/reports/sales/export`
 
-The same report as an Excel workbook (`.xlsx`) to keep, as a company's sales report reads (since part 15D, the owner's choice on 2026-11-25, ADR 0047), or since part 15F as CSV files in a zip. Needs a **Super User's** staff access token. Takes the same parameters as `GET /v1/staff/reports/sales`, with the same rules and errors; `unit` changes nothing in the file. And:
+The same report as an Excel workbook (`.xlsx`) to keep, as a company's sales report reads (since part 15D, the owner's choice on 2026-11-25, ADR 0047), or since part 15F as CSV files in a zip or as a PDF. Needs a **Super User's** staff access token. Takes the same parameters as `GET /v1/staff/reports/sales`, with the same rules and errors; `unit` changes nothing in the file. And:
 
 | Parameter | Rules | Meaning |
 |---|---|---|
-| `format` | Optional, `xlsx` (the default) or `csv`, else `Choose a file type: xlsx or csv` | The Excel workbook, or the CSV files (since part 15F) |
+| `format` | Optional, `xlsx` (the default), `csv` or `pdf`, else `Choose a file type: xlsx, csv or pdf` | The Excel workbook, the CSV files or the PDF (both since part 15F) |
 
 **As Excel,** response `200`, `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="herbal-commerce-sales-2026-11-01-to-2026-11-25.xlsx"` (with `-narrowed` before `.xlsx` when filtered in any way), `Cache-Control: no-store`. Its sheets:
 - **Dashboard**, first: the period, what it is narrowed to, when the figures were last worked out and who made the file; eight tiles (net sales, GST, paid, orders, average order, refunds, new and returning customers), each with the period before's figure and the change; and seven Excel charts, each reading its sheet: net sales by day (columns), and as ranked bars the top 10 products, the categories, the top 10 brands, the top 10 states, the payment methods and the top 10 pack sizes;
@@ -2968,9 +2968,11 @@ The same report as an Excel workbook (`.xlsx`) to keep, as a company's sales rep
 
 **As CSV files** (`format=csv`), response `200`, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="herbal-commerce-sales-2026-11-01-to-2026-11-25.zip"` (with `-narrowed` the same way), `Cache-Control: no-store`. The zip holds, in this order: `00-about.txt`, the report's name, its period, the period before, what it is narrowed to, when the figures were last worked out, who made it and when, notes on the figures, and how the files read; then `01-summary.csv`, the figures beside the period before, the change and the change as a percentage ("New" from nothing); and `02-sales-by-day.csv`, `03-products.csv`, `04-pack-sizes.csv`, `05-categories.csv`, `06-subcategories.csv`, `07-brands.csv`, `08-states.csv`, `09-payment-methods.csv` and `10-sales-register.csv`, each the same table as the sheet of that name, with the same columns and rows and no Total row. See "CSV files" below.
 
+**As a PDF** (`format=pdf`), response `200`, `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="herbal-commerce-sales-2026-11-01-to-2026-11-25.pdf"` (with `-narrowed` the same way), `Cache-Control: no-store`. It reads like the Sales page: the tiles beside the period before (sales with GST, delivery and what was paid; new and returning customers; orders; the average order; refunds), a chart of net sales for each bar of the page's chart (`unit`, or the one the period gets by default) with the same days of the period before as a dashed line, and the best ten of the products, categories, brands, states and payment methods, each pointing at the page of its table. Then each table in full: the sales of each bar beside the period before, and the Products, Pack sizes, Categories, Subcategories, Brands, States and Payment methods tables, the same as the sheets of those names. The sales register is not in it: it is in the Excel and CSV files. See "PDF files" below.
+
 Every sheet after the Summary opens with its title, the period and what it is narrowed to, and has one table under a header row of filter and sort buttons, kept in view while it scrolls and printed on each page. Under the table, apart from it so a filter never hides it, a Total row adds up the rows shown (`SUBTOTAL(109, …)`). A chart plots only the rows its sheet's filter shows. Amounts are whole rupees, as numbers formatted in rupees, and Excel works every formula out again when the file opens. Text that a spreadsheet could take for a formula (starting with `=`, `+`, `-`, `@`, a tab or a return) starts with an apostrophe. GST invoice numbers and the CGST, SGST and IGST split are not in it until the company is registered.
 
-Each download is written to the audit log as `report.sales_exported` (`targetType` `report`, no `targetId`), with `after` holding `format` (`xlsx` or `csv`, since part 15F; none before), `from`, `to`, any `productId`, `categoryId`, `brandId`, `state` and `method` (the last two since part 15E), and `registerLines`, the number of lines in the register. Reading the report on the page is not audited.
+Each download is written to the audit log as `report.sales_exported` (`targetType` `report`, no `targetId`), with `after` holding `format` (`xlsx`, `csv` or `pdf`, since part 15F; none before), `from`, `to`, any `productId`, `categoryId`, `brandId`, `state` and `method` (the last two since part 15E), and `registerLines`, the number of lines in the register. Reading the report on the page is not audited.
 
 Errors: as for `GET /v1/staff/reports/sales`, and `400 More than 1,00,000 lines were sold or refunded in this period: download a shorter one` when the register would be longer than 100,000 lines.
 
@@ -3112,8 +3114,8 @@ The Customers, Orders and Stock reports as CSV files in a zip (since part 15F, t
 | `format` | `csv`, else `Choose a file type: csv` | The CSV files. PDF comes later in part 15F |
 
 Response `200`, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="herbal-commerce-customers-2026-11-01-to-2026-11-25.zip"` (`orders` or `stock` in place of `customers`, and `-narrowed` before `.zip` when filtered in any way), `Cache-Control: no-store`. Each zip starts with `00-about.txt`, as the sales report's does: the orders and the stock say when they were read live, and the stock gives the days its rate of sale is taken over and, when a state or a way of paying was chosen, that neither narrows it. Then:
-- **customers:** `01-summary.csv`, the five figures of `totals` beside `previousTotals`, the change and the change as a percentage; `02-customers-by-day.csv` (or by week, month, quarter or financial year, as the bars), each bar's first and last day, its five counts and the period before's. **Never the best customers' names, emails, orders or sales** (the owner's choice, 2026-11-27);
-- **orders:** `01-waiting-now.csv`, each step waiting now with its orders or refunds, their rupees and since when the oldest, in India's time; `02-summary.csv`, the thirteen counts of `totals` beside `previousTotals`; `03-orders-by-day.csv` (or by the bars), each bar's first and last day, its thirteen counts and the orders placed on the same days of the period before; `04-refunds-by-status.csv` and `05-refunds-by-reason.csv`, each named as the console names it, with its refunds and rupees;
+- **customers:** `01-summary.csv`, the five figures of `totals` beside `previousTotals`, the change and the change as a percentage; `02-customers-by-day.csv` (or by week, month, quarter or financial year, as the bars), each bar's day, or its first and last day for a longer bar, its five counts and the period before's. **Never the best customers' names, emails, orders or sales** (the owner's choice, 2026-11-27);
+- **orders:** `01-waiting-now.csv`, each step waiting now with its orders or refunds, their rupees and since when the oldest, in India's time; `02-summary.csv`, the thirteen counts of `totals` beside `previousTotals`; `03-orders-by-day.csv` (or by the bars), each bar's day, or its first and last day for a longer bar, its thirteen counts and the orders placed on the same days of the period before; `04-refunds-by-status.csv` and `05-refunds-by-reason.csv`, each named as the console names it, with its refunds and rupees;
 - **stock:** `01-summary.csv`, the figures of `totals` and `rateDays`; `02-pack-sizes.csv`, each pack size's product, SKU, size, whether on sale, level, low-stock number, packs that may be sold, packs sold in the period, packs sold a day and days of cover (empty when it did not sell); `03-running-out-of-shelf-life.csv`, each batch's product, SKU, size, batch number, expiry, the day it stops selling, the days left, its packs and those likely left over.
 
 Each download is written to the audit log as `report.customers_exported`, `report.orders_exported` or `report.stock_exported` (`targetType` `report`, no `targetId`), with `after` holding `format`, `from`, `to`, and any `productId`, `categoryId`, `brandId`, `state` and `method`, before the file is sent.
@@ -3126,6 +3128,15 @@ Every CSV file of a report download (since part 15F):
 - writes amounts as whole rupees and counts as plain numbers, below 0 when they are; a share or a change as a percentage with one decimal, its column marked `(%)`; a GST rate as its percentage; days as `2026-11-25` and moments as `2026-11-25 14:30`, both in India; nothing as an empty field;
 - starts with an apostrophe any text a spreadsheet could take for a formula (starting with `=`, `+`, `-`, `@`, a tab or a return);
 - has no Total row, so adding up a column counts each row once.
+
+### PDF files
+
+Every PDF of a report download (since part 15F) is made by the API, so it looks the same every time:
+- A4, in Poppins (kept with the API in `apps/api/assets/fonts`, under the SIL Open Font License), in the console's light colours;
+- first, on upright pages, the report's name, its period, the period before, what it is narrowed to, when the figures were last worked out or read, and who prepared it and when; then its tiles and charts; then notes on the figures;
+- then each table in full on landscape pages: its title, a line on reading it and its column names head every page it runs onto; its Total row, when it adds up, comes first, under the column names, so a page break never parts it from them; figures sit to the right, amounts as `₹1,23,456`, below 0 as `−₹428`, shares as `12.5%`, changes as `+12%`; a table of up to 20 rows is kept on one page;
+- every page but the first is headed with the report and its period, and every page ends with who prepared it and `Page 2 of 8`;
+- its title, the shop as its author, and when it was prepared are in its document information. It fetches nothing and reads no file while it is made.
 
 ## Not yet implemented
 

@@ -68,6 +68,7 @@ const CONTEXT = { actorId: 'staff-2', ip: '203.0.113.7', requestId: 'req-1' };
 const PERIOD = { from: '2026-11-20', to: '2026-11-21' };
 const XLSX = { ...PERIOD, format: 'xlsx' as const };
 const CSV = { ...PERIOD, format: 'csv' as const };
+const PDF = { ...PERIOD, format: 'pdf' as const };
 const NOW = new Date('2026-11-21T06:45:00.000Z');
 
 const NO_DETAIL = {
@@ -251,7 +252,7 @@ describe('ReportExportsService.sales', () => {
     );
   });
 
-  it.each([XLSX, CSV])(
+  it.each([XLSX, CSV, PDF])(
     'refuses a period with too many lines for one file, as $format, and writes nothing',
     async (query) => {
       const { exports, audit } = setup(null);
@@ -262,6 +263,30 @@ describe('ReportExportsService.sales', () => {
       expect(audit.record).not.toHaveBeenCalled();
     },
   );
+
+  it('makes the PDF, named for its period, and writes its file type to the audit log', async () => {
+    const { exports, audit, prisma } = setup();
+
+    const { fileName, type, file } = await exports.sales(PDF, CONTEXT, NOW);
+    expect(fileName).toBe('herbal-commerce-sales-2026-11-20-to-2026-11-21.pdf');
+    expect(type).toBe('application/pdf');
+    expect(file.subarray(0, 5).toString()).toBe('%PDF-');
+    // Its title, and Poppins in it.
+    const text = file.toString('latin1');
+    expect(text).toContain('(Sales report, 20 Nov 2026 to 21 Nov 2026)');
+    expect(text).toContain('Poppins-Regular');
+    expect(audit.record).toHaveBeenCalledWith(prisma, {
+      ...CONTEXT,
+      action: 'report.sales_exported',
+      targetType: 'report',
+      after: {
+        format: 'pdf',
+        from: '2026-11-20',
+        to: '2026-11-21',
+        registerLines: 1,
+      },
+    });
+  });
 
   it('says how many lines are too many, the Indian way', () => {
     expect(TOO_MANY_LINES).toBe(

@@ -1,4 +1,5 @@
 import type { PackUnit, PaymentMethod } from '../generated/prisma/enums';
+import { addDays, type SeriesUnit } from './sales-periods';
 import type { Period, SalesFilters } from './sales-report.service';
 
 // The reports' tables as the files show them (part 15F): each a title, a
@@ -139,7 +140,7 @@ export function packSizeName(quantity: number, unit: PackUnit): string {
   return `${quantity} ${quantity === 1 ? one : many}`;
 }
 
-const MONTHS = [
+export const MONTHS = [
   'Jan',
   'Feb',
   'Mar',
@@ -203,6 +204,20 @@ export function narrowedName(filters: SalesFilters): string {
   return parts.length > 0 ? parts.join('; ') : 'All sales';
 }
 
+// What a download says first: the report, its period and filters, how
+// fresh its figures are, who prepared it, and notes on reading it.
+export interface About {
+  title: string;
+  period: string;
+  comparedWith: string | null;
+  filters: SalesFilters;
+  // "Figures as of" the summaries' last rebuild, or "Read live".
+  asOf: { label: string; value: string };
+  preparedAt: Date;
+  preparedBy: string;
+  notes: string[];
+}
+
 // A download's name: the shop, the report, the period, and whether it is
 // narrowed.
 export function reportFileName(
@@ -213,4 +228,40 @@ export function reportFileName(
 ): string {
   const narrowed = isFiltered(filters) ? '-narrowed' : '';
   return `herbal-commerce-${report}-${period.from}-to-${period.to}${narrowed}.${extension}`;
+}
+
+// What a bar of a chart covers, in words: a day, a week, a month, a
+// quarter or a financial year (April to March).
+export const BAR_WORDS: Record<SeriesUnit, string> = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+  quarter: 'quarter',
+  year: 'financial year',
+};
+
+// Each bar's first and last day: the next bar's first, or the period's end.
+export function barsWithEnds<T extends { start: string }>(
+  points: readonly T[],
+  period: Period,
+): (T & { end: string })[] {
+  return points.map((point, i) => {
+    const next = points[i + 1];
+    return { ...point, end: next ? addDays(next.start, -1) : period.to };
+  });
+}
+
+// A bar's days: one column for a day, two for longer bars.
+export function barColumns<T extends { start: string; end: string }>(
+  unit: SeriesUnit,
+): Column<T>[] {
+  if (unit === 'day') {
+    return [
+      { name: 'Day', width: 12, shown: 'day', value: (bar) => bar.start },
+    ];
+  }
+  return [
+    { name: 'From', width: 12, shown: 'day', value: (bar) => bar.start },
+    { name: 'To', width: 12, shown: 'day', value: (bar) => bar.end },
+  ];
 }
