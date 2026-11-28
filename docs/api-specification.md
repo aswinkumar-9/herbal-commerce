@@ -1,6 +1,6 @@
 # API specification
 
-Status: **Draft v0.42.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
+Status: **Draft v0.43.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
 
 Base path: `/v1` for business endpoints. Health endpoints are unversioned. Image files are served at `/media` (see "Image files").
 
@@ -2951,9 +2951,13 @@ Errors: `400 Validation failed` (a bad parameter, named in `errors`); `401` and 
 
 ### GET `/v1/staff/reports/sales/export`
 
-The same report as an Excel workbook (`.xlsx`) to keep, as a company's sales report reads (since part 15D, the owner's choice on 2026-11-25, ADR 0047). Needs a **Super User's** staff access token. Takes the same parameters as `GET /v1/staff/reports/sales`, with the same rules and errors; `unit` changes nothing in the file.
+The same report as an Excel workbook (`.xlsx`) to keep, as a company's sales report reads (since part 15D, the owner's choice on 2026-11-25, ADR 0047), or since part 15F as CSV files in a zip. Needs a **Super User's** staff access token. Takes the same parameters as `GET /v1/staff/reports/sales`, with the same rules and errors; `unit` changes nothing in the file. And:
 
-Response `200`, `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="herbal-commerce-sales-2026-11-01-to-2026-11-25.xlsx"` (with `-narrowed` before `.xlsx` when filtered in any way), `Cache-Control: no-store`. Its sheets:
+| Parameter | Rules | Meaning |
+|---|---|---|
+| `format` | Optional, `xlsx` (the default) or `csv`, else `Choose a file type: xlsx or csv` | The Excel workbook, or the CSV files (since part 15F) |
+
+**As Excel,** response `200`, `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="herbal-commerce-sales-2026-11-01-to-2026-11-25.xlsx"` (with `-narrowed` before `.xlsx` when filtered in any way), `Cache-Control: no-store`. Its sheets:
 - **Dashboard**, first: the period, what it is narrowed to, when the figures were last worked out and who made the file; eight tiles (net sales, GST, paid, orders, average order, refunds, new and returning customers), each with the period before's figure and the change; and seven Excel charts, each reading its sheet: net sales by day (columns), and as ranked bars the top 10 products, the categories, the top 10 brands, the top 10 states, the payment methods and the top 10 pack sizes;
 - **Summary**: the period, the period before, what it is narrowed to, when the figures were last worked out, when and by whom the file was made, then each figure of `totals` beside `previousTotals`, the change, and the change as a share when the period before had some and this one is not below 0 ("New" from nothing). Notes say what the figures count;
 - **Sales by day**: every day of the period, even those with nothing, with its weekday: orders, net sales, GST, delivery (not when narrowed), paid, orders refunded and refunds;
@@ -2962,9 +2966,11 @@ Response `200`, `Content-Type: application/vnd.openxmlformats-officedocument.spr
 - **States** and **Payment methods**: orders, gross sales, refunds, net sales, GST, delivery (not when narrowed), paid, share, the period before and the change;
 - **Sales register**: one row for each line sold or refunded in the period, oldest first, at its date and time in India: the type (`Sale`, `Refund`, and without a filter `Delivery charge` and `Delivery refunded` after an order's lines), the order's reference, the product, SKU, category, subcategory, brand, state, payment method, packs, price without GST, GST rate, GST and total. A refund is below 0. Only up to `refreshedAt`, so it adds up to the totals exactly; with a filter, only its products' lines, or those of the orders sent to its state or paid its way, with their delivery charges when no product, category or brand is asked for. No customer details: no names, emails, phones or addresses.
 
+**As CSV files** (`format=csv`), response `200`, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="herbal-commerce-sales-2026-11-01-to-2026-11-25.zip"` (with `-narrowed` the same way), `Cache-Control: no-store`. The zip holds, in this order: `00-about.txt`, the report's name, its period, the period before, what it is narrowed to, when the figures were last worked out, who made it and when, notes on the figures, and how the files read; then `01-summary.csv`, the figures beside the period before, the change and the change as a percentage ("New" from nothing); and `02-sales-by-day.csv`, `03-products.csv`, `04-pack-sizes.csv`, `05-categories.csv`, `06-subcategories.csv`, `07-brands.csv`, `08-states.csv`, `09-payment-methods.csv` and `10-sales-register.csv`, each the same table as the sheet of that name, with the same columns and rows and no Total row. See "CSV files" below.
+
 Every sheet after the Summary opens with its title, the period and what it is narrowed to, and has one table under a header row of filter and sort buttons, kept in view while it scrolls and printed on each page. Under the table, apart from it so a filter never hides it, a Total row adds up the rows shown (`SUBTOTAL(109, …)`). A chart plots only the rows its sheet's filter shows. Amounts are whole rupees, as numbers formatted in rupees, and Excel works every formula out again when the file opens. Text that a spreadsheet could take for a formula (starting with `=`, `+`, `-`, `@`, a tab or a return) starts with an apostrophe. GST invoice numbers and the CGST, SGST and IGST split are not in it until the company is registered.
 
-Each download is written to the audit log as `report.sales_exported` (`targetType` `report`, no `targetId`), with `after` holding `from`, `to`, any `productId`, `categoryId`, `brandId`, `state` and `method` (the last two since part 15E), and `registerLines`, the number of lines in the register. Reading the report on the page is not audited.
+Each download is written to the audit log as `report.sales_exported` (`targetType` `report`, no `targetId`), with `after` holding `format` (`xlsx` or `csv`, since part 15F; none before), `from`, `to`, any `productId`, `categoryId`, `brandId`, `state` and `method` (the last two since part 15E), and `registerLines`, the number of lines in the register. Reading the report on the page is not audited.
 
 Errors: as for `GET /v1/staff/reports/sales`, and `400 More than 1,00,000 lines were sold or refunded in this period: download a shorter one` when the register would be longer than 100,000 lines.
 
@@ -3096,6 +3102,30 @@ Response `200`:
 }
 ```
 - `packSizes` are every pack size the filter keeps, on sale or not: the least cover first, those that did not sell after, then by product name and SKU. `shelfLife` the first to stop selling first.
+
+### GET `/v1/staff/reports/customers/export`, `/orders/export` and `/stock/export`
+
+The Customers, Orders and Stock reports as CSV files in a zip (since part 15F, the owner's choice on 2026-11-28). Needs a **Super User's** staff access token. Takes the same parameters as the report, with the same rules and errors, and:
+
+| Parameter | Rules | Meaning |
+|---|---|---|
+| `format` | `csv`, else `Choose a file type: csv` | The CSV files. PDF comes later in part 15F |
+
+Response `200`, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="herbal-commerce-customers-2026-11-01-to-2026-11-25.zip"` (`orders` or `stock` in place of `customers`, and `-narrowed` before `.zip` when filtered in any way), `Cache-Control: no-store`. Each zip starts with `00-about.txt`, as the sales report's does: the orders and the stock say when they were read live, and the stock gives the days its rate of sale is taken over and, when a state or a way of paying was chosen, that neither narrows it. Then:
+- **customers:** `01-summary.csv`, the five figures of `totals` beside `previousTotals`, the change and the change as a percentage; `02-customers-by-day.csv` (or by week, month, quarter or financial year, as the bars), each bar's first and last day, its five counts and the period before's. **Never the best customers' names, emails, orders or sales** (the owner's choice, 2026-11-27);
+- **orders:** `01-waiting-now.csv`, each step waiting now with its orders or refunds, their rupees and since when the oldest, in India's time; `02-summary.csv`, the thirteen counts of `totals` beside `previousTotals`; `03-orders-by-day.csv` (or by the bars), each bar's first and last day, its thirteen counts and the orders placed on the same days of the period before; `04-refunds-by-status.csv` and `05-refunds-by-reason.csv`, each named as the console names it, with its refunds and rupees;
+- **stock:** `01-summary.csv`, the figures of `totals` and `rateDays`; `02-pack-sizes.csv`, each pack size's product, SKU, size, whether on sale, level, low-stock number, packs that may be sold, packs sold in the period, packs sold a day and days of cover (empty when it did not sell); `03-running-out-of-shelf-life.csv`, each batch's product, SKU, size, batch number, expiry, the day it stops selling, the days left, its packs and those likely left over.
+
+Each download is written to the audit log as `report.customers_exported`, `report.orders_exported` or `report.stock_exported` (`targetType` `report`, no `targetId`), with `after` holding `format`, `from`, `to`, and any `productId`, `categoryId`, `brandId`, `state` and `method`, before the file is sent.
+
+### CSV files
+
+Every CSV file of a report download (since part 15F):
+- is UTF-8 with a byte-order mark, so Excel reads the ₹ and the names right, with one header row, its fields split by commas and its lines ended by CR LF;
+- quotes a field holding a comma, a quote or a line break, doubling its quotes;
+- writes amounts as whole rupees and counts as plain numbers, below 0 when they are; a share or a change as a percentage with one decimal, its column marked `(%)`; a GST rate as its percentage; days as `2026-11-25` and moments as `2026-11-25 14:30`, both in India; nothing as an empty field;
+- starts with an apostrophe any text a spreadsheet could take for a formula (starting with `=`, `+`, `-`, `@`, a tab or a return);
+- has no Total row, so adding up a column counts each row once.
 
 ## Not yet implemented
 
