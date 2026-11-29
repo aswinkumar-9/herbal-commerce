@@ -1,3 +1,4 @@
+import type { ImageRules } from '../catalog/image-processing';
 import type { OrderStatus } from '../generated/prisma/enums';
 
 // The rules of a return (part 16A, ADR 0050), by the owner's choices on
@@ -12,6 +13,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const MAX_RETURNS_PER_ORDER = 10;
 // Each return shows 1 to 3 photos.
 export const MAX_RETURN_PHOTOS = 3;
+// A photo may be of any size a phone makes (the owner, 2026-11-29): beside
+// its type and its 10 MB, it may only have at most 250 megapixels, so a
+// small file that claims a huge image (a "decompression bomb") cannot fill
+// the memory. The largest phone cameras make 200, far over 10 MB.
+export const MAX_RETURN_PHOTO_PIXELS = 250_000_000;
+export const RETURN_PHOTO_RULES: ImageRules = {
+  mostPixels: MAX_RETURN_PHOTO_PIXELS,
+};
 // Photos uploaded for an order and not sent with a return yet: at most 6,
 // counted before each upload, so nobody fills the storage with photos
 // never sent.

@@ -18,6 +18,7 @@ import {
   MAX_RETURNS_PER_ORDER,
   MAX_WAITING_PHOTOS,
   PHOTO_NOT_FOUND,
+  RETURN_PHOTO_RULES,
   returnReference,
   TOO_MANY_RETURNS,
   TOO_MANY_WAITING_PHOTOS,
@@ -96,9 +97,10 @@ export class ReturnsService {
 
   // Takes one photo for a return of the caller's delivered order, within
   // its 7 days: checks and re-encodes it as product photos are (ADR 0023),
-  // so nothing hidden in it is kept, such as where it was taken, saves its
-  // two files in the private storage, then records it, waiting for its
-  // return. If it is not recorded, its files are deleted again.
+  // though of any size up to 250 megapixels, so nothing hidden in it is
+  // kept, such as where it was taken, saves its two files in the private
+  // storage, then records it, waiting for its return. If it is not
+  // recorded, its files are deleted again.
   async uploadPhoto(
     userId: string,
     orderId: string,
@@ -123,7 +125,9 @@ export class ReturnsService {
     if (waiting >= MAX_WAITING_PHOTOS) {
       throw new ConflictException(TOO_MANY_WAITING_PHOTOS);
     }
-    const processed = await this.processing.run(() => processImage(file, type));
+    const processed = await this.processing.run(() =>
+      processImage(file, type, RETURN_PHOTO_RULES),
+    );
     const fileKey = randomUUID();
     const names = returnPhotoNames(fileKey);
     try {

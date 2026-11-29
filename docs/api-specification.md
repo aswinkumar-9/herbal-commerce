@@ -1022,7 +1022,7 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:3000/v1/me/orders/$id/retu
 
 The order is checked first, before the photo is decoded: it must be delivered, and within its 7 days. At most 6 photos may wait for the order's returns at once. Then the API checks the file and keeps only a new copy of its pixels, as for product images (ADR 0023):
 - its first bytes must show the type its `Content-Type` claims;
-- at most 50 megapixels, and at least 400 pixels on each side, both read before anything is decoded;
+- any size a phone makes, with no least size: only at most 250 megapixels, read before anything is decoded, so a few bytes that claim a huge image are refused at once;
 - two WebP files are made, at most 1600 and 400 pixels on their longest side, never enlarged and turned upright. The photo's hidden details, such as where it was taken, are not kept.
 
 Response `201`: the photo's ID, for `photoIds`:
@@ -1035,7 +1035,7 @@ Errors:
 | Status | Body | When |
 |---|---|---|
 | `400` | `Validation failed (uuid is expected)` | The order ID is not a UUID |
-| `400` | `Validation failed`, on `image` | `The file is not a JPEG image` (or PNG, or WebP); `The image could not be read. It may be damaged.`; `The image may have at most 50 megapixels`; `The image needs at least 400 pixels on each side` |
+| `400` | `Validation failed`, on `image` | `The file is not a JPEG image` (or PNG, or WebP); `The image could not be read. It may be damaged.`; `The image may have at most 250 megapixels` |
 | `401` | see "Authentication errors on protected endpoints" | No customer access token, or a staff token. **An upload without a valid customer token is never read:** for a large one, the client may see the connection closed instead of the `401`. |
 | `404` | `Order not found` | No such order, or another customer's |
 | `409` | `Only a delivered order can be returned.` | The order is not delivered |

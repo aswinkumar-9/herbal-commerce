@@ -196,6 +196,29 @@ describe('ReturnsService.uploadPhoto', () => {
     expect(photos.save).not.toHaveBeenCalled();
   });
 
+  it('takes a photo of any size a phone makes: a tiny one, a long thin one, and one over 50 megapixels', async () => {
+    for (const [width, height, kept] of [
+      [1, 1, [1, 1]],
+      [30, 2000, [24, 1600]],
+      [8160, 6144, [1600, 1205]],
+    ] as const) {
+      const { service, prisma } = setup();
+      const file = await sharp({
+        create: { width, height, channels: 3, background: '#7a5c3e' },
+      })
+        .jpeg()
+        .toBuffer();
+
+      await expect(
+        service.uploadPhoto(USER, ORDER, file, 'image/jpeg', NOW),
+      ).resolves.toEqual({ id: PHOTO_1 });
+      expect(prisma.orderReturnPhoto.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ width: kept[0], height: kept[1] }),
+        select: { id: true },
+      });
+    }
+  }, 30_000);
+
   it('refuses what is not really the image it says it is, saving nothing', async () => {
     const { service, photos, prisma } = setup();
 

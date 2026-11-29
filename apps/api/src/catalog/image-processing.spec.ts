@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import sharp from 'sharp';
 import { crc32, deflateSync } from 'node:zlib';
+import { RETURN_PHOTO_RULES } from '../orders/return-rules';
 import { detectImageType, processImage } from './image-processing';
 
 // A plain photo, made here, so the tests need no image files.
@@ -175,6 +176,45 @@ describe('processImage', () => {
     // be read as an image.
     await expect(
       refusal(processImage(pngClaiming(10_000, 5000), 'image/png')),
+    ).resolves.toBe('The image could not be read. It may be damaged.');
+  });
+
+  it('checks by the rules given: a return photo may be of any size up to 250 megapixels', async () => {
+    for (const [width, height, kept] of [
+      [1, 1, [1, 1]],
+      [399, 800, [399, 800]],
+      [30, 2000, [24, 1600]],
+    ] as const) {
+      await expect(
+        processImage(
+          await photo(width, height),
+          'image/jpeg',
+          RETURN_PHOTO_RULES,
+        ),
+      ).resolves.toMatchObject({ width: kept[0], height: kept[1] });
+    }
+    // 68 bytes that claim 256 megapixels, and just over the limit.
+    for (const side of [16_000, 15_812]) {
+      await expect(
+        refusal(
+          processImage(
+            pngClaiming(side, side),
+            'image/png',
+            RETURN_PHOTO_RULES,
+          ),
+        ),
+      ).resolves.toBe('The image may have at most 250 megapixels');
+    }
+    // Exactly 250 megapixels passes this check; these few bytes then cannot
+    // be read as an image.
+    await expect(
+      refusal(
+        processImage(
+          pngClaiming(25_000, 10_000),
+          'image/png',
+          RETURN_PHOTO_RULES,
+        ),
+      ),
     ).resolves.toBe('The image could not be read. It may be damaged.');
   });
 });
