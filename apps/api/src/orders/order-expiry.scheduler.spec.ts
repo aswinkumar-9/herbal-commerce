@@ -3,6 +3,7 @@ import type { PaymentsService } from '../payments/payments.service';
 import { OrderExpiryScheduler } from './order-expiry.scheduler';
 import type { OrderPaymentsService } from './order-payments.service';
 import { OrdersService } from './orders.service';
+import type { ReturnsService } from './returns.service';
 
 const MINUTE = 60 * 1000;
 
@@ -16,14 +17,16 @@ function setup() {
   const payments = {
     retryRefunds: jest.fn().mockResolvedValue({ taken: 0, notTaken: 0 }),
   };
+  const returns = { clearWaitingPhotos: jest.fn().mockResolvedValue(0) };
   const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
   const scheduler = new OrderExpiryScheduler(
     orders as unknown as OrdersService,
     orderPayments as unknown as OrderPaymentsService,
     payments as unknown as PaymentsService,
+    returns as unknown as ReturnsService,
     logger as unknown as PinoLogger,
   );
-  return { scheduler, orders, orderPayments, payments, logger };
+  return { scheduler, orders, orderPayments, payments, returns, logger };
 }
 
 describe('OrderExpiryScheduler', () => {
@@ -58,15 +61,16 @@ describe('OrderExpiryScheduler', () => {
     expect(orders.expireUnpaid).not.toHaveBeenCalled();
   });
 
-  it('first finds payments that came in time, then expires orders, then asks again for refunds', async () => {
-    const { scheduler, orders, orderPayments, payments } = setup();
+  it('first finds payments that came in time, then expires orders, then asks again for refunds, then deletes return photos never sent', async () => {
+    const { scheduler, orders, orderPayments, payments, returns } = setup();
 
     await scheduler.runOnce();
 
     const found = orderPayments.collectDuePayments.mock.invocationCallOrder[0];
     const expired = orders.expireUnpaid.mock.invocationCallOrder[0];
     const refunds = payments.retryRefunds.mock.invocationCallOrder[0];
-    expect(found < expired && expired < refunds).toBe(true);
+    const photos = returns.clearWaitingPhotos.mock.invocationCallOrder[0];
+    expect(found < expired && expired < refunds && refunds < photos).toBe(true);
   });
 
   it('never runs twice at once', async () => {
@@ -92,7 +96,8 @@ describe('OrderExpiryScheduler', () => {
   });
 
   it('logs counts only, and only when it did something', async () => {
-    const { scheduler, orders, orderPayments, payments, logger } = setup();
+    const { scheduler, orders, orderPayments, payments, returns, logger } =
+      setup();
 
     await scheduler.runOnce();
     expect(logger.info).not.toHaveBeenCalled();
@@ -104,7 +109,12 @@ describe('OrderExpiryScheduler', () => {
       failed: 0,
     });
     payments.retryRefunds.mockResolvedValueOnce({ taken: 3, notTaken: 0 });
+    returns.clearWaitingPhotos.mockResolvedValueOnce(2);
     await scheduler.runOnce();
+    expect(logger.info).toHaveBeenCalledWith(
+      { cleared: 2 },
+      'Return photos never sent deleted',
+    );
     expect(logger.info).toHaveBeenCalledWith(
       { expired: 2, failed: 0 },
       'Unpaid orders expired',
@@ -140,7 +150,8 @@ describe('OrderExpiryScheduler', () => {
   });
 
   it('logs a failed part without crashing, runs the others, and tries again next time', async () => {
-    const { scheduler, orders, orderPayments, payments, logger } = setup();
+    const { scheduler, orders, orderPayments, payments, returns, logger } =
+      setup();
     orders.expireUnpaid.mockRejectedValueOnce(
       Object.assign(new Error('connection lost'), { code: 'P1001' }),
     );
@@ -148,8 +159,15 @@ describe('OrderExpiryScheduler', () => {
       new TypeError('broken'),
     );
     payments.retryRefunds.mockRejectedValueOnce('not an error');
+    returns.clearWaitingPhotos.mockRejectedValueOnce(
+      Object.assign(new Error('disk full'), { code: 'ENOSPC' }),
+    );
 
     await expect(scheduler.runOnce()).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      { errorName: 'Error', code: 'ENOSPC' },
+      'Clearing return photos never sent failed',
+    );
     expect(logger.error).toHaveBeenCalledWith(
       { errorName: 'Error', code: 'P1001' },
       'Expiring unpaid orders failed',
@@ -167,5 +185,6 @@ describe('OrderExpiryScheduler', () => {
     expect(orders.expireUnpaid).toHaveBeenCalledTimes(2);
     expect(orderPayments.collectDuePayments).toHaveBeenCalledTimes(2);
     expect(payments.retryRefunds).toHaveBeenCalledTimes(2);
+    expect(returns.clearWaitingPhotos).toHaveBeenCalledTimes(2);
   });
 });

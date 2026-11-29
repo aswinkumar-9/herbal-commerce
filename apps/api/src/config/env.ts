@@ -76,6 +76,10 @@ const envSchema = z.object({
     .regex(/^https?:\/\/[^/]/, 'must be an http or https address')
     .default('http://127.0.0.1:3000/media')
     .transform((url) => url.replace(/\/+$/, '')),
+  // Where the photos sent with returns are kept (part 16A, ADR 0050): a
+  // folder apart from MEDIA_DIR, as everything there is served at /media.
+  // Nothing serves this one.
+  PRIVATE_MEDIA_DIR: z.string().min(1).default('storage/private'),
   // Where the admin console is served from (ADR 0031): only requests with
   // this Origin get the staff session cookie. On a laptop, Vite's dev
   // server. A final "/" is dropped.

@@ -44,6 +44,11 @@ export const RATE_LIMITS = {
   startPayment: { points: 60, duration: HOUR },
   // Confirming a payment asks Razorpay about it (ADR 0027).
   confirmPayment: { points: 60, duration: HOUR },
+  // Each photo for a return is checked and re-encoded, as staff's images
+  // are (part 16A, ADR 0050).
+  returnPhotos: { points: 60, duration: HOUR },
+  // Each return keeps up to 3 photos (part 16A).
+  askReturn: { points: 30, duration: HOUR },
   // Each search weighs every live product (ADR 0030). Apps search as the
   // customer types, after a pause.
   search: { points: 120, duration: MINUTE },

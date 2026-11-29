@@ -20,6 +20,7 @@ import {
   ORDER_NOT_FOUND,
   OrdersService,
 } from './orders.service';
+import type { ReturnsService } from './returns.service';
 
 const USER = '5d1e8c2a-7b3f-4e9a-a1c6-2f8d0b4e7a93';
 const ADDRESS = '6f2b9d1e-4c7a-4e3b-9a85-1d2c3e4f5a6b';
@@ -205,6 +206,7 @@ function setup() {
     queue: jest.fn().mockResolvedValue(undefined),
     wake: jest.fn(),
   };
+  const returns = { ofOrder: jest.fn().mockResolvedValue([]) };
   const orders = new OrdersService(
     prisma as unknown as PrismaService,
     addresses as unknown as AddressesService,
@@ -213,9 +215,11 @@ function setup() {
     stock as unknown as StockService,
     payments as unknown as PaymentsService,
     notifications as unknown as NotificationsService,
+    returns as unknown as ReturnsService,
   );
   return {
     orders,
+    returns,
     prisma,
     tx,
     addresses,
@@ -440,7 +444,7 @@ describe('OrdersService.place', () => {
 
 describe('OrdersService.view', () => {
   it("shows the customer's own order, with its address and its lines in order", async () => {
-    const { orders, prisma, payments } = setup();
+    const { orders, prisma, payments, returns } = setup();
 
     await expect(orders.view(USER, ORDER)).resolves.toEqual({
       id: ORDER,
@@ -453,8 +457,11 @@ describe('OrdersService.view', () => {
       ...totals,
       items: [ashLine, teaLine],
       payment: null,
+      returnUntil: null,
+      returns: [],
     });
     expect(payments.summaryFor).toHaveBeenCalledWith(ORDER);
+    expect(returns.ofOrder).toHaveBeenCalledWith(ORDER);
     const [query] = prisma.order.findFirst.mock.calls[0] as [
       {
         where: object;
@@ -469,6 +476,37 @@ describe('OrdersService.view', () => {
     expect(Object.keys(query.select).sort()).toEqual(
       Object.keys(orderRow).sort(),
     );
+  });
+
+  it("shows a delivered order's returns, and until when it may be returned: 7 days after delivery, to the moment", async () => {
+    const { orders, prisma, returns } = setup();
+    const delivered = {
+      status: 'DELIVERED',
+      packedAt: new Date('2026-11-08T05:00:00.000Z'),
+      shippedAt: new Date('2026-11-08T09:30:00.000Z'),
+      courierName: 'Delhivery',
+      trackingNumber: 'EE149081123456',
+      deliveredAt: new Date('2026-11-10T08:45:00.000Z'),
+    };
+    const asked = {
+      reference: '7KQ2M9XDPA-R1',
+      status: 'REQUESTED',
+      reason: 'DAMAGED',
+      note: 'The jar arrived cracked.',
+      lines: [
+        { sku: 'ASH-CAP-60', productName: 'Ashwagandha Capsules', packs: 1 },
+      ],
+      photos: 2,
+      createdAt: new Date('2026-11-11T04:00:00.000Z'),
+    };
+    prisma.order.findFirst.mockResolvedValueOnce({ ...orderRow, ...delivered });
+    returns.ofOrder.mockResolvedValueOnce([asked]);
+
+    await expect(orders.view(USER, ORDER)).resolves.toMatchObject({
+      ...delivered,
+      returnUntil: new Date('2026-11-17T08:45:00.000Z'),
+      returns: [asked],
+    });
   });
 
   it('shows how far it has come: packed, then shipped with the courier and its tracking number', async () => {

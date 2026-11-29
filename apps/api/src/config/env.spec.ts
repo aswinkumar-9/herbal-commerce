@@ -143,6 +143,17 @@ describe('validateEnv', () => {
     expect(env.MEDIA_BASE_URL).toBe('http://127.0.0.1:3000/media');
   });
 
+  it('keeps the photos sent with returns in storage/private by default, a folder nothing serves', () => {
+    expect(validateEnv(valid).PRIVATE_MEDIA_DIR).toBe('storage/private');
+    expect(
+      validateEnv({ ...valid, PRIVATE_MEDIA_DIR: 'D:/private' })
+        .PRIVATE_MEDIA_DIR,
+    ).toBe('D:/private');
+    expect(() => validateEnv({ ...valid, PRIVATE_MEDIA_DIR: '' })).toThrow(
+      'PRIVATE_MEDIA_DIR',
+    );
+  });
+
   it('drops a final "/" from the image address, and wants an http or https one', () => {
     expect(
       validateEnv({ ...valid, MEDIA_BASE_URL: 'https://media.example.com/' })

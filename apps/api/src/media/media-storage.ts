@@ -39,17 +39,17 @@ export class MediaStorage {
 
   // Where the shop finds the file.
   url(name: string): string {
-    checkName(name);
+    checkMediaName(name);
     return `${this.baseUrl}/${name}`;
   }
 
   private pathOf(name: string): string {
-    checkName(name);
+    checkMediaName(name);
     return join(this.directory, name);
   }
 }
 
-function checkName(name: string): void {
+export function checkMediaName(name: string): void {
   if (!MEDIA_NAME.test(name)) {
     throw new Error(`Not a media file name: ${JSON.stringify(name)}`);
   }
