@@ -2,7 +2,7 @@ import { redirect } from 'react-router';
 import type { RouterContextProvider } from 'react-router';
 import { z } from 'zod';
 import { apiSend, unavailable } from './api.server.ts';
-import type { ApiAnswer } from './api.server.ts';
+import type { ApiAnswer, Upload } from './api.server.ts';
 import type { Address } from './address.ts';
 import { requireCustomer, sessionOf, signInHref } from './session.server.ts';
 
@@ -18,7 +18,9 @@ export async function askAsCustomer<T>(
     method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     path: string;
     body?: unknown;
+    upload?: Upload;
     idempotencyKey?: string;
+    timeoutMs?: number;
   },
   schema: z.ZodType<T>,
 ): Promise<ApiAnswer<T>> {

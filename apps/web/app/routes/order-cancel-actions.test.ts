@@ -54,6 +54,8 @@ const ORDER = {
     pincode: '560001',
   },
   payment: { paidAt: '2026-11-07T14:45:00.000Z', refunds: [] },
+  returnUntil: null,
+  returns: [],
 };
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -229,12 +231,12 @@ describe('the order’s page, for cancelling', () => {
     const cancelled = { ...ORDER, status: 'CANCELLED' };
     expect(
       (await open(`/orders/${ORDER_ID}?done=cancelled`, cancelled)).data,
-    ).toMatchObject({ done: true });
+    ).toMatchObject({ done: 'cancelled' });
     expect(
       (await open(`/orders/${ORDER_ID}?done=cancelled`, ORDER)).data,
-    ).toMatchObject({ done: false });
+    ).toMatchObject({ done: null });
     expect(
       (await open(`/orders/${ORDER_ID}?done=paid`, cancelled)).data,
-    ).toMatchObject({ done: false });
+    ).toMatchObject({ done: null });
   });
 });

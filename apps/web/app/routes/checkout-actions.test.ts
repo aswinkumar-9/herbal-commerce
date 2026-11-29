@@ -99,6 +99,8 @@ const ORDER = {
     pincode: '560001',
   },
   payment: null,
+  returnUntil: null,
+  returns: [],
 };
 
 const fetchMock = vi.fn<typeof fetch>();

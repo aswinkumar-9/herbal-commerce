@@ -21,8 +21,9 @@ import {
   vi,
 } from 'vitest';
 import { loadConfig } from '../app/config.server.ts';
+import { RETURN_FORM_MOST_BYTES } from '../app/returns.ts';
 import { CLIENT_IP_HEADER } from '../app/security-headers.ts';
-import { createWebsite } from './app.ts';
+import { FORM_MOST_BYTES, createWebsite } from './app.ts';
 
 // React Router's handler, standing in: it says which IP the page code was
 // told, and passes a failure to load the build on, as the real one does.
@@ -264,6 +265,109 @@ describe('the website server', () => {
         );
       }
     }
+  });
+
+  describe('the size of a form (ADR 0050)', () => {
+    const ORDER = '4f7c2a9e-3b1d-4e8a-9c6f-2d5b8e1a7c30';
+    const post = (path: string, body: BodyInit) =>
+      fetch(`${base}${path}`, {
+        method: 'POST',
+        body,
+        duplex: 'half',
+      } as RequestInit);
+    // A request saying how long its body is, sending only its start.
+    const claim = (path: string, length: number, method = 'POST') =>
+      new Promise<{ status: number; body: string; connection?: string }>(
+        (resolve, reject) => {
+          const sending = ask(
+            `${base}${path}`,
+            { method, headers: { 'content-length': String(length) } },
+            (response) => {
+              let body = '';
+              response.setEncoding('utf8');
+              response.on('data', (chunk: string) => {
+                body += chunk;
+              });
+              response.on('end', () =>
+                resolve({
+                  status: response.statusCode ?? 0,
+                  body,
+                  connection: response.headers.connection,
+                }),
+              );
+            },
+          );
+          sending.on('error', reject);
+          sending.write('x'.repeat(Math.min(length, 1024)));
+        },
+      );
+
+    it('takes an ordinary form of up to 64 kB, and refuses a larger one before any page reads it', async () => {
+      await start();
+      expect((await post('/sign-in', 'x'.repeat(FORM_MOST_BYTES))).status).toBe(
+        200,
+      );
+      const big = await post('/sign-in', 'x'.repeat(FORM_MOST_BYTES + 1));
+      expect(big.status).toBe(413);
+      expect(await big.text()).toBe('This form is too large to send.');
+      expect(big.headers.get('cache-control')).toBe('no-store');
+      expect(FORM_MOST_BYTES).toBe(64 * 1024);
+    });
+
+    it('takes a return’s form with its photos, as a page or a data request, up to its own limit', async () => {
+      await start();
+      for (const path of [
+        `/orders/${ORDER}/return`,
+        `/orders/${ORDER}/return.data`,
+      ]) {
+        expect((await post(path, 'x'.repeat(FORM_MOST_BYTES + 1))).status).toBe(
+          200,
+        );
+        expect(await claim(path, RETURN_FORM_MOST_BYTES + 1)).toMatchObject({
+          status: 413,
+          body: 'This form is too large to send.',
+          connection: 'close',
+        });
+      }
+      // No other address, however like it.
+      for (const path of [
+        `/orders/${ORDER}`,
+        `/orders/${ORDER}/return/more`,
+        `/orders/${ORDER}/returns`,
+        `/orders/${ORDER}/return.data/x`,
+        `/x/orders/${ORDER}/return`,
+      ]) {
+        expect([
+          path,
+          (await post(path, 'x'.repeat(FORM_MOST_BYTES + 1))).status,
+        ]).toEqual([path, 413]);
+      }
+    });
+
+    it('refuses a form that doesn’t say its length, which no browser sends', async () => {
+      await start();
+      const response = await post(
+        '/sign-in',
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('x'));
+            controller.close();
+          },
+        }),
+      );
+      expect(response.status).toBe(411);
+      expect(await response.text()).toBe('This form must say how large it is.');
+    });
+
+    it('lets a form with no body through, and never counts a page read', async () => {
+      await start();
+      expect((await fetch(`${base}/sign-out`, { method: 'POST' })).status).toBe(
+        200,
+      );
+      expect((await claim('/shop', FORM_MOST_BYTES + 1, 'GET')).status).toBe(
+        200,
+      );
+    });
   });
 
   describe('Razorpay’s answer, as it sends the customer back (ADR 0042)', () => {

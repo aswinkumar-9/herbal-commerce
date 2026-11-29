@@ -12,6 +12,13 @@ import {
   RAZORPAY_PAYMENT_ID,
   RAZORPAY_SIGNATURE,
 } from './razorpay.ts';
+import {
+  NOTE_MOST,
+  PHOTOS_MOST,
+  RETURN_REASONS,
+  RETURN_STATUSES,
+  RETURNS_MOST,
+} from './returns.ts';
 
 type Context = Readonly<RouterContextProvider>;
 
@@ -56,6 +63,27 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 const when = z.iso.datetime();
 // 10 letters and digits, without I, O, 0 or 1.
 const reference = z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/);
+
+// A return of the order: its reference is the order's, "-R" and its
+// number, 1 to 10. Only staff see its photos; the customer sees how many.
+const returnSchema = z.object({
+  reference: z.string().regex(/^[A-HJ-NP-Z2-9]{10}-R(?:[1-9]|10)$/),
+  status: z.enum(RETURN_STATUSES),
+  reason: z.enum(RETURN_REASONS),
+  note: z.string().min(1).max(NOTE_MOST),
+  lines: z
+    .array(
+      z.object({
+        sku: lineFields.sku,
+        productName: lineFields.productName,
+        packs: lineFields.packs,
+      }),
+    )
+    .min(1)
+    .max(50),
+  photos: z.number().int().min(1).max(PHOTOS_MOST),
+  createdAt: when,
+});
 export const orderSchema = z.object({
   id: z.string().regex(UUID),
   reference,
@@ -96,8 +124,13 @@ export const orderSchema = z.object({
       ),
     })
     .nullable(),
+  // Returns (part 16A, ADR 0050): until when packs can be asked back, null
+  // until it is delivered, and each return asked, the first first.
+  returnUntil: when.nullable(),
+  returns: z.array(returnSchema).max(RETURNS_MOST),
 });
 export type Order = z.infer<typeof orderSchema>;
+export type OrderReturn = z.infer<typeof returnSchema>;
 
 // The API's words for why the cart can't be ordered, as it says them
 // (apps/api/src/orders/order-rules.ts; a test compares them).

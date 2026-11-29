@@ -29,6 +29,8 @@ export default [
     // The customer's orders, and each one's own page (part 14D).
     route('orders', 'routes/orders.tsx'),
     route('orders/:id', 'routes/order.tsx'),
+    // Asking to send packs of a delivered order back (part 16A, ADR 0050).
+    route('orders/:id/return', 'routes/order-return.tsx'),
     // Back from Razorpay's payment page: confirms the payment, then goes to
     // the order's page. No page of its own, so it answers alone.
     route('orders/:id/payment', 'routes/order-payment.tsx'),

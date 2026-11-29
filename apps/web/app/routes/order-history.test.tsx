@@ -47,6 +47,8 @@ const ORDER: Order = {
     pincode: '560001',
   },
   payment: null,
+  returnUntil: null,
+  returns: [],
 };
 const PAID = '2026-11-07T14:45:00.000Z';
 const PACKED = '2026-11-08T05:30:00.000Z';
@@ -142,6 +144,8 @@ function openOrder(order: Order) {
       payProblem: null,
       payWait: null,
       returned: null,
+      returns: [],
+      returnUntil: null,
       origin: 'https://shop.example.com',
     }),
   });

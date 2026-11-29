@@ -20,13 +20,15 @@ export function mediaSource(mediaBaseUrl: string): string {
 }
 
 // A page's policy. Everything comes from the website itself, except the
-// product photos. Scripts: the website's files, and inline only with this
-// page's nonce (React Router's start-up data). No inline style, no eval,
-// and no string ever turned into HTML or script (Trusted Types). Forms
-// may only go to the website, or to Razorpay's payment page (ADR 0042):
-// on every page, because a page's policy is fixed as it first loads, and
-// the customer reaches an order's page by moving on from any other.
-// Nobody may frame the page.
+// product photos, and the browser's own copies of the photos a customer
+// picks for a return, shown before they are sent (blob:, ADR 0050; only
+// the page's own script can make them). Scripts: the website's files, and
+// inline only with this page's nonce (React Router's start-up data). No
+// inline style, no eval, and no string ever turned into HTML or script
+// (Trusted Types). Forms may only go to the website, or to Razorpay's
+// payment page (ADR 0042): on every page, because a page's policy is fixed
+// as it first loads, and the customer reaches an order's page by moving on
+// from any other. Nobody may frame the page.
 export function documentPolicy({
   nonce,
   mediaBaseUrl,
@@ -41,7 +43,7 @@ export function documentPolicy({
     "default-src 'none'",
     `script-src 'self' 'nonce-${nonce}'`,
     "style-src 'self'",
-    `img-src 'self' ${mediaSource(mediaBaseUrl)}`,
+    `img-src 'self' blob: ${mediaSource(mediaBaseUrl)}`,
     "font-src 'self'",
     "connect-src 'self'",
     "manifest-src 'self'",

@@ -9,6 +9,7 @@ import {
   cookieHeader,
   cookieName,
   forgetRenewals,
+  freshenSession,
   readCookie,
   requireCustomer,
   seal,
@@ -340,5 +341,67 @@ describe('a page for a signed-in customer only', () => {
     expect(() => sessionOf(new RouterContextProvider())).toThrow(
       'The session middleware did not run',
     );
+  });
+});
+
+describe('a session renewed during a long request (part 16A)', () => {
+  const contextWith = (value: CustomerSession | null) => {
+    const context = new RouterContextProvider();
+    context.set(sessionContext, new SessionHandle(value));
+    return context;
+  };
+  const request = () =>
+    new Request('http://localhost:3001/orders/x/return', {
+      headers: { [CLIENT_IP_HEADER]: '203.0.113.7' },
+    });
+  const NEEDS = 3 * 60_000;
+
+  it('renews the access token when it ends within the time the request still needs, for the cookie to be written', async () => {
+    fetchMock.mockResolvedValue(answer(200, tokens(3)));
+    const old = session({ accessEndsAt: NOW + NEEDS - 1 });
+    const context = contextWith(old);
+
+    await freshenSession(request(), context, NEEDS);
+
+    const [url, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(String(url)).toBe('http://127.0.0.1:3000/v1/auth/refresh');
+    expect(JSON.parse(String(init.body))).toEqual({
+      refreshToken: old.refreshToken,
+    });
+    expect(sessionOf(context).current).toEqual({
+      accessToken: 'access.jwt.3',
+      refreshToken: 'refresh-token-3-0123456789',
+      accessEndsAt: NOW + 900_000,
+      endsAt: old.endsAt,
+    });
+    expect(sessionOf(context).changed).toBe(true);
+  });
+
+  it('leaves a token with time enough as it is, and asks nothing without a session', async () => {
+    const context = contextWith(session({ accessEndsAt: NOW + NEEDS }));
+    await freshenSession(request(), context, NEEDS);
+    await freshenSession(request(), contextWith(null), NEEDS);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sessionOf(context).changed).toBe(false);
+  });
+
+  it('signs out when the API refuses, and keeps the session when it can’t be reached', async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(401, { message: 'Invalid refresh token' }),
+    );
+    const refused = contextWith(session({ accessEndsAt: NOW + 60_000 }));
+    await freshenSession(request(), refused, NEEDS);
+    expect(sessionOf(refused).current).toBeNull();
+    expect(sessionOf(refused).changed).toBe(true);
+
+    fetchMock.mockRejectedValueOnce(new TypeError('fetch failed'));
+    const old = session({
+      accessEndsAt: NOW + 60_000,
+      refreshToken: 'refresh-token-other-0123456789',
+    });
+    const unreachable = contextWith(old);
+    await freshenSession(request(), unreachable, NEEDS);
+    expect(sessionOf(unreachable).current).toEqual(old);
+    expect(sessionOf(unreachable).changed).toBe(false);
   });
 });

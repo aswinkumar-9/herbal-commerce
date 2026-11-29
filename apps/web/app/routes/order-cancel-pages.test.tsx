@@ -49,6 +49,8 @@ const ORDER: Order = {
     pincode: '560001',
   },
   payment: { paidAt: '2026-11-07T14:45:00.000Z', refunds: [] },
+  returnUntil: null,
+  returns: [],
 };
 
 // The page as the loader gives it; the order once cancelled, after the
@@ -86,7 +88,7 @@ function openOrder({
         order: now,
         history: historyOf(now),
         canCancel: canCancel && !cancelled && !shipped,
-        done: done && cancelled,
+        done: done && cancelled ? 'cancelled' : null,
         holdUntil: '8:27 pm',
         pay:
           now.status === 'PENDING_PAYMENT'
@@ -108,6 +110,8 @@ function openOrder({
         payProblem: null,
         payWait: null,
         returned: null,
+        returns: [],
+        returnUntil: null,
         origin: 'https://shop.example.com',
       };
     },

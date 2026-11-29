@@ -215,6 +215,9 @@ const refusalSchema = z.object({
     .optional(),
 });
 
+// A file for the API, and its type, which the website has checked.
+export type Upload = { type: string; data: Blob };
+
 const failed = (status: number): ApiAnswer<never> => ({
   ok: false,
   status,
@@ -232,21 +235,30 @@ export async function apiSend<T>(
     method,
     path,
     body,
+    upload,
     accessToken,
     idempotencyKey,
+    timeoutMs = API_TIMEOUT_MS,
   }: {
     method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     path: string;
     body?: unknown;
+    // A file sent as the body itself, with its type, such as a return's
+    // photo (part 16A): instead of a body.
+    upload?: Upload | undefined;
     accessToken?: string | undefined;
     // Placing an order: the same key again answers the same order.
     idempotencyKey?: string | undefined;
+    // Longer than a page waits, for a photo: the API checks one at a time.
+    timeoutMs?: number | undefined;
   },
   schema: z.ZodType<T>,
 ): Promise<ApiAnswer<T>> {
   const url = new URL(`${getConfig().apiUrl}/v1/${path}`);
   const headers = new Headers({ accept: 'application/json' });
-  if (body !== undefined) {
+  if (upload) {
+    headers.set('content-type', upload.type);
+  } else if (body !== undefined) {
     headers.set('content-type', 'application/json');
   }
   if (accessToken) {
@@ -266,12 +278,13 @@ export async function apiSend<T>(
     response = await fetch(url, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: upload
+        ? upload.data
+        : body === undefined
+          ? undefined
+          : JSON.stringify(body),
       redirect: 'error',
-      signal: AbortSignal.any([
-        request.signal,
-        AbortSignal.timeout(API_TIMEOUT_MS),
-      ]),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
     });
   } catch (error) {
     if (request.signal.aborted) {

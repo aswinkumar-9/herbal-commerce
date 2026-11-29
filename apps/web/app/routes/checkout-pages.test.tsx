@@ -226,6 +226,8 @@ const ORDER: Order = {
     pincode: '560001',
   },
   payment: null,
+  returnUntil: null,
+  returns: [],
 };
 
 function openOrder(order: Order = ORDER) {
@@ -237,6 +239,8 @@ function openOrder(order: Order = ORDER) {
       order,
       history: historyOf(order),
       holdUntil: '8:27 pm',
+      returns: [],
+      returnUntil: null,
       origin: 'https://shop.example.com',
     }),
   });
