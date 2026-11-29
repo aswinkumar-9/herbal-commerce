@@ -1,8 +1,13 @@
-import { salesReportQuerySchema } from './reports.schemas';
+import type { z } from 'zod';
+import {
+  salesExportQuerySchema,
+  salesReportQuerySchema,
+  tabExportQuerySchema,
+} from './reports.schemas';
 
 // The messages a query is refused with, by field.
-function refusals(query: object) {
-  const result = salesReportQuerySchema.safeParse(query);
+function refusals(query: object, schema: z.ZodType = salesReportQuerySchema) {
+  const result = schema.safeParse(query);
   return result.success
     ? []
     : result.error.issues.map((issue) => [issue.path.join('.'), issue.message]);
@@ -125,5 +130,68 @@ describe('salesReportQuerySchema', () => {
     expect(
       refusals({ from: '2026-11-26', to: '2026-11-25', unit: 'day' }),
     ).toEqual([['to', 'The period starts after it ends']]);
+  });
+});
+
+describe('salesExportQuerySchema', () => {
+  const period = { from: '2026-11-01', to: '2026-11-25' };
+
+  it('downloads an Excel file unless asked for CSV files or a PDF', () => {
+    expect(salesExportQuerySchema.parse(period)).toEqual({
+      ...period,
+      format: 'xlsx',
+    });
+    for (const format of ['csv', 'pdf']) {
+      expect(salesExportQuerySchema.parse({ ...period, format })).toEqual({
+        ...period,
+        format,
+      });
+    }
+    expect(
+      refusals({ ...period, format: 'docx' }, salesExportQuerySchema),
+    ).toEqual([['format', 'Choose a file type: xlsx, csv or pdf']]);
+  });
+
+  it('keeps the report’s rules', () => {
+    expect(
+      refusals(
+        { from: '2026-11-26', to: '2026-11-25', format: 'csv' },
+        salesExportQuerySchema,
+      ),
+    ).toEqual([['to', 'The period starts after it ends']]);
+    expect(
+      refusals(
+        { ...period, state: 'Atlantis', format: 'csv' },
+        salesExportQuerySchema,
+      ),
+    ).toEqual([['state', 'Choose a state or union territory from the list']]);
+  });
+});
+
+describe('tabExportQuerySchema', () => {
+  const period = { from: '2026-11-01', to: '2026-11-25' };
+
+  it('downloads CSV files or a PDF, asked for by name', () => {
+    for (const format of ['csv', 'pdf']) {
+      expect(tabExportQuerySchema.parse({ ...period, format })).toEqual({
+        ...period,
+        format,
+      });
+    }
+    expect(refusals(period, tabExportQuerySchema)).toEqual([
+      ['format', 'Choose a file type: csv or pdf'],
+    ]);
+    expect(
+      refusals({ ...period, format: 'xlsx' }, tabExportQuerySchema),
+    ).toEqual([['format', 'Choose a file type: csv or pdf']]);
+  });
+
+  it('keeps the report’s rules, its bars too', () => {
+    expect(
+      refusals(
+        { from: '2024-01-01', to: '2025-01-01', unit: 'day', format: 'csv' },
+        tabExportQuerySchema,
+      ),
+    ).toEqual([['unit', 'Choose bigger bars: a chart has at most 366']]);
   });
 });

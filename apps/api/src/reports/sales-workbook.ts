@@ -1,15 +1,32 @@
 import { Workbook } from 'exceljs';
 import type { PaperSize, Row, Worksheet } from 'exceljs';
-import type { PaymentMethod } from '../generated/prisma/enums';
+import {
+  brandName,
+  changeOf,
+  isNarrowed,
+  METHOD_NAMES,
+  momentName,
+  narrowedName,
+  NOT_RECORDED,
+  periodName,
+  type ReportTable,
+  reportFileName,
+  safeText,
+  type Shown,
+  sum,
+  type Value,
+} from './report-tables';
 import { type SheetChart, withCharts } from './sales-charts';
-import type { GroupFigures, PlaceFigures, SalesDetail } from './sales-detail';
-import type {
-  RegisterLine,
-  SalesDay,
-  SalesFilters,
-  SalesReport,
-  SalesTotals,
-} from './sales-report.service';
+import type { SalesReport, SalesTotals } from './sales-report.service';
+import {
+  BEFORE,
+  figuresOf,
+  NET,
+  type PackSize,
+  packSizesOf,
+  salesTables,
+  type SalesTablesInput,
+} from './sales-tables';
 
 // The sales report as an Excel workbook (part 15D, ADR 0047), as a
 // company's sales report reads: a dashboard of the headline figures and
@@ -18,13 +35,12 @@ import type {
 // payment methods), and the register of every line sold or refunded. Every
 // table has filter and sort buttons, and a total of what it shows. GST
 // invoice numbers and the CGST, SGST and IGST split wait until the company
-// is registered (ADR 0026).
+// is registered (ADR 0026). Since part 15F the tables come from
+// sales-tables.ts, which the CSV files and the PDF read too.
 
-export interface SalesWorkbookInput {
-  report: SalesReport;
-  days: SalesDay[];
-  detail: SalesDetail;
-  register: RegisterLine[];
+export { safeText };
+
+export interface SalesWorkbookInput extends SalesTablesInput {
   // When, and by whom.
   preparedAt: Date;
   preparedBy: string;
@@ -41,10 +57,22 @@ const CHANGE = '+0%;-0%;0%';
 const DAY = 'dd mmm yyyy';
 const MOMENT = 'dd mmm yyyy hh:mm';
 const RATE = '0"%"';
+const DECIMAL = '0.0#';
 // A dashboard tile's period before, and its change.
 const BEFORE_RUPEES = '"Before ₹"#,##0;"Before -₹"#,##0';
 const BEFORE_COUNT = '"Before "#,##0;"Before -"#,##0';
 const TILE_CHANGE = '"▲ "0%;"▼ "0%;0%';
+
+const FORMATS: Record<Shown, string> = {
+  rupees: RUPEES,
+  count: COUNT,
+  share: SHARE,
+  change: CHANGE,
+  rate: RATE,
+  decimal: DECIMAL,
+  day: DAY,
+  moment: MOMENT,
+};
 
 // The console's greens and inks (part 15D), as Excel takes colours.
 const GREEN = 'FF1F7A55';
@@ -52,32 +80,6 @@ const WHITE = 'FFFFFFFF';
 const PALE = 'FFF1F6F3';
 const EDGE = 'FFC9D8CE';
 const MUTED = 'FF4A5A51';
-
-const METHOD_NAMES: Record<PaymentMethod, string> = {
-  UPI: 'UPI',
-  CARD: 'Card',
-  NETBANKING: 'Net banking',
-  WALLET: 'Wallet',
-  EMI: 'EMI',
-  PAY_LATER: 'Pay later',
-  OTHER: 'Other',
-};
-const NOT_RECORDED = 'Not recorded';
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 // Printed across a page of A4, the header row on each.
 const PRINTED = {
@@ -88,82 +90,33 @@ const PRINTED = {
   fitToHeight: 0,
 } as const;
 
-// Text a spreadsheet could take for a formula once copied out as plain
-// text, such as a CSV: starting with =, +, -, @, a tab or a return. Led by
-// an apostrophe, it stays text. Names come from staff and customers.
-export function safeText(text: string): string {
-  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-}
-
 // A day as Excel keeps dates: exceljs writes the time in UTC, so a day at
 // midnight UTC is that day, and a time in India shifted by 5:30 reads as
 // India's.
 const dayDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
 const indiaDate = (indiaText: string) =>
   new Date(`${indiaText.replace(' ', 'T')}.000Z`);
-const indiaOf = (at: Date) => new Date(at.getTime() + 330 * 60_000);
 // The same day as Excel's day number, for a chart.
 const daySerial = (day: string) =>
   (dayDate(day).getTime() - Date.UTC(1899, 11, 30)) / 86_400_000;
 
-// "25 Nov 2026"; "25 Nov 2026, 15:50".
-function dayName(day: string): string {
-  const [year, month, date] = day.split('-').map(Number);
-  return `${date} ${MONTHS[(month ?? 1) - 1]} ${year}`;
-}
-function momentName(at: Date): string {
-  const india = indiaOf(at).toISOString();
-  return `${dayName(india.slice(0, 10))}, ${india.slice(11, 16)}`;
-}
-const periodName = ({ from, to }: { from: string; to: string }) =>
-  from === to ? dayName(from) : `${dayName(from)} to ${dayName(to)}`;
-
-// Narrowed to some products: the delivery charge, which belongs to a whole
-// order, is not split.
-const isNarrowed = (filters: SalesFilters) =>
-  Boolean(filters.product ?? filters.category ?? filters.brand);
-// Narrowed in any way, to some products or by place.
-const isFiltered = (filters: SalesFilters) =>
-  isNarrowed(filters) || filters.state !== null || filters.method !== null;
-
-function narrowedName(filters: SalesFilters): string {
-  const parts = [
-    filters.product ? `Product: ${filters.product.name ?? NOT_RECORDED}` : null,
-    filters.category
-      ? `Category: ${
-          filters.category.parentName ? `${filters.category.parentName} › ` : ''
-        }${filters.category.name ?? NOT_RECORDED}`
-      : null,
-    filters.brand ? `Brand: ${filters.brand.name ?? NOT_RECORDED}` : null,
-    filters.state ? `State: ${filters.state.state}` : null,
-    filters.method
-      ? `Payment method: ${
-          filters.method.method
-            ? METHOD_NAMES[filters.method.method]
-            : NOT_RECORDED
-        }`
-      : null,
-  ].filter((part) => part !== null);
-  return parts.length > 0 ? parts.join('; ') : 'All sales';
+// A cell as Excel keeps it: a day or a moment as a date.
+function cellOf(
+  value: Value,
+  shown: Shown | undefined,
+): string | number | Date | null {
+  if (typeof value === 'string' && shown === 'day') {
+    return dayDate(value);
+  }
+  if (typeof value === 'string' && shown === 'moment') {
+    return indiaDate(value);
+  }
+  return value;
 }
 
 // The file's name: the shop, the period, and whether it is narrowed.
 export function salesFileName(report: SalesReport): string {
-  const { from, to } = report.period;
-  const narrowed = isFiltered(report.filters) ? '-narrowed' : '';
-  return `herbal-commerce-sales-${from}-to-${to}${narrowed}.xlsx`;
-}
-
-// A change on the period before, as a share of it: none from nothing or
-// from less (but new, from nothing), or down past 0.
-function changeOf(now: number | null, before: number | null) {
-  if (now === null || before === null) {
-    return null;
-  }
-  if (before > 0 && now >= 0) {
-    return (now - before) / before;
-  }
-  return before === 0 && now > 0 ? 'New' : null;
+  return reportFileName('sales', report.period, report.filters, 'xlsx');
 }
 
 // A column's letter: A for the first.
@@ -185,20 +138,6 @@ function header(row: Row) {
   });
 }
 
-const sum = <T>(items: T[], pick: (item: T) => number) =>
-  items.reduce((total, item) => total + pick(item), 0);
-
-type Value = string | number | Date | null;
-interface Column<T> {
-  name: string;
-  width: number;
-  // A number's format; a column without one holds text.
-  format?: string;
-  value: (item: T) => Value;
-  // Its total of the rows shown, or the change of the totals.
-  total?: 'sum' | 'change';
-}
-
 // Where a table's rows are, and its columns' letters by name.
 interface Table {
   first: number;
@@ -206,8 +145,11 @@ interface Table {
   letters: Map<string, string>;
 }
 
-// Each table's title, what it covers, and a line on reading it.
+// Each table's title, what it covers, and a line on reading it, with how
+// a sheet filters.
 const HEADER_ROW = 4;
+const FILTERING =
+  'Filter or sort with the buttons on the header row: the Total row adds up the rows shown.';
 function titled(
   sheet: Worksheet,
   input: SalesWorkbookInput,
@@ -223,57 +165,46 @@ function titled(
       )} · ${narrowedName(report.filters)}`,
     ),
   ]).font = { color: { argb: MUTED } };
-  sheet.addRow([note]).font = { color: { argb: MUTED } };
+  sheet.addRow([`${note} ${FILTERING}`]).font = { color: { argb: MUTED } };
 }
-
-const NET = 'Net sales';
-const BEFORE = 'Net sales, period before';
-const CHANGE_SHARE = 'Change (%)';
 
 // A sheet of one table: a row for each item, filter and sort buttons on
 // its header, and a total of the rows shown under it, apart, so a filter
 // never hides it.
-function tableSheet<T>(
+function tableSheet(
   book: Workbook,
-  name: string,
   input: SalesWorkbookInput,
-  title: string,
-  note: string,
-  columns: Column<T>[],
-  items: T[],
-  empty: string,
+  table: ReportTable,
 ): Table {
-  const sheet = book.addWorksheet(name, {
+  const { columns, rows } = table;
+  const sheet = book.addWorksheet(table.sheet, {
     views: [{ state: 'frozen', xSplit: 1, ySplit: HEADER_ROW }],
     pageSetup: { ...PRINTED, printTitlesRow: `${HEADER_ROW}:${HEADER_ROW}` },
   });
   sheet.columns = columns.map((column) => ({ width: column.width }));
-  titled(sheet, input, title, note);
+  titled(sheet, input, table.title, table.note);
   header(sheet.addRow(columns.map((column) => column.name)));
   const letters = new Map(
     columns.map((column, i) => [column.name, letterOf(i)]),
   );
   const first = HEADER_ROW + 1;
-  if (items.length === 0) {
-    sheet.addRow([empty]);
+  if (rows.length === 0) {
+    sheet.addRow([table.empty]);
     return { first, last: HEADER_ROW, letters };
   }
-  for (const item of items) {
+  for (const values of rows) {
     const row = sheet.addRow(
-      columns.map((column) => {
-        const value = column.value(item);
-        return typeof value === 'string' ? safeText(value) : value;
-      }),
+      values.map((value, i) => cellOf(value, columns[i]?.shown)),
     );
     columns.forEach((column, i) => {
-      if (column.format) {
+      if (column.shown) {
         const cell = row.getCell(i + 1);
-        cell.numFmt = column.format;
+        cell.numFmt = FORMATS[column.shown];
         cell.alignment = { horizontal: 'right' };
       }
     });
   }
-  const last = first + items.length - 1;
+  const last = first + rows.length - 1;
   sheet.autoFilter = {
     from: { row: HEADER_ROW, column: 1 },
     to: { row: last, column: columns.length },
@@ -281,22 +212,22 @@ function tableSheet<T>(
 
   sheet.addRow([]);
   const totals = sheet.addRow(['Total']);
-  const totalOf = (column: Column<T>) =>
-    sum(items, (item) => {
-      const value = column.value(item);
+  const totalOf = (index: number) =>
+    sum(rows, (values) => {
+      const value = values[index];
       return typeof value === 'number' ? value : 0;
     });
-  const net = columns.find((column) => column.name === NET);
-  const before = columns.find((column) => column.name === BEFORE);
+  const net = columns.findIndex((column) => column.name === NET);
+  const before = columns.findIndex((column) => column.name === BEFORE);
   columns.forEach((column, i) => {
     const cell = totals.getCell(i + 1);
     const letter = letterOf(i);
     if (column.total === 'sum') {
       cell.value = {
         formula: `SUBTOTAL(109,${letter}${first}:${letter}${last})`,
-        result: totalOf(column),
+        result: totalOf(i),
       };
-    } else if (column.total === 'change' && net && before) {
+    } else if (column.total === 'change' && net >= 0 && before >= 0) {
       const now = `${letters.get(NET)}${totals.number}`;
       const was = `${letters.get(BEFORE)}${totals.number}`;
       const result = changeOf(totalOf(net), totalOf(before));
@@ -305,184 +236,14 @@ function tableSheet<T>(
         result: result ?? '',
       };
     }
-    if (column.format) {
-      cell.numFmt = column.format;
+    if (column.shown) {
+      cell.numFmt = FORMATS[column.shown];
       cell.alignment = { horizontal: 'right' };
     }
     cell.border = { top: { style: 'thin', color: { argb: GREEN } } };
   });
   totals.font = { bold: true };
   return { first, last, letters };
-}
-
-// The share of the period's net sales, the period before's, and the
-// change, after a grouping's own figures.
-function comparing<
-  T extends { salesRupees: number; previousSalesRupees: number },
->(items: T[]): Column<T>[] {
-  const total = sum(items, (item) => item.salesRupees);
-  return [
-    {
-      name: 'Share of net sales',
-      width: 11,
-      format: SHARE,
-      value: (item) => (total > 0 ? item.salesRupees / total : null),
-      total: 'sum',
-    },
-    {
-      name: BEFORE,
-      width: 15,
-      format: RUPEES,
-      value: (item) => item.previousSalesRupees,
-      total: 'sum',
-    },
-    {
-      name: 'Change',
-      width: 13,
-      format: RUPEES,
-      value: (item) => item.salesRupees - item.previousSalesRupees,
-      total: 'sum',
-    },
-    {
-      name: CHANGE_SHARE,
-      width: 11,
-      format: CHANGE,
-      value: (item) => changeOf(item.salesRupees, item.previousSalesRupees),
-      total: 'change',
-    },
-  ];
-}
-
-// What a grouping sold and what went back, in packs and rupees.
-function sold<
-  T extends Omit<GroupFigures, 'previousSalesRupees'>,
->(): Column<T>[] {
-  return [
-    {
-      name: 'Packs sold',
-      width: 10,
-      format: COUNT,
-      value: (item) => item.soldPacks,
-      total: 'sum',
-    },
-    {
-      name: 'Packs refunded',
-      width: 10,
-      format: COUNT,
-      value: (item) => item.refundedPacks,
-      total: 'sum',
-    },
-    {
-      name: 'Gross sales',
-      width: 13,
-      format: RUPEES,
-      value: (item) => item.grossRupees,
-      total: 'sum',
-    },
-    {
-      name: 'Refunds',
-      width: 12,
-      format: RUPEES,
-      value: (item) => item.refundRupees,
-      total: 'sum',
-    },
-    {
-      name: NET,
-      width: 13,
-      format: RUPEES,
-      value: (item) => item.salesRupees,
-      total: 'sum',
-    },
-    {
-      name: 'GST',
-      width: 11,
-      format: RUPEES,
-      value: (item) => item.gstRupees,
-      total: 'sum',
-    },
-    {
-      name: 'Net sales with GST',
-      width: 13,
-      format: RUPEES,
-      value: (item) => item.salesRupees + item.gstRupees,
-      total: 'sum',
-    },
-  ];
-}
-
-const productsSold = <T extends { products: number }>(): Column<T> => ({
-  name: 'Products sold',
-  width: 10,
-  format: COUNT,
-  value: (item) => item.products,
-});
-
-const READING =
-  'Amounts in rupees, without GST unless a column says so. Filter or sort with the buttons on the header row: the Total row adds up the rows shown.';
-
-interface Figure {
-  label: string;
-  format: string;
-  pick: (totals: SalesTotals) => number | null;
-  // What a figure that has none says.
-  none: string;
-}
-
-function figuresOf(narrowed: boolean): Figure[] {
-  return [
-    {
-      label: 'Sales (without GST, less refunds)',
-      format: RUPEES,
-      pick: (t) => t.salesRupees,
-      none: '',
-    },
-    { label: 'GST', format: RUPEES, pick: (t) => t.gstRupees, none: '' },
-    {
-      label: 'Delivery',
-      format: RUPEES,
-      pick: (t) => t.deliveryRupees,
-      none: 'Not split by product',
-    },
-    {
-      label: narrowed
-        ? 'Paid for these (with GST)'
-        : 'Paid in all (with GST and delivery)',
-      format: RUPEES,
-      pick: (t) => t.paidRupees,
-      none: '',
-    },
-    { label: 'Orders', format: COUNT, pick: (t) => t.orders, none: '' },
-    {
-      label: 'Average order (without GST, before refunds)',
-      format: RUPEES,
-      pick: (t) => t.averageOrderRupees,
-      none: 'No orders',
-    },
-    {
-      label: 'Orders refunded',
-      format: COUNT,
-      pick: (t) => t.refundedOrders,
-      none: '',
-    },
-    {
-      label: 'Refunds',
-      format: RUPEES,
-      pick: (t) => t.refundedRupees,
-      none: '',
-    },
-    {
-      label: 'New customers',
-      format: COUNT,
-      pick: (t) => t.newCustomers,
-      none: '',
-    },
-    {
-      label: 'Returning customers',
-      format: COUNT,
-      pick: (t) => t.returningCustomers,
-      none: '',
-    },
-  ];
 }
 
 function summarySheet(book: Workbook, input: SalesWorkbookInput) {
@@ -545,7 +306,7 @@ function summarySheet(book: Workbook, input: SalesWorkbookInput) {
       changeOf(now, before),
     ]);
     for (const column of [2, 3, 4]) {
-      row.getCell(column).numFmt = figure.format;
+      row.getCell(column).numFmt = FORMATS[figure.shown];
     }
     row.getCell(5).numFmt = CHANGE;
     row.getCell(5).alignment = { horizontal: 'right' };
@@ -568,515 +329,6 @@ function summarySheet(book: Workbook, input: SalesWorkbookInput) {
   ]) {
     sheet.addRow([note]);
   }
-}
-
-function daySheet(book: Workbook, input: SalesWorkbookInput): Table {
-  const narrowed = isNarrowed(input.report.filters);
-  const columns: Column<SalesDay>[] = [
-    {
-      name: 'Date',
-      width: 13,
-      format: DAY,
-      value: (day) => dayDate(day.day),
-    },
-    {
-      name: 'Day',
-      width: 6,
-      value: (day) => WEEKDAYS[dayDate(day.day).getUTCDay()] ?? '',
-    },
-    {
-      name: 'Orders',
-      width: 9,
-      format: COUNT,
-      value: (day) => day.orders,
-      total: 'sum',
-    },
-    {
-      name: NET,
-      width: 13,
-      format: RUPEES,
-      value: (day) => day.salesRupees,
-      total: 'sum',
-    },
-    {
-      name: 'GST',
-      width: 11,
-      format: RUPEES,
-      value: (day) => day.gstRupees,
-      total: 'sum',
-    },
-    ...(narrowed
-      ? []
-      : [
-          {
-            name: 'Delivery',
-            width: 11,
-            format: RUPEES,
-            value: (day: SalesDay) => day.deliveryRupees ?? 0,
-            total: 'sum' as const,
-          },
-        ]),
-    {
-      name: narrowed ? 'Paid for these' : 'Paid',
-      width: 13,
-      format: RUPEES,
-      value: (day) => day.paidRupees,
-      total: 'sum',
-    },
-    {
-      name: 'Orders refunded',
-      width: 10,
-      format: COUNT,
-      value: (day) => day.refundedOrders,
-      total: 'sum',
-    },
-    {
-      name: 'Refunds',
-      width: 12,
-      format: RUPEES,
-      value: (day) => day.refundedRupees,
-      total: 'sum',
-    },
-  ];
-  return tableSheet(
-    book,
-    'Sales by day',
-    input,
-    'Sales by day',
-    READING,
-    columns,
-    input.days,
-    'No days in this period.',
-  );
-}
-
-const brandName = (brand: { name: string | null; recorded: boolean }) =>
-  brand.name ?? (brand.recorded ? 'No brand' : NOT_RECORDED);
-
-function productSheet(book: Workbook, input: SalesWorkbookInput): Table {
-  type Product = SalesDetail['products'][number];
-  const products = input.detail.products;
-  return tableSheet<Product>(
-    book,
-    'Products',
-    input,
-    'Sales by product',
-    READING,
-    [
-      { name: 'Product', width: 32, value: (product) => product.name },
-      {
-        name: 'Category',
-        width: 18,
-        value: (product) => product.categoryName ?? NOT_RECORDED,
-      },
-      {
-        name: 'Subcategory',
-        width: 18,
-        value: (product) => product.subcategoryName ?? '',
-      },
-      {
-        name: 'Brand',
-        width: 16,
-        value: (product) =>
-          brandName({ name: product.brandName, recorded: product.recorded }),
-      },
-      ...sold<Product>(),
-      ...comparing(products),
-    ],
-    products,
-    'Nothing was sold in this period or the one before.',
-  );
-}
-
-// Each SKU's lines in the register: what it sold and what went back, named
-// as it last sold.
-interface PackSize extends Omit<GroupFigures, 'previousSalesRupees'> {
-  sku: string;
-  name: string;
-  categoryName: string | null;
-  subcategoryName: string | null;
-  brandName: string | null;
-  gstRate: number;
-}
-function packSizesOf(register: RegisterLine[]): PackSize[] {
-  const found = new Map<string, PackSize>();
-  for (const line of register) {
-    if (!line.product) {
-      continue;
-    }
-    const size = found.get(line.product.sku) ?? {
-      sku: line.product.sku,
-      name: '',
-      categoryName: null,
-      subcategoryName: null,
-      brandName: null,
-      gstRate: 0,
-      soldPacks: 0,
-      refundedPacks: 0,
-      grossRupees: 0,
-      refundRupees: 0,
-      salesRupees: 0,
-      gstRupees: 0,
-    };
-    // The register is oldest first: the last line names it.
-    Object.assign(size, {
-      name: line.product.name,
-      categoryName: line.product.categoryName,
-      subcategoryName: line.product.subcategoryName,
-      brandName: line.product.brandName,
-      gstRate: line.product.gstRate,
-    });
-    if (line.kind === 'SALE') {
-      size.soldPacks += line.packs;
-      size.grossRupees += line.priceRupees;
-    } else {
-      size.refundedPacks -= line.packs;
-      size.refundRupees -= line.priceRupees;
-    }
-    size.salesRupees += line.priceRupees;
-    size.gstRupees += line.gstRupees;
-    found.set(line.product.sku, size);
-  }
-  return [...found.values()].sort(
-    (a, b) => b.salesRupees - a.salesRupees || a.sku.localeCompare(b.sku),
-  );
-}
-
-function packSizeSheet(
-  book: Workbook,
-  input: SalesWorkbookInput,
-  sizes: PackSize[],
-): Table {
-  const total = sum(sizes, (size) => size.salesRupees);
-  return tableSheet<PackSize>(
-    book,
-    'Pack sizes',
-    input,
-    'Sales by pack size (SKU)',
-    `${READING} From the sales register: this period only.`,
-    [
-      { name: 'SKU', width: 16, value: (size) => size.sku },
-      { name: 'Product', width: 30, value: (size) => size.name },
-      {
-        name: 'Category',
-        width: 18,
-        value: (size) => size.categoryName ?? NOT_RECORDED,
-      },
-      {
-        name: 'Subcategory',
-        width: 18,
-        value: (size) => size.subcategoryName ?? '',
-      },
-      {
-        name: 'Brand',
-        width: 16,
-        value: (size) =>
-          brandName({
-            name: size.brandName,
-            recorded: size.categoryName !== null,
-          }),
-      },
-      {
-        name: 'GST rate',
-        width: 8,
-        format: RATE,
-        value: (size) => size.gstRate,
-      },
-      ...sold<PackSize>(),
-      {
-        name: 'Share of net sales',
-        width: 11,
-        format: SHARE,
-        value: (size) => (total > 0 ? size.salesRupees / total : null),
-        total: 'sum',
-      },
-    ],
-    sizes,
-    'Nothing was sold in this period.',
-  );
-}
-
-function categorySheets(
-  book: Workbook,
-  input: SalesWorkbookInput,
-): { categories: Table; subcategories: Table } {
-  type Category = SalesDetail['categories'][number];
-  type Subcategory = SalesDetail['subcategories'][number];
-  const { categories, subcategories } = input.detail;
-  const empty = 'Nothing was sold in this period or the one before.';
-  return {
-    categories: tableSheet<Category>(
-      book,
-      'Categories',
-      input,
-      'Sales by category',
-      `${READING} A category's sales include its subcategories'.`,
-      [
-        {
-          name: 'Category',
-          width: 24,
-          value: (category) => category.name ?? NOT_RECORDED,
-        },
-        productsSold<Category>(),
-        ...sold<Category>(),
-        ...comparing(categories),
-      ],
-      categories,
-      empty,
-    ),
-    subcategories: tableSheet<Subcategory>(
-      book,
-      'Subcategories',
-      input,
-      'Sales by subcategory',
-      `${READING} Each category's subcategories, and what sold in it directly, add up to it.`,
-      [
-        {
-          name: 'Category',
-          width: 22,
-          value: (subcategory) => subcategory.categoryName ?? NOT_RECORDED,
-        },
-        {
-          name: 'Subcategory',
-          width: 24,
-          value: (subcategory) =>
-            subcategory.subcategoryId !== null
-              ? (subcategory.name ?? NOT_RECORDED)
-              : subcategory.categoryId !== null
-                ? 'Not in a subcategory'
-                : '',
-        },
-        productsSold<Subcategory>(),
-        ...sold<Subcategory>(),
-        ...comparing(subcategories),
-      ],
-      subcategories,
-      empty,
-    ),
-  };
-}
-
-function brandSheet(book: Workbook, input: SalesWorkbookInput): Table {
-  type Brand = SalesDetail['brands'][number];
-  const { brands } = input.detail;
-  return tableSheet<Brand>(
-    book,
-    'Brands',
-    input,
-    'Sales by brand',
-    READING,
-    [
-      { name: 'Brand', width: 22, value: brandName },
-      productsSold<Brand>(),
-      ...sold<Brand>(),
-      ...comparing(brands),
-    ],
-    brands,
-    'Nothing was sold in this period or the one before.',
-  );
-}
-
-// A state's or a payment method's orders and what they came to.
-function placeColumns<T extends PlaceFigures>(
-  narrowed: boolean,
-  items: T[],
-): Column<T>[] {
-  return [
-    {
-      name: 'Orders',
-      width: 9,
-      format: COUNT,
-      value: (item) => item.orders,
-      total: 'sum',
-    },
-    {
-      name: 'Gross sales',
-      width: 13,
-      format: RUPEES,
-      value: (item) => item.grossRupees,
-      total: 'sum',
-    },
-    {
-      name: 'Refunds',
-      width: 12,
-      format: RUPEES,
-      value: (item) => item.refundRupees,
-      total: 'sum',
-    },
-    {
-      name: NET,
-      width: 13,
-      format: RUPEES,
-      value: (item) => item.salesRupees,
-      total: 'sum',
-    },
-    {
-      name: 'GST',
-      width: 11,
-      format: RUPEES,
-      value: (item) => item.gstRupees,
-      total: 'sum',
-    },
-    ...(narrowed
-      ? []
-      : [
-          {
-            name: 'Delivery',
-            width: 11,
-            format: RUPEES,
-            value: (item: T) => item.deliveryRupees ?? 0,
-            total: 'sum' as const,
-          },
-        ]),
-    {
-      name: narrowed
-        ? 'Paid for these (with GST)'
-        : 'Paid (with GST and delivery)',
-      width: 14,
-      format: RUPEES,
-      value: (item) => item.paidRupees,
-      total: 'sum',
-    },
-    ...comparing(items),
-  ];
-}
-
-function placeSheets(
-  book: Workbook,
-  input: SalesWorkbookInput,
-): { states: Table; methods: Table } {
-  type State = SalesDetail['states'][number];
-  type Method = SalesDetail['methods'][number];
-  const narrowed = isNarrowed(input.report.filters);
-  const { states, methods } = input.detail;
-  const empty = 'Nothing was sold in this period or the one before.';
-  return {
-    states: tableSheet<State>(
-      book,
-      'States',
-      input,
-      'Sales by state delivered to',
-      READING,
-      [
-        { name: 'State', width: 22, value: (state) => state.state },
-        ...placeColumns(narrowed, states),
-      ],
-      states,
-      empty,
-    ),
-    methods: tableSheet<Method>(
-      book,
-      'Payment methods',
-      input,
-      'Sales by payment method',
-      READING,
-      [
-        {
-          name: 'Payment method',
-          width: 18,
-          value: (method) =>
-            method.method ? METHOD_NAMES[method.method] : NOT_RECORDED,
-        },
-        ...placeColumns(narrowed, methods),
-      ],
-      methods,
-      empty,
-    ),
-  };
-}
-
-function typeName(line: RegisterLine): string {
-  if (line.product === null) {
-    return line.kind === 'SALE' ? 'Delivery charge' : 'Delivery refunded';
-  }
-  return line.kind === 'SALE' ? 'Sale' : 'Refund';
-}
-
-function registerSheet(book: Workbook, input: SalesWorkbookInput) {
-  tableSheet<RegisterLine>(
-    book,
-    'Sales register',
-    input,
-    'Sales register',
-    'Each line sold or refunded, at its time in India, oldest first: refunds below 0, each order’s delivery charge on its own line. Filter or sort with the buttons on the header row: the Total row adds up the rows shown.',
-    [
-      {
-        name: 'Date and time (India)',
-        width: 18,
-        format: MOMENT,
-        value: (line) => indiaDate(line.at),
-      },
-      { name: 'Type', width: 16, value: typeName },
-      { name: 'Order', width: 13, value: (line) => line.reference },
-      { name: 'Product', width: 30, value: (line) => line.product?.name ?? '' },
-      { name: 'SKU', width: 14, value: (line) => line.product?.sku ?? '' },
-      {
-        name: 'Category',
-        width: 18,
-        value: (line) =>
-          line.product?.categoryName ?? (line.product ? NOT_RECORDED : ''),
-      },
-      {
-        name: 'Subcategory',
-        width: 18,
-        value: (line) => line.product?.subcategoryName ?? '',
-      },
-      {
-        name: 'Brand',
-        width: 16,
-        value: (line) =>
-          line.product
-            ? brandName({
-                name: line.product.brandName,
-                recorded: line.product.categoryName !== null,
-              })
-            : '',
-      },
-      { name: 'State', width: 16, value: (line) => line.state },
-      {
-        name: 'Payment method',
-        width: 14,
-        value: (line) =>
-          line.method ? METHOD_NAMES[line.method] : NOT_RECORDED,
-      },
-      {
-        name: 'Packs',
-        width: 8,
-        format: COUNT,
-        value: (line) => (line.product ? line.packs : null),
-        total: 'sum',
-      },
-      {
-        name: 'Price without GST',
-        width: 13,
-        format: RUPEES,
-        value: (line) => line.priceRupees,
-        total: 'sum',
-      },
-      {
-        name: 'GST rate',
-        width: 8,
-        format: RATE,
-        value: (line) => (line.product ? line.product.gstRate : null),
-      },
-      {
-        name: 'GST',
-        width: 11,
-        format: RUPEES,
-        value: (line) => line.gstRupees,
-        total: 'sum',
-      },
-      {
-        name: 'Total',
-        width: 13,
-        format: RUPEES,
-        value: (line) => line.totalRupees,
-        total: 'sum',
-      },
-    ],
-    input.register,
-    'Nothing was sold or refunded in this period.',
-  );
 }
 
 interface Tile {
@@ -1357,14 +609,17 @@ export async function salesWorkbook(
     properties: { tabColor: { argb: GREEN } },
   });
   summarySheet(book, input);
-  const days = daySheet(book, input);
-  const products = productSheet(book, input);
   const sizes = packSizesOf(input.register);
-  const packSizes = packSizeSheet(book, input, sizes);
-  const { categories } = categorySheets(book, input);
-  const brands = brandSheet(book, input);
-  const { states, methods } = placeSheets(book, input);
-  registerSheet(book, input);
+  const tables = salesTables(input, sizes);
+  const days = tableSheet(book, input, tables.days);
+  const products = tableSheet(book, input, tables.products);
+  const packSizes = tableSheet(book, input, tables.packSizes);
+  const categories = tableSheet(book, input, tables.categories);
+  tableSheet(book, input, tables.subcategories);
+  const brands = tableSheet(book, input, tables.brands);
+  const states = tableSheet(book, input, tables.states);
+  const methods = tableSheet(book, input, tables.methods);
+  tableSheet(book, input, tables.register);
   const charts = dashboard(
     first,
     input,

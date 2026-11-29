@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openSignedIn } from '../test/console';
 import { RAVI, json } from '../test/fake-api';
+import { EXPORT, FILE_TYPES, fileOf, savedFiles } from '../test/downloads';
 import { LAST_30, SALES, salesOf } from '../test/sales-fixtures';
 import type { StockReport } from './sales-api';
 import { leftOverName, perDayName } from './StockTab';
@@ -444,5 +445,36 @@ describe('what a batch will have left', () => {
     );
     expect(leftOverName({ ...some, leftOver: 0 })).toBe('None: all sold first');
     expect(leftOverName({ ...some, leftOver: 1 })).toBe('About 1 pack');
+  });
+});
+
+describe('downloading the stock', () => {
+  it('offers a PDF or CSV files of the stock report, which has no bars', async () => {
+    const saved = savedFiles();
+    const { user, api } = openStock('/sales/stock?unit=week', {
+      [SALES('2026-10-27', '2026-11-25', '&unit=week')]: salesOf(
+        '2026-10-27',
+        '2026-11-25',
+      ),
+      [EXPORT('stock', 'from=2026-10-27&to=2026-11-25&format=pdf')]: fileOf(
+        FILE_TYPES.pdf,
+        'herbal-commerce-stock-2026-10-27-to-2026-11-25.pdf',
+      ),
+    });
+    await tile('Out of stock');
+
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+    const choices = screen.getByRole('group', { name: 'The stock report as' });
+    expect(within(choices).getAllByRole('button')).toHaveLength(2);
+    expect(
+      within(choices).getByRole('button', { name: 'CSV files' }),
+    ).toBeVisible();
+    await user.click(within(choices).getByRole('button', { name: 'PDF' }));
+    await waitFor(() =>
+      expect(saved.map((file) => file.name)).toEqual([
+        'herbal-commerce-stock-2026-10-27-to-2026-11-25.pdf',
+      ]),
+    );
+    expect(api.unexpected).toEqual([]);
   });
 });

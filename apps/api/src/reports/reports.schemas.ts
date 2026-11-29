@@ -7,6 +7,7 @@ import {
   MAX_BARS,
   MAX_PERIOD_DAYS,
   SERIES_UNITS,
+  type SeriesUnit,
 } from './sales-periods';
 
 // A day in India, such as 2026-11-25.
@@ -34,44 +35,78 @@ export const NOT_RECORDED = 'NOT_RECORDED';
 // the orders sent to a state, or of those paid one way (part 15E), or of
 // those together. Its chart's bars are chosen for its length, unless asked
 // for: at most MAX_BARS of them.
-export const salesReportQuerySchema = z
-  .object({
-    from: day,
-    to: day,
-    productId: filterId('a product'),
-    categoryId: filterId('a category'),
-    brandId: filterId('a brand'),
-    state: z
-      .enum(INDIAN_STATES, 'Choose a state or union territory from the list')
-      .optional(),
-    method: z
-      .enum(
-        [...Object.values(PaymentMethod), NOT_RECORDED],
-        'Choose a payment method from the list',
-      )
-      .optional(),
-    unit: z
-      .enum(SERIES_UNITS, 'Choose days, weeks, months, quarters or years')
-      .optional(),
-  })
-  .refine((query) => query.from <= query.to, {
-    message: 'The period starts after it ends',
-    path: ['to'],
-    when: bothDays,
-  })
-  .refine((query) => daysIn(query.from, query.to) <= MAX_PERIOD_DAYS, {
-    message: `Choose at most ${MAX_PERIOD_DAYS} days`,
-    path: ['to'],
-    when: bothDays,
-  })
-  .refine(
-    (query) =>
-      !query.unit ||
-      barsOf(query.from, query.to, query.unit).length <= MAX_BARS,
-    {
-      message: `Choose bigger bars: a chart has at most ${MAX_BARS}`,
-      path: ['unit'],
+const queryFields = {
+  from: day,
+  to: day,
+  productId: filterId('a product'),
+  categoryId: filterId('a category'),
+  brandId: filterId('a brand'),
+  state: z
+    .enum(INDIAN_STATES, 'Choose a state or union territory from the list')
+    .optional(),
+  method: z
+    .enum(
+      [...Object.values(PaymentMethod), NOT_RECORDED],
+      'Choose a payment method from the list',
+    )
+    .optional(),
+  unit: z
+    .enum(SERIES_UNITS, 'Choose days, weeks, months, quarters or years')
+    .optional(),
+};
+
+// The rules every report's period keeps, its download's too.
+function withRules<
+  T extends { from: string; to: string; unit?: SeriesUnit | undefined },
+>(schema: z.ZodType<T>) {
+  return schema
+    .refine((query) => query.from <= query.to, {
+      message: 'The period starts after it ends',
+      path: ['to'],
       when: bothDays,
-    },
-  );
+    })
+    .refine((query) => daysIn(query.from, query.to) <= MAX_PERIOD_DAYS, {
+      message: `Choose at most ${MAX_PERIOD_DAYS} days`,
+      path: ['to'],
+      when: bothDays,
+    })
+    .refine(
+      (query) =>
+        !query.unit ||
+        barsOf(query.from, query.to, query.unit).length <= MAX_BARS,
+      {
+        message: `Choose bigger bars: a chart has at most ${MAX_BARS}`,
+        path: ['unit'],
+        when: bothDays,
+      },
+    );
+}
+
+export const salesReportQuerySchema = withRules(z.object(queryFields));
 export type SalesReportQuery = z.infer<typeof salesReportQuerySchema>;
+
+// A download of the sales report (part 15D): an Excel file unless asked
+// for CSV files or a PDF (part 15F).
+export const SALES_FORMATS = ['xlsx', 'csv', 'pdf'] as const;
+export type SalesFormat = (typeof SALES_FORMATS)[number];
+export const salesExportQuerySchema = withRules(
+  z.object({
+    ...queryFields,
+    format: z
+      .enum(SALES_FORMATS, 'Choose a file type: xlsx, csv or pdf')
+      .default('xlsx'),
+  }),
+);
+export type SalesExportQuery = z.infer<typeof salesExportQuerySchema>;
+
+// A download of the customers, orders or stock report (part 15F): CSV
+// files or a PDF.
+export const TAB_FORMATS = ['csv', 'pdf'] as const;
+export type TabFormat = (typeof TAB_FORMATS)[number];
+export const tabExportQuerySchema = withRules(
+  z.object({
+    ...queryFields,
+    format: z.enum(TAB_FORMATS, 'Choose a file type: csv or pdf'),
+  }),
+);
+export type TabExportQuery = z.infer<typeof tabExportQuerySchema>;

@@ -2,6 +2,7 @@
 
 - Status: Accepted and implemented (part 15E)
 - Date: 2026-11-28
+- Updated: 2026-11-29 (part 15F: each tab downloads its own report as a PDF or CSV files, never with the top customers, from a Download menu that replaces "Download as Excel", see ADR 0049)
 
 ## Context
 

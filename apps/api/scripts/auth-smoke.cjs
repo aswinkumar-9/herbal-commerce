@@ -273,6 +273,13 @@ async function main() {
       (await call('GET', path, { token: login.body.accessToken })).status ===
         401,
     );
+    // And their downloads, since part 15F.
+    const download = `/v1/staff/reports/${report}/export?from=2026-11-01&to=2026-11-25&format=csv`;
+    check(
+      `a customer access token cannot download the ${report} report on GET /v1/staff/reports/${report}/export`,
+      (await call('GET', download, { token: login.body.accessToken }))
+        .status === 401,
+    );
   }
 
   // Accepting an invitation is public, but only a real link works. (A real

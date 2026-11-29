@@ -3,14 +3,34 @@ import type { AuditContext } from '../audit/audit-context';
 import { CurrentAuditContext } from '../audit/audit-context.decorator';
 import { SuperUserOnly } from '../auth/super-user-only.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import { salesReportQuerySchema } from './reports.schemas';
-import type { SalesReportQuery } from './reports.schemas';
+import {
+  salesExportQuerySchema,
+  salesReportQuerySchema,
+  tabExportQuerySchema,
+} from './reports.schemas';
+import type {
+  SalesExportQuery,
+  SalesReportQuery,
+  TabExportQuery,
+} from './reports.schemas';
 import { CustomersReportService } from './customers-report.service';
 import { OrdersReportService } from './orders-report.service';
-import { SalesExportService } from './sales-export.service';
+import {
+  type ExportFile,
+  ReportExportsService,
+} from './report-exports.service';
 import { SalesReportService } from './sales-report.service';
 import { StockReportService } from './stock-report.service';
-import { XLSX_TYPE } from './sales-workbook';
+
+// A file to download, named, never kept by a browser or a proxy on the
+// way.
+function download({ fileName, type, file }: ExportFile): StreamableFile {
+  return new StreamableFile(file, {
+    type,
+    disposition: `attachment; filename="${fileName}"`,
+    length: file.length,
+  });
+}
 
 // The reports, for Super Users only (part 15, ADR 0047): Admins never see
 // the shop's takings. A Super User route takes staff tokens only. Reading is
@@ -20,7 +40,7 @@ import { XLSX_TYPE } from './sales-workbook';
 export class StaffReportsController {
   constructor(
     private readonly reports: SalesReportService,
-    private readonly exports: SalesExportService,
+    private readonly exports: ReportExportsService,
     private readonly customersReport: CustomersReportService,
     private readonly ordersReport: OrdersReportService,
     private readonly stockReport: StockReportService,
@@ -69,21 +89,50 @@ export class StaffReportsController {
     return this.stockReport.stock(query);
   }
 
-  // The same as an Excel file, with every day, every grouping and the
-  // register of each line sold or refunded. Never kept by a browser or a
-  // proxy on the way.
+  // The sales report as an Excel file, with every day, every grouping and
+  // the register of each line sold or refunded, or since part 15F as CSV
+  // files in a zip.
   @Get('sales/export')
   @Header('Cache-Control', 'no-store')
   async exportSales(
-    @Query(new ZodValidationPipe(salesReportQuerySchema))
-    query: SalesReportQuery,
+    @Query(new ZodValidationPipe(salesExportQuerySchema))
+    query: SalesExportQuery,
     @CurrentAuditContext() context: AuditContext,
   ): Promise<StreamableFile> {
-    const { fileName, file } = await this.exports.salesWorkbook(query, context);
-    return new StreamableFile(file, {
-      type: XLSX_TYPE,
-      disposition: `attachment; filename="${fileName}"`,
-      length: file.length,
-    });
+    return download(await this.exports.sales(query, context));
+  }
+
+  // The customers report as CSV files in a zip (part 15F), without the
+  // best customers' names and emails.
+  @Get('customers/export')
+  @Header('Cache-Control', 'no-store')
+  async exportCustomers(
+    @Query(new ZodValidationPipe(tabExportQuerySchema))
+    query: TabExportQuery,
+    @CurrentAuditContext() context: AuditContext,
+  ): Promise<StreamableFile> {
+    return download(await this.exports.customers(query, context));
+  }
+
+  // The orders report as CSV files in a zip (part 15F), read live.
+  @Get('orders/export')
+  @Header('Cache-Control', 'no-store')
+  async exportOrders(
+    @Query(new ZodValidationPipe(tabExportQuerySchema))
+    query: TabExportQuery,
+    @CurrentAuditContext() context: AuditContext,
+  ): Promise<StreamableFile> {
+    return download(await this.exports.orders(query, context));
+  }
+
+  // The stock report as CSV files in a zip (part 15F), read live.
+  @Get('stock/export')
+  @Header('Cache-Control', 'no-store')
+  async exportStock(
+    @Query(new ZodValidationPipe(tabExportQuerySchema))
+    query: TabExportQuery,
+    @CurrentAuditContext() context: AuditContext,
+  ): Promise<StreamableFile> {
+    return download(await this.exports.stock(query, context));
   }
 }

@@ -9,7 +9,7 @@ import { STAFF_ONLY } from '../auth/staff-only.decorator';
 import { SUPER_USER_ONLY } from '../auth/super-user-only.decorator';
 import type { CustomersReportService } from './customers-report.service';
 import type { OrdersReportService } from './orders-report.service';
-import type { SalesExportService } from './sales-export.service';
+import type { ReportExportsService } from './report-exports.service';
 import type { SalesReportService } from './sales-report.service';
 import type { StockReportService } from './stock-report.service';
 import { StaffReportsController } from './staff-reports.controller';
@@ -20,7 +20,7 @@ describe('StaffReportsController', () => {
     const stock = { stock: jest.fn().mockResolvedValue(report) };
     const controller = new StaffReportsController(
       {} as SalesReportService,
-      {} as SalesExportService,
+      {} as ReportExportsService,
       {} as CustomersReportService,
       {} as OrdersReportService,
       stock as unknown as StockReportService,
@@ -47,7 +47,7 @@ describe('StaffReportsController', () => {
     const orders = { orders: jest.fn().mockResolvedValue(report) };
     const controller = new StaffReportsController(
       {} as SalesReportService,
-      {} as SalesExportService,
+      {} as ReportExportsService,
       {} as CustomersReportService,
       orders as unknown as OrdersReportService,
       {} as StockReportService,
@@ -75,7 +75,7 @@ describe('StaffReportsController', () => {
     const customers = { customers: jest.fn().mockResolvedValue(report) };
     const controller = new StaffReportsController(
       {} as SalesReportService,
-      {} as SalesExportService,
+      {} as ReportExportsService,
       customers as unknown as CustomersReportService,
       {} as OrdersReportService,
       {} as StockReportService,
@@ -102,7 +102,7 @@ describe('StaffReportsController', () => {
     const reports = { sales: jest.fn().mockResolvedValue(report) };
     const controller = new StaffReportsController(
       reports as unknown as SalesReportService,
-      {} as SalesExportService,
+      {} as ReportExportsService,
       {} as CustomersReportService,
       {} as OrdersReportService,
       {} as StockReportService,
@@ -130,23 +130,28 @@ describe('StaffReportsController', () => {
   it('gives the same as an Excel file at GET /v1/staff/reports/sales/export, never kept on the way', async () => {
     const file = Buffer.from('xlsx');
     const exports = {
-      salesWorkbook: jest.fn().mockResolvedValue({
+      sales: jest.fn().mockResolvedValue({
         fileName: 'herbal-commerce-sales-2026-11-01-to-2026-11-25.xlsx',
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         file,
       }),
     };
     const controller = new StaffReportsController(
       {} as SalesReportService,
-      exports as unknown as SalesExportService,
+      exports as unknown as ReportExportsService,
       {} as CustomersReportService,
       {} as OrdersReportService,
       {} as StockReportService,
     );
     const context = { actorId: 'staff-1', ip: '203.0.113.7', requestId: 'r1' };
 
-    const period = { from: '2026-11-01', to: '2026-11-25' };
-    const streamed = await controller.exportSales(period, context);
-    expect(exports.salesWorkbook).toHaveBeenCalledWith(period, context);
+    const query = {
+      from: '2026-11-01',
+      to: '2026-11-25',
+      format: 'xlsx' as const,
+    };
+    const streamed = await controller.exportSales(query, context);
+    expect(exports.sales).toHaveBeenCalledWith(query, context);
     expect(streamed.getHeaders()).toEqual({
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       disposition:
@@ -165,4 +170,59 @@ describe('StaffReportsController', () => {
       { name: 'Cache-Control', value: 'no-store' },
     ]);
   });
+
+  it.each([
+    ['customers', 'exportCustomers'],
+    ['orders', 'exportOrders'],
+    ['stock', 'exportStock'],
+  ] as const)(
+    'gives the %s report as CSV files in a zip at GET /v1/staff/reports/%s/export, never kept on the way',
+    async (report, method) => {
+      const file = Buffer.from('zip!');
+      const fileName = `herbal-commerce-${report}-2026-11-01-to-2026-11-25.zip`;
+      const exports = {
+        [report]: jest
+          .fn()
+          .mockResolvedValue({ fileName, type: 'application/zip', file }),
+      };
+      const controller = new StaffReportsController(
+        {} as SalesReportService,
+        exports as unknown as ReportExportsService,
+        {} as CustomersReportService,
+        {} as OrdersReportService,
+        {} as StockReportService,
+      );
+      const context = {
+        actorId: 'staff-1',
+        ip: '203.0.113.7',
+        requestId: 'r1',
+      };
+
+      const query = {
+        from: '2026-11-01',
+        to: '2026-11-25',
+        format: 'csv' as const,
+      };
+      const streamed = await controller[method](query, context);
+      expect(exports[report]).toHaveBeenCalledWith(query, context);
+      expect(streamed.getHeaders()).toEqual({
+        type: 'application/zip',
+        disposition: `attachment; filename="${fileName}"`,
+        length: 4,
+      });
+
+      const handler = (
+        StaffReportsController.prototype as unknown as Record<string, object>
+      )[method];
+      expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+        RequestMethod.GET,
+      );
+      expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(
+        `${report}/export`,
+      );
+      expect(Reflect.getMetadata(HEADERS_METADATA, handler)).toEqual([
+        { name: 'Cache-Control', value: 'no-store' },
+      ]);
+    },
+  );
 });

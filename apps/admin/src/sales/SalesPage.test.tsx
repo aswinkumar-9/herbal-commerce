@@ -1,6 +1,7 @@
 import {
   renderHook,
   act,
+  fireEvent,
   screen,
   waitFor,
   within,
@@ -17,6 +18,13 @@ import {
   productsOf,
 } from '../test/catalog-fixtures';
 import { heldBack, openSignedIn } from '../test/console';
+import {
+  EXPORT,
+  FILE_TYPES,
+  downloadAs,
+  fileOf,
+  savedFiles,
+} from '../test/downloads';
 import { ASHA, RAVI, json, offline } from '../test/fake-api';
 import {
   LAST_30,
@@ -681,31 +689,6 @@ describe('narrowing the Sales page', () => {
   });
 });
 
-const EXPORT = (search: string) =>
-  `GET /v1/staff/reports/sales/export?${search}`;
-const excel = (name: string) => () =>
-  new Response('PK', {
-    status: 200,
-    headers: {
-      'Content-Type':
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${name}"`,
-    },
-  });
-
-// What the page handed the browser to save: the link clicked, its file.
-function savedFiles() {
-  const saved: { name: string; url: string }[] = [];
-  vi.spyOn(URL, 'createObjectURL').mockImplementation(() => 'blob:report');
-  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
-    function click(this: HTMLAnchorElement) {
-      saved.push({ name: this.download, url: this.href });
-    },
-  );
-  return saved;
-}
-
 describe('downloading the Sales report', () => {
   it('saves the period and filters shown as an Excel file, and says so', async () => {
     const saved = savedFiles();
@@ -715,13 +698,17 @@ describe('downloading the Sales report', () => {
         '2026-11-25',
         { filters: NAMED_ASH, totals: ASH_ONLY },
       ),
-      [EXPORT(`from=2026-11-25&to=2026-11-25&productId=${ASH.id}`)]: excel(
+      [EXPORT(
+        'sales',
+        `from=2026-11-25&to=2026-11-25&productId=${ASH.id}&format=xlsx`,
+      )]: fileOf(
+        FILE_TYPES.xlsx,
         'herbal-commerce-sales-2026-11-25-to-2026-11-25-narrowed.xlsx',
       ),
     });
     await figure('Sales');
 
-    await user.click(screen.getByRole('button', { name: 'Download as Excel' }));
+    await downloadAs(user, 'Excel');
     expect(
       await screen.findByText(
         'Downloaded herbal-commerce-sales-2026-11-25-to-2026-11-25-narrowed.xlsx',
@@ -738,30 +725,178 @@ describe('downloading the Sales report', () => {
     expect(api.unexpected).toEqual([]);
   });
 
+  it('offers it as a PDF, an Excel file or CSV files, with the chart’s bars', async () => {
+    const saved = savedFiles();
+    const { user, api } = openSales('/sales?period=this-month&unit=week', {
+      [SALES('2026-11-01', '2026-11-25', '&unit=week')]: salesOf(
+        '2026-11-01',
+        '2026-11-25',
+      ),
+      [EXPORT('sales', 'from=2026-11-01&to=2026-11-25&unit=week&format=pdf')]:
+        fileOf(
+          FILE_TYPES.pdf,
+          'herbal-commerce-sales-2026-11-01-to-2026-11-25.pdf',
+        ),
+      [EXPORT('sales', 'from=2026-11-01&to=2026-11-25&unit=week&format=csv')]:
+        fileOf(
+          FILE_TYPES.csv,
+          'herbal-commerce-sales-2026-11-01-to-2026-11-25.zip',
+        ),
+    });
+    await figure('Sales');
+
+    const button = screen.getByRole('button', { name: 'Download' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    const choices = screen.getByRole('group', {
+      name: 'The sales report as',
+    });
+    expect(button).toHaveAttribute('aria-controls', choices.id);
+    const offered = within(choices).getAllByRole('button');
+    expect(offered.map((each) => each.textContent)).toEqual([
+      'PDFLaid out like the page, then every table in full.',
+      'ExcelEvery table and the sales register, with charts.',
+      'CSV filesEvery table and the sales register in a zip.',
+    ]);
+    expect(offered[0]).toHaveAccessibleName('PDF');
+    expect(offered[0]).toHaveAccessibleDescription(
+      'Laid out like the page, then every table in full.',
+    );
+
+    await user.click(within(choices).getByRole('button', { name: 'PDF' }));
+    expect(
+      await screen.findByText(
+        'Downloaded herbal-commerce-sales-2026-11-01-to-2026-11-25.pdf',
+      ),
+    ).toBeInTheDocument();
+    // The choices go once one is made, the button keeping the focus.
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('group', { name: 'The sales report as' }),
+      ).toBeNull(),
+    );
+    expect(button).toHaveFocus();
+
+    await downloadAs(user, 'CSV files');
+    await waitFor(() => expect(saved).toHaveLength(2));
+    expect(saved.map((file) => file.name)).toEqual([
+      'herbal-commerce-sales-2026-11-01-to-2026-11-25.pdf',
+      'herbal-commerce-sales-2026-11-01-to-2026-11-25.zip',
+    ]);
+    expect(api.unexpected).toEqual([]);
+  });
+
+  it('says it is preparing the file while it comes', async () => {
+    savedFiles();
+    const held = heldBack();
+    const { user } = openSales('/sales', {
+      [EXPORT('sales', 'from=2026-10-27&to=2026-11-25&format=pdf')]:
+        held.answer,
+    });
+    await figure('Sales');
+
+    await downloadAs(user, 'PDF');
+    const busy = screen.getByRole('button', { name: 'Preparing the PDF…' });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    // While it comes, the choices stay shut.
+    await user.click(busy);
+    expect(
+      screen.queryByRole('group', { name: 'The sales report as' }),
+    ).toBeNull();
+
+    held.release(
+      fileOf(
+        FILE_TYPES.pdf,
+        'herbal-commerce-sales-2026-10-27-to-2026-11-25.pdf',
+      )(),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Download' }),
+    ).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('puts the choices away on Escape, on a click elsewhere, and when the keyboard moves on', async () => {
+    const { user } = openSales('/sales');
+    await figure('Sales');
+    const button = screen.getByRole('button', { name: 'Download' });
+    const choices = () =>
+      screen.queryByRole('group', { name: 'The sales report as' });
+
+    // Escape from among the choices: the focus goes back to the button.
+    await user.click(button);
+    await user.tab();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(choices()).toBeNull());
+    expect(button).toHaveFocus();
+
+    await user.click(button);
+    await user.click(screen.getByRole('heading', { name: 'Sales', level: 1 }));
+    await waitFor(() => expect(choices()).toBeNull());
+
+    // A press elsewhere, though the focus stays where it was.
+    await user.click(button);
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(choices()).toBeNull());
+    expect(button).toHaveFocus();
+
+    await user.click(button);
+    await user.tab();
+    expect(
+      within(choices() as HTMLElement).getByRole('button', { name: 'PDF' }),
+    ).toHaveFocus();
+    await user.tab();
+    await user.tab();
+    expect(choices()).not.toBeNull();
+    await user.tab();
+    await waitFor(() => expect(choices()).toBeNull());
+
+    // The button opens and shuts them.
+    await user.click(button);
+    await user.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('says why when the file could not be made, and makes it on another try', async () => {
     const saved = savedFiles();
     const { user } = openSales('/sales', {
-      [EXPORT('from=2026-10-27&to=2026-11-25')]: [
+      [EXPORT('sales', 'from=2026-10-27&to=2026-11-25&format=xlsx')]: [
         () =>
           json(400, {
             message:
               'More than 1,00,000 lines were sold or refunded in this period: download a shorter one',
           }),
-        excel('herbal-commerce-sales-2026-10-27-to-2026-11-25.xlsx'),
+        fileOf(
+          FILE_TYPES.xlsx,
+          'herbal-commerce-sales-2026-10-27-to-2026-11-25.xlsx',
+        ),
       ],
     });
     await figure('Sales');
 
-    const button = screen.getByRole('button', { name: 'Download as Excel' });
-    await user.click(button);
+    await downloadAs(user, 'Excel');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The file could not be made. More than 1,00,000 lines were sold or refunded in this period: download a shorter one',
     );
     expect(saved).toEqual([]);
 
-    await user.click(button);
+    await downloadAs(user, 'Excel');
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('downloads the sales report from the places and catalog too', async () => {
+    const saved = savedFiles();
+    const { user } = openSales('/sales/places', {
+      [EXPORT('sales', 'from=2026-10-27&to=2026-11-25&format=pdf')]: fileOf(
+        FILE_TYPES.pdf,
+        'herbal-commerce-sales-2026-10-27-to-2026-11-25.pdf',
+      ),
+    });
+    await screen.findByRole('heading', { name: 'States' });
+
+    await downloadAs(user, 'PDF');
+    await waitFor(() => expect(saved).toHaveLength(1));
   });
 });
 
