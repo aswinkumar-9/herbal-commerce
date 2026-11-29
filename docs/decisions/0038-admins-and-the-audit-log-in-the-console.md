@@ -4,6 +4,7 @@
 - Date: 2026-11-20
 - Updated: 2026-11-25 (part 15D: a new kind of change, "Reports downloaded", for each download of the sales report, see ADR 0047)
 - Updated: 2026-11-28 (part 15E: a download narrowed to a state or a payment method says so in its sentence, see ADR 0048)
+- Updated: 2026-11-29 (part 15F: "Reports downloaded" holds the downloads of the customers, orders and stock reports too, and each sentence and its details say which file, PDF, Excel or CSV files, see ADR 0049)
 
 ## Context
 

@@ -117,7 +117,7 @@ For Super Users, an interactive dashboard:
   - date range: daily, weekly, monthly, quarterly and yearly;
   - payment method and order status.
 - **Charts:** bar, line, pie, donut, area and heat maps, KPI cards, comparisons, and growth percentages.
-- **Export** to PDF, Excel and CSV. The PDF has a professional layout, fit for presentations and audits.
+- **Export** to PDF, Excel and CSV. The PDF has a professional layout, fit for presentations and audits. Done in part 15F: every report as a PDF and as CSV files, and the sales report as an Excel file too (ADR 0049).
 
 **What the data needs first.** Some of these figures need data the system does not keep yet:
 
@@ -160,15 +160,22 @@ Part 15E added the drill-down reports as tabs on the Sales page (ADR 0048), by t
 - **the tiles' changes** green when better and red when worse;
 - **financial years,** April to March.
 
-Downloads of the new tabs, PDF and CSV come in part 15F. Still not built: profit and loss (open decision 2), and places below the state.
+Part 15F added the downloads (ADR 0049), by the owner's choices on 2026-11-28:
+- every tab downloads its own report as a PDF and as CSV files, and the sales report keeps its Excel file;
+- the API makes the PDFs with pdfmake, laid out like the page: A4, the period and the filters, the tiles beside the period before, the charts, then every table in full, with page numbers;
+- a report's CSV files come together in one `.zip`;
+- the top customers' names and emails are in no file;
+- every download is in the audit log.
+
+Still not built: profit and loss (open decision 2), and places below the state.
 
 **How it will be built:**
-- Super Users only, with each export written to the audit log. Done in part 15D for the sales report and its Excel download (ADR 0047).
+- Super Users only, with each export written to the audit log. Done in part 15D for the sales report and its Excel download (ADR 0047), and in part 15F for every report as a PDF and as CSV files (ADR 0049).
 - Reports read daily summaries, counted in Indian time, not the live order tables, so the shop stays fast. Done in part 15C: rebuilt by a job every 5 minutes, by the state, the payment method, and each line's product, category, subcategory and brand (ADR 0046).
 - Amounts in whole rupees, as everywhere.
-- CSV and Excel files never start a cell with `=`, `+`, `-` or `@` unescaped, so a spreadsheet can't run a cell as a formula. Done in part 15D for Excel, a tab and a return included (ADR 0047).
-- PDFs are made by the API, so they look the same every time.
-- Charts run under the console's security policy, checked in a real browser. Done in part 15D: our own SVG charts, driven in headless Chrome without a violation (ADR 0047). Part 15E added a line, a donut and a calendar the same way (ADR 0048).
+- CSV and Excel files never start a cell with `=`, `+`, `-` or `@` unescaped, so a spreadsheet can't run a cell as a formula. Done in part 15D for Excel, a tab and a return included (ADR 0047), and in part 15F for CSV (ADR 0049).
+- PDFs are made by the API, so they look the same every time. Done in part 15F, with pdfmake and the API's own copy of Poppins (ADR 0049).
+- Charts run under the console's security policy, checked in a real browser. Done in part 15D: our own SVG charts, driven in headless Chrome without a violation (ADR 0047). Part 15E added a line, a donut and a calendar the same way (ADR 0048), and part 15F checked its Download menu the same way (ADR 0049).
 
 ### 10.2 The website and the apps
 
