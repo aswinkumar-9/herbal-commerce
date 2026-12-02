@@ -10,14 +10,29 @@ export type RefundNotificationKind = Extract<
   'REFUND_PROCESSED' | 'REFUND_FAILED'
 >;
 
+// The emails that tell of a return's steps (part 16B).
+export type ReturnNotificationKind = Extract<
+  NotificationKind,
+  | 'RETURN_ACCEPTED'
+  | 'RETURN_REFUSED'
+  | 'RETURN_PICKUP_BOOKED'
+  | 'RETURN_PICKUP_CORRECTED'
+  | 'RETURN_RECEIVED'
+>;
+
 // An email to send (ADR 0029): what it tells, and of which order. An email
-// about a refund names the refund too, as the database insists.
+// about a refund names the refund too, and one about a return the return,
+// as the database insists.
 export type NotificationEntry =
   | {
-      kind: Exclude<NotificationKind, RefundNotificationKind>;
+      kind: Exclude<
+        NotificationKind,
+        RefundNotificationKind | ReturnNotificationKind
+      >;
       orderId: string;
     }
-  | { kind: RefundNotificationKind; orderId: string; refundId: string };
+  | { kind: RefundNotificationKind; orderId: string; refundId: string }
+  | { kind: ReturnNotificationKind; orderId: string; returnId: string };
 
 // The emails about orders and their refunds (ADR 0029). Each is saved in
 // the transaction of the change it tells of: so none is lost, and none

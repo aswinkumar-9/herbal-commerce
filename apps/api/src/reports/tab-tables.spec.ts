@@ -6,9 +6,11 @@ import type { OrderCounts, OrdersReport } from './orders-report.service';
 import type { ReportTable } from './report-tables';
 import type { SalesFilters } from './sales-report.service';
 import type { StockReport } from './stock-report.service';
+import { RefundReason } from '../generated/prisma/enums';
 import {
   customersTables,
   ordersTables,
+  REFUND_REASON_NAMES,
   shortOf,
   shortTable,
   soldADay,
@@ -455,5 +457,14 @@ describe('stockTables', () => {
     expect(shelfLife?.empty).toBe(
       'No batch stops selling in the next 90 days.',
     );
+  });
+});
+
+describe('REFUND_REASON_NAMES', () => {
+  it("names every reason a refund can have, a return's among them", () => {
+    for (const reason of Object.values(RefundReason)) {
+      expect(REFUND_REASON_NAMES[reason]).toMatch(/^[A-Z].{5,}$/);
+    }
+    expect(REFUND_REASON_NAMES.RETURNED).toBe('Packs the customer returned');
   });
 });

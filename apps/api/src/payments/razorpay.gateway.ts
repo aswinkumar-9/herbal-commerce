@@ -190,18 +190,32 @@ export class RazorpayGateway {
     return answer.items.map(razorpayPayment);
   }
 
-  // Gives a captured payment back in full. The receipt is ours: Razorpay
-  // refuses a second refund with the same one, so a retry refunds once.
-  async refund(paymentId: string, receipt: string): Promise<RazorpayRefund> {
+  // Gives a captured payment back in full, or only so many rupees of it,
+  // sent in paise as Razorpay counts (part 16B). The receipt is ours:
+  // Razorpay refuses a second refund with the same one, so a retry refunds
+  // once.
+  async refund(
+    paymentId: string,
+    receipt: string,
+    amountRupees?: number,
+  ): Promise<RazorpayRefund> {
     checkId(RAZORPAY_PAYMENT_ID, paymentId);
     if (!RECEIPT.test(receipt)) {
       throw new Error('Not a receipt Razorpay takes');
+    }
+    if (
+      amountRupees !== undefined &&
+      !(Number.isSafeInteger(amountRupees) && amountRupees > 0)
+    ) {
+      throw new Error('Not an amount Razorpay takes');
     }
     const answer = await this.call(
       'POST',
       `/payments/${paymentId}/refund`,
       refundAnswer,
-      { receipt },
+      amountRupees === undefined
+        ? { receipt }
+        : { receipt, amount: toPaise(amountRupees) },
     );
     return razorpayRefund(answer);
   }

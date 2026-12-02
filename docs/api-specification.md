@@ -1,6 +1,6 @@
 # API specification
 
-Status: **Draft v0.46.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
+Status: **Draft v0.47.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
 
 Base path: `/v1` for business endpoints. Health endpoints are unversioned. Image files are served at `/media` (see "Image files").
 
@@ -1000,13 +1000,13 @@ A customer may send back packs of a delivered order (part 16A, ADR 0050), by the
 - **only packs that arrived damaged, are the wrong item or are past their date** (`reason`: `DAMAGED`, `WRONG_ITEM` or `EXPIRED`). There are no returns for a change of mind;
 - **within 7 days of delivery,** to the moment: until the order's `returnUntil`;
 - **with a note and 1 to 3 photos** of what is wrong;
-- **any packs of the order:** an order may have several returns, at most 10, while days are left. Its returns never ask for more packs of a line than were delivered.
+- **any packs of the order:** an order may have several returns, at most 10, while days are left. Its returns never ask for more packs of a line than were delivered. A refused return's packs may be asked for again (part 16B).
 
 Each return takes two steps, with a **customer** access token for the customer's own order. Another customer's order answers `404`, and a staff token `401`.
 1. **Upload each photo:** `POST /v1/me/orders/:id/return-photos` answers its `id`.
 2. **Ask for the return** with the photos' IDs: `POST /v1/me/orders/:id/returns`.
 
-A photo never sent with a return is deleted an hour after its upload. **The photos are kept privately, never at `/media`:** only staff will see them. Staff accept or refuse a return, pick the packs up and refund them in part 16B. Until then a return stays `REQUESTED`.
+A photo never sent with a return is deleted an hour after its upload. **The photos are kept privately, never at `/media`:** only staff see them. Staff then take the return through its steps (part 16B, ADR 0051, see "Handling returns (staff)"), and the customer is emailed at each.
 
 ### POST `/v1/me/orders/:id/return-photos`
 
@@ -1086,27 +1086,52 @@ Errors:
 | `409` | `An order can have at most 10 returns.` | The order has 10 already |
 | `429` | `code: "RATE_LIMITED"` | 30 returns per hour from this IP, or the 600 per minute limit |
 
-A return, as the order's `returns` show it:
+A return, as the order's `returns` show it, here once its money went back:
 ```json
 {
   "reference": "7KQ2M9XDPA-R1",
-  "status": "REQUESTED",
+  "status": "REFUNDED",
   "reason": "DAMAGED",
   "note": "The jar arrived cracked, and the capsules spilled.",
   "lines": [
-    { "sku": "ASH-CAP-60", "productName": "Ashwagandha Capsules", "packs": 1 }
+    {
+      "sku": "ASH-CAP-60",
+      "productName": "Ashwagandha Capsules",
+      "packs": 2,
+      "arrivedPacks": 1
+    }
   ],
   "photos": 2,
-  "createdAt": "2026-11-12T05:00:00.000Z"
+  "createdAt": "2026-11-12T05:00:00.000Z",
+  "decidedAt": "2026-11-12T09:00:00.000Z",
+  "refusalReason": null,
+  "pickupBookedAt": "2026-11-13T05:00:00.000Z",
+  "courierName": "Delhivery",
+  "trackingNumber": "DLV99001",
+  "receivedAt": "2026-11-15T07:00:00.000Z",
+  "checkNote": "Only one jar was in the parcel.",
+  "refund": {
+    "amountRupees": 449,
+    "deliveryRupees": 0,
+    "status": "PENDING",
+    "createdAt": "2026-11-15T08:00:00.000Z",
+    "givenBackAt": null
+  }
 }
 ```
 
 | Field | Meaning |
 |---|---|
 | `reference` | The order's reference, `-R` and the return's number. Show it: support asks for it. |
-| `status` | `REQUESTED`: waiting for the shop. The shop's steps come in part 16B. |
-| `lines` | Each line by its SKU and product name, in the order's order, with the packs going back |
+| `status` | `REQUESTED`: waiting for the shop. `ACCEPTED`: a courier is to be booked. `REFUSED`: see `refusalReason`. `PICKUP_BOOKED`: a courier is on its way. `RECEIVED`: the packs arrived and were checked; the money is to go back. `REFUNDED`: the money is going back, see `refund`. |
+| `lines` | Each line by its SKU and product name, in the order's order, with the packs going back, and once received how many arrived (`arrivedPacks`, else `null`) |
 | `photos` | How many photos went with it. Only staff see the photos themselves. |
+| `decidedAt`, `refusalReason` | When staff accepted or refused it, and why it was refused, for the customer to read |
+| `pickupBookedAt`, `courierName`, `trackingNumber` | The courier picking the packs up, which staff may correct while on its way |
+| `receivedAt`, `checkNote` | When the packs arrived, and staff's note on them, if any: such as a pack that never came |
+| `refund` | The money going back for it, or `null`: the price of the packs that arrived, and `deliveryRupees`, the delivery charge, once every pack of the order has come back. `status` and `givenBackAt` as for the order's other refunds |
+
+Who on the staff took a step is never shown to the customer.
 
 ## Paying for an order
 
@@ -2775,7 +2800,7 @@ Response `200`:
 
 | Field | Meaning |
 |---|---|
-| `reason` | `ORDER_EXPIRED`, `ORDER_CANCELLED` or `ALREADY_PAID`: a payment that couldn't be kept (see "Paying for an order"). `CANCELLED_BY_CUSTOMER` or `CANCELLED_BY_STAFF`: a paid order cancelled before it shipped. |
+| `reason` | `ORDER_EXPIRED`, `ORDER_CANCELLED` or `ALREADY_PAID`: a payment that couldn't be kept (see "Paying for an order"). `CANCELLED_BY_CUSTOMER` or `CANCELLED_BY_STAFF`: a paid order cancelled before it shipped. `RETURNED`: part of the payment, for a return (part 16B, see "Handling returns (staff)"). |
 | `status` | As in "Paying for an order". **`FAILED` means Razorpay refused it:** staff give the money back by hand, in the Razorpay dashboard. |
 | `razorpayRefundId` | Razorpay's refund ID, once Razorpay has taken the refund, else `null` |
 | `orderId` | The order it belongs to: see it with `GET /v1/staff/orders/:id` |
@@ -2814,6 +2839,180 @@ Errors:
 | `409` | `Only a refund Razorpay could not give back is given back by hand.` | The refund is not `FAILED` |
 | `409` | `This refund is already marked as given back by hand.` | Someone marked it already |
 | `429` | `code: "RATE_LIMITED"` | The 600 per minute limit |
+
+## Handling returns (staff)
+
+Staff take a customer's return through its steps (part 16B, ADR 0051), by the owner's choices on 2026-11-29 and 2026-12-02. Every route needs a **staff** access token: an Admin's or a Super User's, but **only a Super User gives the money back.** A customer token answers `401`, and an Admin's on the refund `403`.
+
+1. **Accept** a `REQUESTED` return, or **refuse** it with why. A refused return's packs may be asked for again.
+2. **Book the pickup** of an `ACCEPTED` one: the courier and tracking number, which may be corrected while it is on its way.
+3. **Check what arrived** of a `PICKUP_BOOKED` one: how many packs of each line, and which go back on sale. A pack goes back on sale only when it is sealed (staff's judgement) and its batch has 6 months or more left: into a batch the order took it from, as a `RETURNED` stock movement. The rest are written off: they never come back into stock.
+4. **Give the money back** of a `RECEIVED` one, a Super User only: the price of each pack that arrived, and the order's delivery charge once every pack of the order has arrived, once. It is part of the order's Razorpay payment: all of a payment's refunds never give back more than was paid. A return of which nothing arrived gives nothing back, and stays `RECEIVED`.
+
+Each step is **atomic:** a double click, or two staff at once, take it once, and the other gets `409`. Each step but the money is **emailed to the customer** (`RETURN_ACCEPTED`, `RETURN_REFUSED`, `RETURN_PICKUP_BOOKED`, `RETURN_PICKUP_CORRECTED`, `RETURN_RECEIVED`), saved with the step and sent once it is. The money's email is the refund's own, when it is back (ADR 0029). Each step is **audited on the return's order**: `order.return_accepted`, `order.return_refused`, `order.return_pickup_booked`, `order.return_pickup_corrected`, `order.return_received` and `order.return_refunded`, each with the return's reference. **The database holds the rules too:** the steps in order, each with when and who, by staff, never changed once taken; what arrived at most what was asked for; the money only from a Super User, only for what arrived.
+
+Errors on every route:
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `Validation failed (uuid is expected)` | The ID is not a UUID |
+| `401` | see "Authentication errors on protected endpoints" | No staff access token |
+| `404` | `Return not found.` | No return with this ID |
+| `429` | `code: "RATE_LIMITED"` | The 600 per minute limit |
+
+### GET `/v1/staff/returns`
+
+Every return, one page at a time. Query parameters, all optional:
+
+| Parameter | Rules | Meaning |
+|---|---|---|
+| `limit` | Whole number, 1 to 100, default 50 | Returns per page |
+| `after` | UUID | The `nextAfter` of the previous page |
+| `status` | A return status, else `Use a return status, such as REQUESTED` | Only returns in it: `REQUESTED` is the work to decide |
+| `sort` | `oldest` (the default: the work as it came) or `newest` | |
+
+Response `200`:
+```json
+{
+  "returns": [
+    {
+      "id": "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a41",
+      "reference": "7KQ2M9XDPA-R1",
+      "status": "REQUESTED",
+      "reason": "DAMAGED",
+      "orderId": "4f7c2a9e-3b1d-4e8a-9c6f-2d5b8e1a7c30",
+      "orderReference": "7KQ2M9XDPA",
+      "packs": 3,
+      "createdAt": "2026-11-12T05:00:00.000Z"
+    }
+  ],
+  "nextAfter": null
+}
+```
+
+### GET `/v1/staff/returns/:id`
+
+One return, as staff work on it:
+```json
+{
+  "id": "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a41",
+  "reference": "7KQ2M9XDPA-R1",
+  "status": "PICKUP_BOOKED",
+  "reason": "DAMAGED",
+  "note": "Two jars cracked.",
+  "createdAt": "2026-11-12T05:00:00.000Z",
+  "order": {
+    "id": "4f7c2a9e-3b1d-4e8a-9c6f-2d5b8e1a7c30",
+    "reference": "7KQ2M9XDPA",
+    "deliveredAt": "2026-11-10T08:45:00.000Z",
+    "deliveryChargeRupees": 0,
+    "pickup": {
+      "fullName": "Asha K",
+      "phone": "9845012345",
+      "line1": "12, 3rd Cross, Indiranagar",
+      "line2": null,
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pincode": "560038"
+    }
+  },
+  "lines": [
+    {
+      "sku": "ASH-CAP-60",
+      "productName": "Ashwagandha Capsules",
+      "priceRupees": 449,
+      "packs": 2,
+      "arrivedPacks": null,
+      "backOnSalePacks": null,
+      "batches": [
+        { "batchNumber": "AS2", "expiresOn": "2027-08-31T00:00:00.000Z", "packs": 3, "sellable": true }
+      ]
+    }
+  ],
+  "photos": [{ "place": 1, "width": 1600, "height": 1205 }],
+  "decidedAt": "2026-11-12T09:00:00.000Z",
+  "decidedBy": "Ada Rao",
+  "refusalReason": null,
+  "pickupBookedAt": "2026-11-13T05:00:00.000Z",
+  "pickupBookedBy": "Ada Rao",
+  "courierName": "Delhivery",
+  "trackingNumber": "DLV99001",
+  "receivedAt": null,
+  "receivedBy": null,
+  "checkNote": null
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `order.pickup` | Where the courier picks the packs up: the order's delivery address |
+| `lines[].batches` | The batches the order took the line's packs from, the latest expiry first, with what the order still holds of each (`packs`), and whether it has 6 months or more left (`sellable`), so its packs may go back on sale |
+| `photos` | Each photo's place, 1 to 3, and size: its file is at `GET /v1/staff/returns/:id/photos/:place` |
+| `decidedBy`, `pickupBookedBy`, `receivedBy` | The staff member's name for each step taken |
+| `money` | **Super Users only:** `null` until received; then `{ "amountRupees", "deliveryRupees", "refund": null }`, what will go back; once given back, `refund` is `{ "id", "status", "createdAt", "givenBackAt" }` |
+
+### GET `/v1/staff/returns/:id/photos/:place`
+
+A photo's file, WebP, as the API re-encoded it: the large one, at most 1600 pixels on its longest side, or with `?size=small` the small one, at most 400. `Cache-Control: private, no-store`: no browser or proxy keeps it. `404 Photo not found.` for no photo in that place (1 to 3).
+
+### POST `/v1/staff/returns/:id/accept`
+
+No body. Response `200`: the return as `GET /v1/staff/returns/:id` shows it, `ACCEPTED`. `409 Only a requested return can be accepted.`, or `This return has been decided already.`
+
+### POST `/v1/staff/returns/:id/refuse`
+
+```json
+{ "reason": "The photos show the seal intact and the date months ahead." }
+```
+Rules: trimmed, 1 to 1,000 characters, else `Say why, in at most 1000 characters: the customer reads it`. The customer reads it on the order and in the email. Response `200`: the return, `REFUSED`. `409` as for accepting.
+
+### POST `/v1/staff/returns/:id/pickup`
+
+```json
+{ "courierName": "Delhivery", "trackingNumber": "DLV99001" }
+```
+Rules as for shipping an order. Response `200`: the return, `PICKUP_BOOKED`. `409 Only an accepted return's pickup can be booked.`, or `This return's pickup is booked already.`
+
+### PATCH `/v1/staff/returns/:id/pickup`
+
+The courier, the tracking number or both, while the pickup is on its way, as for correcting an order's shipment. One that changes something is audited and emails the customer the new details; one that changes nothing does neither. `409 Only a pickup on its way can have its courier or tracking number corrected.`
+
+### POST `/v1/staff/returns/:id/received`
+
+```json
+{
+  "lines": [
+    {
+      "sku": "ASH-CAP-60",
+      "arrivedPacks": 2,
+      "backOnSale": [{ "batchNumber": "AS2", "packs": 1 }]
+    },
+    { "sku": "TULSI-TEA-100", "arrivedPacks": 0 }
+  ],
+  "note": "The tea was not in the parcel."
+}
+```
+Rules: every line of the return, once each; `arrivedPacks` a whole number from 0 to the packs asked for; `backOnSale` (optional, default none) at most what arrived, each batch once, into a batch the order took that line's packs from, as many as it still holds, with 6 months or more left; `note` optional, trimmed, 1 to 1,000 characters, which the customer reads. Response `200`: the return, `RECEIVED`.
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `Validation failed`, on `lines`: `Count what arrived of every line of the return, once each: ASH-CAP-60, TULSI-TEA-100.` | A line missing, or one not in the return |
+| `400` | `Validation failed`, on `lines`: `Only 2 packs of ASH-CAP-60 were asked back.` | More arrived than asked for |
+| `400` | `Validation failed`, on `lines`: `More packs of ASH-CAP-60 are put back on sale than arrived.` | |
+| `400` | `Validation failed`, on `lines`: `This order took no ASH-CAP-60 from batch AS9, or not that many.` | Not a batch of this line's packs |
+| `400` | `Validation failed`, on `lines`: `Batch AS0 has less than 6 months left: write its packs off instead.` | |
+| `409` | `Only a return whose pickup is booked can be received.` | |
+
+### POST `/v1/staff/returns/:id/refund`
+
+A **Super User's** token only: an Admin's answers `403`. No body. Response `200`: the return, `REFUNDED`, with its `money`. Razorpay is asked once the refund is saved, for that many rupees of the payment, with the refund's ID as its receipt; the refund then moves as any other (`GET /v1/staff/refunds`, reason `RETURNED`), and the customer is emailed when the money is back.
+
+| Status | Body | When |
+|---|---|---|
+| `403` | `Only a Super User may do this.` | Called by an Admin |
+| `409` | `No pack of this return arrived, so no money goes back for it.` | Nothing arrived |
+| `409` | `Only a received return's money can be given back.` | Not received yet |
+| `409` | `This return's money has been given back already.` | |
 
 ## Audit log (Super Users only)
 
@@ -3180,7 +3379,8 @@ Response `200`:
       { "reason": "CANCELLED_BY_STAFF", "refunds": 1, "rupees": 498 },
       { "reason": "ORDER_EXPIRED", "refunds": 0, "rupees": 0 },
       { "reason": "ORDER_CANCELLED", "refunds": 1, "rupees": 498 },
-      { "reason": "ALREADY_PAID", "refunds": 1, "rupees": 447 }
+      { "reason": "ALREADY_PAID", "refunds": 1, "rupees": 447 },
+      { "reason": "RETURNED", "refunds": 0, "rupees": 0 }
     ]
   }
 }

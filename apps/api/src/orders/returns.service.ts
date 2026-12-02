@@ -9,7 +9,11 @@ import { processImage } from '../catalog/image-processing';
 import type { ImageType } from '../catalog/image-processing';
 import { validationFailed } from '../catalog/validation-failed';
 import { ConcurrencyLimit } from '../common/concurrency-limit';
-import type { ReturnReason, ReturnStatus } from '../generated/prisma/enums';
+import type {
+  RefundStatus,
+  ReturnReason,
+  ReturnStatus,
+} from '../generated/prisma/enums';
 import { PrivateMediaStorage } from '../media/private-media-storage';
 import { PrismaService } from '../prisma/prisma.service';
 import { ORDER_NOT_FOUND } from './order-rules';
@@ -29,15 +33,36 @@ import {
 import type { AskReturnInput } from './returns.schemas';
 
 // A return as its customer sees it: each line by its SKU and product, as
-// on the order, and how many photos went with it.
+// on the order, and how many photos went with it. Since part 16B, each
+// step staff took: why it was refused, the courier picking it up, what
+// arrived with staff's note, and the money going back.
 export interface ReturnView {
   reference: string;
   status: ReturnStatus;
   reason: ReturnReason;
   note: string;
-  lines: { sku: string; productName: string; packs: number }[];
+  lines: {
+    sku: string;
+    productName: string;
+    packs: number;
+    arrivedPacks: number | null;
+  }[];
   photos: number;
   createdAt: Date;
+  decidedAt: Date | null;
+  refusalReason: string | null;
+  pickupBookedAt: Date | null;
+  courierName: string | null;
+  trackingNumber: string | null;
+  receivedAt: Date | null;
+  checkNote: string | null;
+  refund: {
+    amountRupees: number;
+    deliveryRupees: number;
+    status: RefundStatus;
+    createdAt: Date;
+    givenBackAt: Date | null;
+  } | null;
 }
 
 // The names of a return photo's two files in the private storage.
@@ -78,10 +103,27 @@ export class ReturnsService {
         reason: true,
         note: true,
         createdAt: true,
+        decidedAt: true,
+        refusalReason: true,
+        pickupBookedAt: true,
+        courierName: true,
+        trackingNumber: true,
+        receivedAt: true,
+        checkNote: true,
+        refund: {
+          select: {
+            amountRupees: true,
+            deliveryRupees: true,
+            status: true,
+            createdAt: true,
+            givenBackAt: true,
+          },
+        },
         lines: {
           orderBy: { orderItem: { position: 'asc' } },
           select: {
             packs: true,
+            arrivedPacks: true,
             orderItem: { select: { sku: true, productName: true } },
           },
         },
@@ -90,7 +132,11 @@ export class ReturnsService {
     });
     return rows.map(({ lines, _count, ...row }) => ({
       ...row,
-      lines: lines.map(({ packs, orderItem }) => ({ ...orderItem, packs })),
+      lines: lines.map(({ packs, arrivedPacks, orderItem }) => ({
+        ...orderItem,
+        packs,
+        arrivedPacks,
+      })),
       photos: _count.photos,
     }));
   }
@@ -179,7 +225,12 @@ export class ReturnsService {
               sku: true,
               productName: true,
               packs: true,
-              returnLines: { select: { packs: true } },
+              // A refused return's packs may be asked for again (part
+              // 16B).
+              returnLines: {
+                where: { orderReturn: { status: { not: 'REFUSED' } } },
+                select: { packs: true },
+              },
             },
           },
           _count: { select: { returns: true } },

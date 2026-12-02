@@ -49,6 +49,15 @@ describe('PrivateMediaStorage', () => {
     );
   });
 
+  it('reads a file for staff, and answers null for one not there (part 16B)', async () => {
+    await storage.save(NAME, Buffer.from('photo'));
+
+    await expect(storage.read(NAME)).resolves.toEqual(Buffer.from('photo'));
+    await storage.remove(NAME);
+    await expect(storage.read(NAME)).resolves.toBeNull();
+    await expect(storage.read('../outside.webp')).rejects.toThrow();
+  });
+
   it('deletes a file, and one already gone is fine', async () => {
     await storage.save(NAME, Buffer.from('photo'));
 

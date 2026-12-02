@@ -1,5 +1,5 @@
 import type { ImageRules } from '../catalog/image-processing';
-import type { OrderStatus } from '../generated/prisma/enums';
+import type { OrderStatus, ReturnStatus } from '../generated/prisma/enums';
 
 // The rules of a return (part 16A, ADR 0050), by the owner's choices on
 // 2026-11-29: only packs that arrived damaged, are the wrong item or are
@@ -76,4 +76,77 @@ export function tooManyPacks(productName: string, left: number): string {
     return `Every pack of ${productName} has been asked back already.`;
   }
   return `Only ${left} ${left === 1 ? 'pack' : 'packs'} of ${productName} can still be returned.`;
+}
+
+// Staff's steps with a return (part 16B, ADR 0051): each from the status
+// before it, and what is said when the return isn't there yet, or is past
+// it already.
+export const RETURN_NOT_FOUND = 'Return not found.';
+export const RETURN_STEPS = {
+  ACCEPTED: {
+    from: 'REQUESTED',
+    notReady: 'Only a requested return can be accepted.',
+    done: 'This return has been decided already.',
+  },
+  REFUSED: {
+    from: 'REQUESTED',
+    notReady: 'Only a requested return can be refused.',
+    done: 'This return has been decided already.',
+  },
+  PICKUP_BOOKED: {
+    from: 'ACCEPTED',
+    notReady: "Only an accepted return's pickup can be booked.",
+    done: "This return's pickup is booked already.",
+  },
+  RECEIVED: {
+    from: 'PICKUP_BOOKED',
+    notReady: 'Only a return whose pickup is booked can be received.',
+    done: 'This return has been received already.',
+  },
+  REFUNDED: {
+    from: 'RECEIVED',
+    notReady: "Only a received return's money can be given back.",
+    done: "This return's money has been given back already.",
+  },
+} as const satisfies Record<
+  string,
+  { from: ReturnStatus; notReady: string; done: string }
+>;
+export type ReturnStep = keyof typeof RETURN_STEPS;
+export const PICKUP_NOT_ON_ITS_WAY =
+  'Only a pickup on its way can have its courier or tracking number corrected.';
+export const NOTHING_ARRIVED =
+  'No pack of this return arrived, so no money goes back for it.';
+export const EVERY_LINE_ONCE = (skus: string[]) =>
+  `Count what arrived of every line of the return, once each: ${skus.join(', ')}.`;
+export const moreThanAsked = (sku: string, packs: number) =>
+  `Only ${packs} ${packs === 1 ? 'pack' : 'packs'} of ${sku} ${packs === 1 ? 'was' : 'were'} asked back.`;
+export const moreOnSaleThanArrived = (sku: string) =>
+  `More packs of ${sku} are put back on sale than arrived.`;
+export const notTakenFrom = (sku: string, batchNumber: string) =>
+  `This order took no ${sku} from batch ${batchNumber}, or not that many.`;
+export const notSellable = (batchNumber: string) =>
+  `Batch ${batchNumber} has less than 6 months left: write its packs off instead.`;
+
+// What a return's money is (the owner's choices, 2026-11-29 and
+// 2026-12-02): the price of each pack that arrived, and the order's
+// delivery charge once every pack of the order has arrived, if it hasn't
+// gone back already.
+export function returnRefund(
+  lines: { priceRupees: number; arrivedPacks: number }[],
+  delivery: {
+    chargeRupees: number;
+    everyPackArrived: boolean;
+    alreadyBack: boolean;
+  },
+): { amountRupees: number; deliveryRupees: number } {
+  const packsRupees = lines.reduce(
+    (sum, line) => sum + line.priceRupees * line.arrivedPacks,
+    0,
+  );
+  const deliveryRupees =
+    delivery.everyPackArrived && !delivery.alreadyBack
+      ? delivery.chargeRupees
+      : 0;
+  return { amountRupees: packsRupees + deliveryRupees, deliveryRupees };
 }

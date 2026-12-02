@@ -10,6 +10,10 @@ import {
   orderShipped,
   refundFailed,
   refundProcessed,
+  returnAccepted,
+  returnPickupBooked,
+  returnReceived,
+  returnRefused,
 } from './order-emails';
 
 const NOW = new Date('2026-11-11T06:00:00.000Z');
@@ -49,6 +53,25 @@ const shipped = {
   trackingNumber: 'EE149081123456',
 };
 const refund = { id: REFUND_ID, amountRupees: 498, reason: 'ALREADY_PAID' };
+// A return of the order, as its emails read it (part 16B).
+const orderReturn = {
+  reference: '7KQ2M9XDPA-R1',
+  refusalReason: null as string | null,
+  courierName: null as string | null,
+  trackingNumber: null as string | null,
+  checkNote: null as string | null,
+  lines: [
+    {
+      packs: 2,
+      arrivedPacks: null as number | null,
+      orderItem: { productName: 'Ashwagandha Capsules' },
+    },
+  ],
+};
+const shownReturn = {
+  reference: '7KQ2M9XDPA-R1',
+  orderReference: '7KQ2M9XDPA',
+};
 
 // An email as the sender reads it, once claimed: its first try.
 const row = (fields: Record<string, unknown> = {}) => ({
@@ -56,6 +79,7 @@ const row = (fields: Record<string, unknown> = {}) => ({
   kind: 'ORDER_PAID',
   attempts: 1,
   refund: null,
+  orderReturn: null,
   order,
   ...fields,
 });
@@ -216,6 +240,65 @@ describe('NotificationSender.sendDue', () => {
         row({ kind: 'REFUND_PROCESSED', refund }),
         refundProcessed('Asha K', '7KQ2M9XDPA', 498, 'ALREADY_PAID'),
       ],
+      [
+        row({ kind: 'RETURN_ACCEPTED', orderReturn }),
+        returnAccepted('Asha K', shownReturn),
+      ],
+      [
+        row({
+          kind: 'RETURN_REFUSED',
+          orderReturn: { ...orderReturn, refusalReason: 'No damage shows.' },
+        }),
+        returnRefused('Asha K', shownReturn, 'No damage shows.'),
+      ],
+      [
+        row({
+          kind: 'RETURN_PICKUP_BOOKED',
+          orderReturn: {
+            ...orderReturn,
+            courierName: 'Delhivery',
+            trackingNumber: 'DLV99001',
+          },
+        }),
+        returnPickupBooked(
+          'Asha K',
+          shownReturn,
+          { courierName: 'Delhivery', trackingNumber: 'DLV99001' },
+          false,
+        ),
+      ],
+      [
+        row({
+          kind: 'RETURN_PICKUP_CORRECTED',
+          orderReturn: {
+            ...orderReturn,
+            courierName: 'Blue Dart',
+            trackingNumber: 'BD12345',
+          },
+        }),
+        returnPickupBooked(
+          'Asha K',
+          shownReturn,
+          { courierName: 'Blue Dart', trackingNumber: 'BD12345' },
+          true,
+        ),
+      ],
+      [
+        row({
+          kind: 'RETURN_RECEIVED',
+          orderReturn: {
+            ...orderReturn,
+            checkNote: 'One jar was missing.',
+            lines: [{ ...orderReturn.lines[0], arrivedPacks: 1 }],
+          },
+        }),
+        returnReceived(
+          'Asha K',
+          shownReturn,
+          [{ productName: 'Ashwagandha Capsules', packs: 2, arrivedPacks: 1 }],
+          'One jar was missing.',
+        ),
+      ],
     ] as const;
     for (const [found, content] of cases) {
       const { sender, prisma, mail } = setup();
@@ -334,6 +417,12 @@ describe('NotificationSender.sendDue', () => {
         order: { ...shipped, trackingNumber: null },
       }),
       row({ kind: 'REFUND_PROCESSED' }),
+      // A return's email without its return, or the step's details.
+      row({ kind: 'RETURN_ACCEPTED' }),
+      row({ kind: 'RETURN_REFUSED', orderReturn }),
+      row({ kind: 'RETURN_PICKUP_BOOKED', orderReturn }),
+      row({ kind: 'RETURN_PICKUP_CORRECTED', orderReturn }),
+      row({ kind: 'RETURN_RECEIVED', orderReturn }),
     ]) {
       const { sender, prisma, mail } = setup();
       prisma.user.findMany.mockResolvedValueOnce([]);

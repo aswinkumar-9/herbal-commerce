@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { Env } from '../config/env';
 import { checkMediaName } from './media-storage';
@@ -31,6 +31,18 @@ export class PrivateMediaStorage {
     const path = this.pathOf(name);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, data, { flag: 'wx' });
+  }
+
+  // A file, for staff to see, or null when there is none.
+  async read(name: string): Promise<Buffer | null> {
+    try {
+      return await readFile(this.pathOf(name));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return null;
+      }
+      throw error;
+    }
   }
 
   // Deletes a file. One that is already gone is fine.

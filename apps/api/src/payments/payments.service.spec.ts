@@ -37,7 +37,10 @@ function setup() {
     },
     refund: {
       findUnique: jest.fn().mockResolvedValue({
+        id: REFUND_ID,
         razorpayPaymentId: 'pay_Late00000001',
+        amountRupees: 498,
+        reason: 'ORDER_EXPIRED',
         status: 'REQUESTED',
       }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -68,7 +71,7 @@ function setup() {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     refund: {
-      findUnique: jest.fn().mockResolvedValue(null),
+      findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: REFUND_ID }),
     },
   };
@@ -787,13 +790,68 @@ describe('PaymentsService', () => {
     });
   });
 
+  describe('recordReturnRefund (part 16B)', () => {
+    it("records part of the order's payment for a return, sent by a Super User", async () => {
+      const { service, tx, txMock } = setup();
+      txMock.payment.findUniqueOrThrow.mockResolvedValueOnce({
+        id: PAYMENT_ID,
+        razorpayPaymentId: 'pay_First000001',
+      });
+
+      await expect(
+        service.recordReturnRefund(tx, {
+          orderId: ORDER.orderId,
+          returnId: 'return-1',
+          requestedById: 'super-1',
+          amountRupees: 947,
+          deliveryRupees: 49,
+        }),
+      ).resolves.toBe(REFUND_ID);
+      expect(txMock.payment.findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { orderId: ORDER.orderId },
+        select: { id: true, razorpayPaymentId: true },
+      });
+      expect(txMock.refund.create).toHaveBeenCalledWith({
+        data: {
+          paymentId: PAYMENT_ID,
+          razorpayPaymentId: 'pay_First000001',
+          amountRupees: 947,
+          deliveryRupees: 49,
+          reason: 'RETURNED',
+          returnId: 'return-1',
+          requestedById: 'super-1',
+        },
+        select: { id: true },
+      });
+    });
+
+    it('never records one for an order never paid', async () => {
+      const { service, tx, txMock } = setup();
+      txMock.payment.findUniqueOrThrow.mockResolvedValueOnce({
+        id: PAYMENT_ID,
+        razorpayPaymentId: null,
+      });
+
+      await expect(
+        service.recordReturnRefund(tx, {
+          orderId: ORDER.orderId,
+          returnId: 'return-1',
+          requestedById: 'super-1',
+          amountRupees: 449,
+          deliveryRupees: 0,
+        }),
+      ).rejects.toThrow('The order was never paid');
+      expect(txMock.refund.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('settlementState', () => {
     it('says which Razorpay payment paid the payment, and whether this one is being given back', async () => {
       const { service, tx, txMock } = setup();
       txMock.payment.findUniqueOrThrow.mockResolvedValueOnce({
         razorpayPaymentId: 'pay_First000001',
       });
-      txMock.refund.findUnique.mockResolvedValueOnce({ id: REFUND_ID });
+      txMock.refund.findFirst.mockResolvedValueOnce({ id: REFUND_ID });
 
       await expect(
         service.settlementState(tx, PAYMENT_ID, 'pay_Second00001'),
@@ -802,8 +860,12 @@ describe('PaymentsService', () => {
         where: { id: PAYMENT_ID },
         select: { razorpayPaymentId: true },
       });
-      expect(txMock.refund.findUnique).toHaveBeenCalledWith({
-        where: { razorpayPaymentId: 'pay_Second00001' },
+      // A whole refund: a return's gives back only part (part 16B).
+      expect(txMock.refund.findFirst).toHaveBeenCalledWith({
+        where: {
+          razorpayPaymentId: 'pay_Second00001',
+          reason: { not: 'RETURNED' },
+        },
         select: { id: true },
       });
     });
@@ -879,11 +941,19 @@ describe('PaymentsService', () => {
 
         expect(prisma.refund.findUnique).toHaveBeenCalledWith({
           where: { id: REFUND_ID },
-          select: { razorpayPaymentId: true, status: true },
+          select: {
+            id: true,
+            razorpayPaymentId: true,
+            amountRupees: true,
+            reason: true,
+            status: true,
+          },
         });
+        // A whole payment: no amount.
         expect(razorpay.refund).toHaveBeenCalledWith(
           'pay_Late00000001',
           REFUND_ID,
+          undefined,
         );
         expect(prisma.refund.updateMany).toHaveBeenCalledWith({
           where: { id: REFUND_ID, status: 'REQUESTED' },
@@ -1014,14 +1084,24 @@ describe('PaymentsService', () => {
     it('asks again for refunds not taken, a minute after they were made, the oldest first', async () => {
       const { service, prisma, razorpay } = setup();
       prisma.refund.findMany.mockResolvedValueOnce([
-        { id: REFUND_ID, razorpayPaymentId: 'pay_Late00000001' },
+        {
+          id: REFUND_ID,
+          razorpayPaymentId: 'pay_Late00000001',
+          amountRupees: 498,
+          reason: 'ORDER_EXPIRED',
+        },
+        // A return's: part of its payment (part 16B).
         {
           id: 'f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f202',
           razorpayPaymentId: 'pay_Late00000002',
+          amountRupees: 300,
+          reason: 'RETURNED',
         },
         {
           id: 'f3f3f3f3-f3f3-4f3f-8f3f-f3f3f3f3f303',
           razorpayPaymentId: 'pay_Late00000003',
+          amountRupees: 498,
+          reason: 'ALREADY_PAID',
         },
       ]);
       razorpay.refund
@@ -1067,12 +1147,17 @@ describe('PaymentsService', () => {
         },
         orderBy: { createdAt: 'asc' },
         take: 50,
-        select: { id: true, razorpayPaymentId: true },
+        select: {
+          id: true,
+          razorpayPaymentId: true,
+          amountRupees: true,
+          reason: true,
+        },
       });
       expect(razorpay.refund.mock.calls).toEqual([
-        ['pay_Late00000001', REFUND_ID],
-        ['pay_Late00000002', 'f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f202'],
-        ['pay_Late00000003', 'f3f3f3f3-f3f3-4f3f-8f3f-f3f3f3f3f303'],
+        ['pay_Late00000001', REFUND_ID, undefined],
+        ['pay_Late00000002', 'f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f202', 300],
+        ['pay_Late00000003', 'f3f3f3f3-f3f3-4f3f-8f3f-f3f3f3f3f303', undefined],
       ]);
       expect(prisma.refund.updateMany.mock.calls).toEqual([
         [

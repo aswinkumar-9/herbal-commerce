@@ -46,6 +46,12 @@ model User {
   orders                  Order[]
   // The failed refunds this Super User gave back by hand (ADR 0038).
   refundsGivenBack        Refund[]
+  // The returns they took a step of, and the returns' money they sent
+  // back (part 16B).
+  returnsDecided          OrderReturn[]  @relation("ReturnDecidedBy")
+  returnPickupsBooked     OrderReturn[]  @relation("ReturnPickupBookedBy")
+  returnsReceived         OrderReturn[]  @relation("ReturnReceivedBy")
+  refundsRequested        Refund[]       @relation("RefundRequestedBy")
   // The policy pages this Super User saved a draft of, or published (ADR 0040).
   policyDrafts            PolicyPage[]
   policyVersions          PolicyVersion[]
@@ -404,6 +410,9 @@ enum StockReason {
   ORDERED
   // An order that was cancelled or expired gave them back: always more.
   RELEASED
+  // A returned pack, sealed with 6 months or more left, back on sale into
+  // a batch its order took from: always more (part 16B).
+  RETURNED
 }
 
 // One batch of a pack size, with what its label says: the batch number, the
@@ -641,6 +650,17 @@ enum ReturnReason {
 enum ReturnStatus {
   // Asked for by the customer, for staff to accept or refuse.
   REQUESTED
+  // Staff accepted it: the courier's pickup is to be booked (part 16B).
+  ACCEPTED
+  // Staff refused it, saying why. Its packs may be asked for again.
+  REFUSED
+  // The courier is on its way to pick the packs up.
+  PICKUP_BOOKED
+  // The packs arrived and were checked: how many of each line, and how
+  // many went back on sale. The money is to be given back.
+  RECEIVED
+  // A Super User gave the money back.
+  REFUNDED
 }
 
 // A customer's request to send packs of a delivered order back (part 16A,
@@ -661,22 +681,55 @@ model OrderReturn {
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
-  order  Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  lines  OrderReturnLine[]
-  photos OrderReturnPhoto[]
+  // Each step staff take (part 16B, ADR 0051): when and who, never
+  // changed once taken. Accepted or refused, and why it was refused, for
+  // the customer to read.
+  decidedAt        DateTime?
+  decidedById      String?   @db.Uuid
+  refusalReason    String?
+  // The courier's pickup, which may be corrected while it is on its way.
+  pickupBookedAt   DateTime?
+  pickupBookedById String?   @db.Uuid
+  courierName      String?
+  trackingNumber   String?
+  // The packs arrived and were checked, with an optional note on what
+  // arrived, for the customer to read.
+  receivedAt       DateTime?
+  receivedById     String?   @db.Uuid
+  checkNote        String?
+
+  order          Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  lines          OrderReturnLine[]
+  photos         OrderReturnPhoto[]
+  // Staff are never deleted, so each step keeps its person.
+  decidedBy      User?              @relation("ReturnDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+  pickupBookedBy User?              @relation("ReturnPickupBookedBy", fields: [pickupBookedById], references: [id], onDelete: Restrict)
+  receivedBy     User?              @relation("ReturnReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  // The money given back for it, once.
+  refund         Refund?
+  // The emails about it.
+  notifications  Notification[]
 
   @@unique([orderId, number])
   // For staff: the returns in one status, the oldest first (part 16B).
   @@index([status, createdAt])
+  @@index([decidedById])
+  @@index([pickupBookedById])
+  @@index([receivedById])
   @@map("returns")
 }
 
-// The packs of one order line that a return sends back. Never changed.
+// The packs of one order line that a return sends back. Only what arrived
+// is added, once, when the packs are checked (part 16B).
 model OrderReturnLine {
-  id          String @id @default(uuid()) @db.Uuid
-  returnId    String @db.Uuid
-  orderItemId String @db.Uuid
-  packs       Int
+  id              String @id @default(uuid()) @db.Uuid
+  returnId        String @db.Uuid
+  orderItemId     String @db.Uuid
+  packs           Int
+  // How many packs arrived, at most those asked for, and how many of them
+  // went back on sale: sealed, with 6 months or more left.
+  arrivedPacks    Int?
+  backOnSalePacks Int?
 
   orderReturn OrderReturn @relation(fields: [returnId], references: [id], onDelete: Restrict)
   orderItem   OrderItem   @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
@@ -766,6 +819,9 @@ enum RefundReason {
   CANCELLED_BY_CUSTOMER
   // A paid order a Super User cancelled before it shipped (ADR 0028).
   CANCELLED_BY_STAFF
+  // The packs of a return that arrived, and the delivery charge once every
+  // pack of the order has: part of the payment (part 16B, ADR 0051).
+  RETURNED
 }
 
 enum RefundStatus {
@@ -779,12 +835,14 @@ enum RefundStatus {
   FAILED
 }
 
-// Money given back to a customer, always a whole Razorpay payment (ADR 0027).
+// Money given back to a customer (ADR 0027): a whole Razorpay payment, or
+// since part 16B part of one for a return (ADR 0051), never more in all
+// than was paid.
 model Refund {
   id                String       @id @default(uuid()) @db.Uuid
   paymentId         String       @db.Uuid
-  // The Razorpay payment given back: each at most once.
-  razorpayPaymentId String       @unique
+  // The Razorpay payment given back: in whole at most once.
+  razorpayPaymentId String
   amountRupees      Int
   reason            RefundReason
   status            RefundStatus @default(REQUESTED)
@@ -798,9 +856,16 @@ model Refund {
   givenBackAt       DateTime?
   givenBackNote     String?
   givenBackById     String?      @db.Uuid
+  // For a return only: the return, the part of the amount that is its
+  // order's delivery charge, and the Super User who sent it.
+  returnId          String?      @unique @db.Uuid
+  deliveryRupees    Int          @default(0)
+  requestedById     String?      @db.Uuid
 
   // Never deleted either.
   payment       Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  orderReturn   OrderReturn?   @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  requestedBy   User?          @relation("RefundRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
   // The emails about it (ADR 0029).
   notifications Notification[]
   // Super Users are never deleted, so the refund keeps its person.
@@ -808,6 +873,10 @@ model Refund {
 
   @@index([paymentId])
   @@index([givenBackById])
+  @@index([requestedById])
+  @@index([razorpayPaymentId])
+  // A whole payment goes back once.
+  @@unique([razorpayPaymentId], map: "refunds_whole_once_per_payment", where: { reason: { not: "RETURNED" } })
   // For the job that asks Razorpay again.
   @@index([status, createdAt])
   // For the sales summaries: a few days' refunds (part 15C).
@@ -834,6 +903,14 @@ enum NotificationKind {
   // To the Super Users: Razorpay could not give the money back, so staff
   // must.
   REFUND_FAILED
+  // To the customer, about a return (part 16B): accepted, refused with
+  // why, the pickup booked with its courier, its courier or tracking number
+  // corrected, and what arrived.
+  RETURN_ACCEPTED
+  RETURN_REFUSED
+  RETURN_PICKUP_BOOKED
+  RETURN_PICKUP_CORRECTED
+  RETURN_RECEIVED
 }
 
 enum NotificationStatus {
@@ -856,6 +933,8 @@ model Notification {
   orderId       String             @db.Uuid
   // The refund it tells of, for REFUND_PROCESSED and REFUND_FAILED only.
   refundId      String?            @db.Uuid
+  // The return it tells of, for the RETURN_ kinds only.
+  returnId      String?            @db.Uuid
   status        NotificationStatus @default(WAITING)
   // How many times sending it has started.
   attempts      Int                @default(0)
@@ -867,12 +946,15 @@ model Notification {
   updatedAt     DateTime           @updatedAt
 
   order  Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  refund Refund? @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  refund      Refund?      @relation(fields: [refundId], references: [id], onDelete: Restrict)
+  orderReturn OrderReturn? @relation(fields: [returnId], references: [id], onDelete: Restrict)
 
   // Each step of an order is told once. Corrections may come again.
-  @@unique([orderId, kind], map: "notifications_once_per_order", where: { refundId: null, kind: { not: "SHIPMENT_CORRECTED" } })
-  // And what happened to each refund, once.
+  @@unique([orderId, kind], map: "notifications_once_per_order", where: { refundId: null, returnId: null, kind: { not: "SHIPMENT_CORRECTED" } })
+  // And what happened to each refund, once, and each step of a return.
+  // A pickup's corrections may come again.
   @@unique([refundId, kind])
+  @@unique([returnId, kind], map: "notifications_once_per_return", where: { kind: { not: "RETURN_PICKUP_CORRECTED" } })
   // For the sender: the waiting ones, the most due first.
   @@index([status, nextAttemptAt])
   @@map("notifications")

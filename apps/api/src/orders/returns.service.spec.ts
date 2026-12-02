@@ -380,6 +380,20 @@ describe('ReturnsService.ask', () => {
     expect(tx.orderReturn.create).toHaveBeenCalledTimes(1);
   });
 
+  it("leaves out a refused return's packs, which may be asked for again (part 16B)", async () => {
+    const { service, tx } = setup();
+
+    await service.ask(USER, ORDER, input, NOW);
+
+    const [query] = tx.order.findUniqueOrThrow.mock.calls[0] as [
+      { select: { items: { select: { returnLines: object } } } },
+    ];
+    expect(query.select.items.select.returnLines).toEqual({
+      where: { orderReturn: { status: { not: 'REFUSED' } } },
+      select: { packs: true },
+    });
+  });
+
   it('refuses a photo that is not waiting for this order, so nothing is kept', async () => {
     const { service, tx } = setup();
     tx.orderReturnPhoto.updateMany
@@ -440,6 +454,91 @@ describe('ReturnsService.ofOrder', () => {
     expect(query.select.lines.orderBy).toEqual({
       orderItem: { position: 'asc' },
     });
+  });
+
+  it('shows each step staff took, what arrived and the money going back (part 16B)', async () => {
+    const { service, prisma } = setup();
+    const steps = {
+      decidedAt: NOW,
+      refusalReason: null,
+      pickupBookedAt: NOW,
+      courierName: 'Delhivery',
+      trackingNumber: 'DLV99001',
+      receivedAt: NOW,
+      checkNote: 'One jar was missing.',
+      refund: {
+        amountRupees: 449,
+        deliveryRupees: 0,
+        status: 'PENDING',
+        createdAt: NOW,
+        givenBackAt: null,
+      },
+    };
+    prisma.orderReturn.findMany.mockResolvedValueOnce([
+      {
+        reference: '7KQ2M9XDPA-R1',
+        status: 'REFUNDED',
+        reason: 'DAMAGED',
+        note: 'Cracked.',
+        createdAt: NOW,
+        ...steps,
+        lines: [
+          {
+            packs: 2,
+            arrivedPacks: 1,
+            orderItem: {
+              sku: 'ASH-CAP-60',
+              productName: 'Ashwagandha Capsules',
+            },
+          },
+        ],
+        _count: { photos: 1 },
+      },
+    ]);
+
+    await expect(service.ofOrder(ORDER)).resolves.toEqual([
+      {
+        reference: '7KQ2M9XDPA-R1',
+        status: 'REFUNDED',
+        reason: 'DAMAGED',
+        note: 'Cracked.',
+        createdAt: NOW,
+        ...steps,
+        lines: [
+          {
+            sku: 'ASH-CAP-60',
+            productName: 'Ashwagandha Capsules',
+            packs: 2,
+            arrivedPacks: 1,
+          },
+        ],
+        photos: 1,
+      },
+    ]);
+    const [query] = prisma.orderReturn.findMany.mock.calls[0] as [
+      { select: Record<string, unknown> },
+    ];
+    expect(query.select).toMatchObject({
+      decidedAt: true,
+      refusalReason: true,
+      pickupBookedAt: true,
+      courierName: true,
+      trackingNumber: true,
+      receivedAt: true,
+      checkNote: true,
+      refund: {
+        select: {
+          amountRupees: true,
+          deliveryRupees: true,
+          status: true,
+          createdAt: true,
+          givenBackAt: true,
+        },
+      },
+    });
+    // Never who on the staff took a step.
+    expect(query.select).not.toHaveProperty('decidedBy');
+    expect(query.select).not.toHaveProperty('decidedById');
   });
 });
 
