@@ -40,6 +40,8 @@ export const REFUND_REASONS = [
   'ALREADY_PAID',
   'CANCELLED_BY_CUSTOMER',
   'CANCELLED_BY_STAFF',
+  // Part of the payment, for the packs of a return (part 16B).
+  'RETURNED',
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 

@@ -490,6 +490,7 @@ export const text = {
           'This order was paid twice, so the second payment goes back.',
         CANCELLED_BY_CUSTOMER: 'You cancelled the order.',
         CANCELLED_BY_STAFF: 'We cancelled the order.',
+        RETURNED: 'For the packs you returned.',
       } as Record<string, string>,
       coming: (amount: string) => `${amount} is on its way back to you.`,
       back: (amount: string) => `${amount} is back with you.`,
