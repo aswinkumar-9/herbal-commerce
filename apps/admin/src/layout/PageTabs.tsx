@@ -1,4 +1,5 @@
 import { motion } from 'motion/react';
+import type { ComponentType } from 'react';
 import { NavLink } from 'react-router';
 import { transition } from '../motion';
 
@@ -7,6 +8,8 @@ export interface PageTab {
   label: string;
   // Open only on this very address, not on those below it.
   end?: boolean;
+  // A small count beside the label, such as the returns to decide.
+  badge?: ComponentType;
 }
 
 // Tabs between the pages of one part of the console, such as the catalog's.
@@ -38,6 +41,7 @@ export function PageTabs({
               {({ isActive }) => (
                 <>
                   {tab.label}
+                  {tab.badge ? <tab.badge /> : null}
                   {isActive ? (
                     <motion.span
                       layoutId={layoutId}

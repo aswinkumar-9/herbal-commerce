@@ -190,7 +190,10 @@ export interface ShipmentFields {
   trackingNumber: string;
 }
 
-function withParams(path: string, params: Record<string, unknown>): string {
+export function withParams(
+  path: string,
+  params: Record<string, unknown>,
+): string {
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') {

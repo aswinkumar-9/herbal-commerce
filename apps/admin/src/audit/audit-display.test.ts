@@ -123,6 +123,69 @@ describe('the audit log in sentences', () => {
     expect(linkOf({ ...ofAsha, action: 'admin.disabled' })?.to).toBe('/admins');
   });
 
+  it('tells each step of a return, naming it and linking to its order', () => {
+    const of = (action: string, after: Record<string, unknown> = {}) =>
+      said({
+        action,
+        before: { return: '7KQ2M9XDPA-R1', status: 'REQUESTED' },
+        after: { return: '7KQ2M9XDPA-R1', ...after },
+      });
+    expect(of('order.return_accepted')).toBe(
+      'Asha Verma accepted return 7KQ2M9XDPA-R1',
+    );
+    expect(of('order.return_refused')).toBe(
+      'Asha Verma refused return 7KQ2M9XDPA-R1',
+    );
+    expect(
+      of('order.return_pickup_booked', {
+        courierName: 'Delhivery',
+        trackingNumber: 'DLV99001',
+      }),
+    ).toBe(
+      'Asha Verma booked the pickup of return 7KQ2M9XDPA-R1 with Delhivery',
+    );
+    expect(of('order.return_pickup_corrected')).toBe(
+      'Asha Verma corrected the pickup of return 7KQ2M9XDPA-R1',
+    );
+    expect(of('order.return_received')).toBe(
+      'Asha Verma checked what arrived of return 7KQ2M9XDPA-R1',
+    );
+    expect(of('order.return_refunded', { amountRupees: 947 })).toBe(
+      'Asha Verma gave back ₹947 for return 7KQ2M9XDPA-R1',
+    );
+    expect(
+      linkOf({ action: 'order.return_accepted', after: { return: 'X-R1' } }),
+    ).toEqual({ text: 'X-R1', to: `/orders/${ORDER_ID}` });
+    // A return's steps by their names, not an order's.
+    expect(
+      changedFields(
+        entryOf({
+          action: 'order.return_refused',
+          before: { return: '7KQ2M9XDPA-R1', status: 'REQUESTED' },
+          after: {
+            return: '7KQ2M9XDPA-R1',
+            status: 'REFUSED',
+            refusalReason: 'The seal is intact.',
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        key: 'return',
+        label: 'Return',
+        before: '7KQ2M9XDPA-R1',
+        after: '7KQ2M9XDPA-R1',
+      },
+      { key: 'status', label: 'Status', before: 'Asked for', after: 'Refused' },
+      {
+        key: 'refusalReason',
+        label: 'Why it was refused',
+        before: null,
+        after: 'The seal is intact.',
+      },
+    ]);
+  });
+
   it('tells each step of an order, linking to it', () => {
     expect(said({ action: 'order.packed' })).toBe(
       'Asha Verma packed order 7KQ2M9XDPA',

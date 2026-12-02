@@ -41,7 +41,7 @@ function openRefunds(
 }
 
 const tabs = () =>
-  screen.getByRole('navigation', { name: 'Orders and refunds' });
+  screen.getByRole('navigation', { name: 'Orders, returns and refunds' });
 const failedCard = () =>
   screen.getByRole('region', { name: 'Failed: give these back by hand' });
 const rows = (name: string) =>
@@ -230,7 +230,7 @@ describe('the Refunds tab', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('is for Super Users only: an Admin sees no tabs, and no refunds', async () => {
+  it('is for Super Users only: an Admin sees no Refunds tab, and no refunds', async () => {
     const { api } = openSignedIn('/orders/refunds', {
       answers: { [ORDERS('?status=PAID&sort=oldest')]: ordersOf([PAID]) },
     });
@@ -241,22 +241,26 @@ describe('the Refunds tab', () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('navigation', { name: 'Orders and refunds' }),
+      within(
+        screen.getByRole('navigation', { name: 'Orders and returns' }),
+      ).queryByRole('link', { name: 'Refunds' }),
     ).not.toBeInTheDocument();
     expect(
       api.sent.some((sent) => sent.path.startsWith('/v1/staff/refunds')),
     ).toBe(false);
   });
 
-  it('shows an Admin the orders without tabs', async () => {
+  it('shows an Admin the orders and the returns, without refunds', async () => {
     openSignedIn('/orders', {
       answers: { [ORDERS('?status=PAID&sort=oldest')]: ordersOf([PAID]) },
     });
 
     await screen.findByRole('list', { name: 'Orders' });
     expect(
-      screen.queryByRole('navigation', { name: 'Orders and refunds' }),
-    ).not.toBeInTheDocument();
+      within(screen.getByRole('navigation', { name: 'Orders and returns' }))
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Orders', 'Returns']);
   });
 });
 

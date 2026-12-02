@@ -23,6 +23,8 @@ import { OrderPage } from './orders/OrderPage';
 import { OrdersLayout } from './orders/OrdersLayout';
 import { OrdersPage } from './orders/OrdersPage';
 import { RefundsPage } from './orders/RefundsPage';
+import { ReturnPage } from './returns/ReturnPage';
+import { ReturnsPage } from './returns/ReturnsPage';
 import { SalesPage } from './sales/SalesPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { SignInPage } from './pages/SignInPage';
@@ -85,11 +87,13 @@ export const routes = createRoutesFromElements(
         <Route path="stock/:variantId" element={<PackStockPage />} />
         <Route path="orders" element={<OrdersLayout />}>
           <Route index element={<OrdersPage />} />
+          <Route path="returns" element={<ReturnsPage />} />
           <Route element={<RequireRole only="SUPER_USER" />}>
             <Route path="refunds" element={<RefundsPage />} />
           </Route>
         </Route>
         <Route path="orders/:id" element={<OrderPage />} />
+        <Route path="orders/returns/:id" element={<ReturnPage />} />
         {forEveryone.map(comingSoon)}
         <Route element={<RequireRole only="SUPER_USER" />}>
           <Route path="sales" element={<SalesPage tab="overview" />} />

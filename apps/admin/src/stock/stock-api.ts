@@ -92,7 +92,7 @@ const batchListSchema = stockLineSchema.extend({
 export type BatchList = z.infer<typeof batchListSchema>;
 
 // Why a batch's stock changed. Staff choose the first four; orders write
-// the others.
+// the others, and a return's check puts sealed packs back (part 16B).
 export const STOCK_REASONS = [
   'RECEIVED',
   'DAMAGED',
@@ -100,9 +100,13 @@ export const STOCK_REASONS = [
   'CORRECTION',
   'ORDERED',
   'RELEASED',
+  'RETURNED',
 ] as const;
 export type StockReason = (typeof STOCK_REASONS)[number];
-export type StaffReason = Exclude<StockReason, 'ORDERED' | 'RELEASED'>;
+export type StaffReason = Exclude<
+  StockReason,
+  'ORDERED' | 'RELEASED' | 'RETURNED'
+>;
 
 export const movementSchema = z.object({
   id: z.string(),

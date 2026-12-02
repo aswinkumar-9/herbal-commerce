@@ -61,6 +61,7 @@ export const REASON_NAMES: Record<StockReason, string> = {
   CORRECTION: 'Corrected after a count',
   ORDERED: 'Taken by an order',
   RELEASED: 'Given back by an order',
+  RETURNED: 'Back on sale from a return',
 };
 
 // A change of packs with its sign: "+30", "−2" (a true minus sign).
