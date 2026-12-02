@@ -1,6 +1,6 @@
 # API specification
 
-Status: **Draft v0.45.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
+Status: **Draft v0.46.** Describes only the endpoints that exist today. OpenAPI documentation will be generated later (ADR 0002).
 
 Base path: `/v1` for business endpoints. Health endpoints are unversioned. Image files are served at `/media` (see "Image files").
 
@@ -55,7 +55,7 @@ Three answers mean "try again later". All carry a **`Retry-After`** header with 
 | Status | Body | Meaning |
 |---|---|---|
 | `429` | `{ "message": "Too many requests. Please try again later.", "code": "RATE_LIMITED" }` | You sent too much: a rate limit is used up, or a sign-in block is running |
-| `503` | `{ "message": "The server is busy. Please try again in a few seconds.", "code": "SERVER_BUSY" }` | The server is too busy checking passwords, or checking uploaded images, right now (`Retry-After: 5`) |
+| `503` | `{ "message": "The server is busy. Please try again in a few seconds.", "code": "SERVER_BUSY" }` | The server is too busy checking passwords, or checking uploaded images or return photos, right now (`Retry-After: 5`) |
 | `503` | `{ "message": "Payments are not available right now. Please try again in a minute.", "code": "PAYMENTS_UNAVAILABLE" }` | Razorpay can't be reached, or refused our request, while starting or confirming a payment, or handling a webhook (`Retry-After: 30`) |
 
 The per-IP limits are checked before anything else, so a `429` can arrive even for a request that would fail validation.
@@ -78,6 +78,8 @@ The per-IP limits are checked before anything else, so a `429` can arrive even f
 | Placing an order (`POST me/orders`) | client IP | 30 per hour |
 | Starting a payment (`POST me/orders/:id/payment`) | client IP | 60 per hour |
 | Confirming a payment (`POST me/orders/:id/payment/confirm`) | client IP | 60 per hour |
+| Uploading a photo for a return (`POST me/orders/:id/return-photos`) | client IP | 60 per hour |
+| Asking for a return (`POST me/orders/:id/returns`) | client IP | 30 per hour |
 | `login` and `staff/auth/login` together, failed attempts | email + client IP | 5 per hour, then blocked for 15 minutes |
 | `login` and `staff/auth/login` together, failed attempts | email | 50 per hour, then blocked for 1 hour |
 | `login` and `staff/auth/login` together, failed attempts | client IP | 200 per hour, then blocked for 1 hour |
@@ -797,6 +799,7 @@ The signed-in customer's own orders (ADR 0026). These endpoints need a **custome
 - **It takes its stock at once and holds it for 15 minutes,** until `holdExpiresAt`, while the customer pays (see "Paying for an order"). An order not paid by then expires within about a minute, and its stock comes back.
 - **At most 3 orders wait for payment** per customer.
 - **Once paid, the shop packs it, ships it and delivers it** (ADR 0028), and the order shows each step, with the courier and its tracking number. It may be cancelled until it ships, and a paid order's payment then goes back in full.
+- **Once delivered, packs that arrived damaged, are the wrong item or are past their date may be sent back** within 7 days, with photos (part 16A, see "Returns").
 - **Money is whole rupees.** GST is **inside** the prices, never added: `gstRupees` and `itemsGstRupees` say how much of an amount is GST, rounded to the nearest rupee. Delivery costs ₹49 while the items come to less than ₹499, and is free from ₹499. The total is the items plus delivery.
 
 An order, as `POST /v1/me/orders`, `GET /v1/me/orders/:id` and the cancel return it:
@@ -839,7 +842,9 @@ An order, as `POST /v1/me/orders`, `GET /v1/me/orders/:id` and the cancel return
     "state": "Karnataka",
     "pincode": "560038"
   },
-  "payment": null
+  "payment": null,
+  "returnUntil": null,
+  "returns": []
 }
 ```
 
@@ -857,6 +862,8 @@ An order, as `POST /v1/me/orders`, `GET /v1/me/orders/:id` and the cancel return
 | `items` | The lines, in the cart's order. Each names its pack size by SKU, with the product's name, the size, `packs`, the MRP and price when the order was placed, `lineTotalRupees` (`packs` times `priceRupees`), the GST rate in percent and the GST inside the line (`gstRupees`). |
 | `delivery` | A copy of the address, as it was when the order was placed |
 | `payment` | `null` until paying starts. Then `paidAt` (`null` until paid) and `refunds`: any money going back, each with `amountRupees`, `reason` and `status`, and when it was made (see "Paying for an order"). Razorpay's IDs are never shown. |
+| `returnUntil` | Until when packs may be asked back: 7 days after `deliveredAt`, to the moment, or `null` until the order is delivered (see "Returns") |
+| `returns` | The returns asked for, the first first, or `[]` (see "Returns") |
 
 ### GET `/v1/me/checkout`
 
@@ -986,6 +993,120 @@ Errors:
 | `404` | `Order not found` | No such order, or another customer's |
 | `409` | `This order can no longer be cancelled.` | The order has shipped, or it is delivered, cancelled or expired |
 | `429` | `code: "RATE_LIMITED"` | The 600 per minute limit |
+
+## Returns
+
+A customer may send back packs of a delivered order (part 16A, ADR 0050), by the owner's choices on 2026-11-29:
+- **only packs that arrived damaged, are the wrong item or are past their date** (`reason`: `DAMAGED`, `WRONG_ITEM` or `EXPIRED`). There are no returns for a change of mind;
+- **within 7 days of delivery,** to the moment: until the order's `returnUntil`;
+- **with a note and 1 to 3 photos** of what is wrong;
+- **any packs of the order:** an order may have several returns, at most 10, while days are left. Its returns never ask for more packs of a line than were delivered.
+
+Each return takes two steps, with a **customer** access token for the customer's own order. Another customer's order answers `404`, and a staff token `401`.
+1. **Upload each photo:** `POST /v1/me/orders/:id/return-photos` answers its `id`.
+2. **Ask for the return** with the photos' IDs: `POST /v1/me/orders/:id/returns`.
+
+A photo never sent with a return is deleted an hour after its upload. **The photos are kept privately, never at `/media`:** only staff will see them. Staff accept or refuse a return, pick the packs up and refund them in part 16B. Until then a return stays `REQUESTED`.
+
+### POST `/v1/me/orders/:id/return-photos`
+
+Uploads one photo for a return of the order. **The request body is the image itself,** not JSON and not a form, as with staff's product images:
+- its `Content-Type` is `image/jpeg`, `image/png` or `image/webp`, and must match the file;
+- at most 10 MB, not compressed;
+- one photo per request.
+
+For example, in PowerShell:
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:3000/v1/me/orders/$id/return-photos" -Headers $auth -ContentType 'image/jpeg' -InFile 'C:\photos\crushed-box.jpg'
+```
+
+The order is checked first, before the photo is decoded: it must be delivered, and within its 7 days. At most 6 photos may wait for the order's returns at once. Then the API checks the file and keeps only a new copy of its pixels, as for product images (ADR 0023):
+- its first bytes must show the type its `Content-Type` claims;
+- any size a phone makes, with no least size: only at most 250 megapixels, read before anything is decoded, so a few bytes that claim a huge image are refused at once;
+- two WebP files are made, at most 1600 and 400 pixels on their longest side, never enlarged and turned upright. The photo's hidden details, such as where it was taken, are not kept.
+
+Response `201`: the photo's ID, for `photoIds`:
+```json
+{ "id": "f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1" }
+```
+
+Errors:
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `Validation failed (uuid is expected)` | The order ID is not a UUID |
+| `400` | `Validation failed`, on `image` | `The file is not a JPEG image` (or PNG, or WebP); `The image could not be read. It may be damaged.`; `The image may have at most 250 megapixels` |
+| `401` | see "Authentication errors on protected endpoints" | No customer access token, or a staff token. **An upload without a valid customer token is never read:** for a large one, the client may see the connection closed instead of the `401`. |
+| `404` | `Order not found` | No such order, or another customer's |
+| `409` | `Only a delivered order can be returned.` | The order is not delivered |
+| `409` | `The 7 days to return packs of this order are over.` | It is past the order's `returnUntil` |
+| `409` | `At most 6 photos can wait to be sent. Send the return with those already added.` | 6 photos wait for this order's returns already |
+| `413` | `Request body too large` | More than 10 MB |
+| `415` | `Send one JPEG, PNG or WebP image as the request body, with its Content-Type` | Any other body, JSON included |
+| `415` | `Invalid request` | A compressed body |
+| `429` | `code: "RATE_LIMITED"` | 60 photos per hour from this IP, or the 600 per minute limit |
+| `503` | `code: "SERVER_BUSY"` | A customer's photo is being checked and 10 more are waiting. Wait the `Retry-After` seconds. |
+
+### POST `/v1/me/orders/:id/returns`
+
+Asks to send packs of the order back. Request:
+```json
+{
+  "reason": "DAMAGED",
+  "note": "The jar arrived cracked, and the capsules spilled.",
+  "lines": [{ "sku": "ASH-CAP-60", "packs": 1 }],
+  "photoIds": ["f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1"]
+}
+```
+
+| Field | Rules |
+|---|---|
+| `reason` | `DAMAGED`: it arrived broken, crushed or leaking. `WRONG_ITEM`: not the product or the pack size that was ordered. `EXPIRED`: past its expiry date when it arrived. |
+| `note` | What is wrong, in the customer's words: 1 to 1,000 characters. Spaces at the ends are dropped. |
+| `lines` | 1 to 50 lines of the order, each once, by `sku`, with the whole `packs` to send back: at most what is left of the line after its other returns |
+| `photoIds` | 1 to 3 photos uploaded for this order and not sent yet, each once, in the order they are shown |
+
+The order stays locked while the return is saved, so two returns at once count the packs left one after the other. Unknown fields are dropped.
+
+Response `201`: the order, with the new return last in `returns`.
+
+Errors:
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `Validation failed (uuid is expected)` | The order ID is not a UUID |
+| `400` | `Validation failed`, with each field's problem | Such as `Add 1 to 3 photos of what is wrong` on `photoIds`, or `Choose at least 1 pack to return` on `lines` |
+| `400` | `Validation failed`, on `lines`: `This order has no line NEEM-SOAP-75` | A SKU the order doesn't have |
+| `400` | `Validation failed`, on `photoIds`: `A photo was not found, or is with another return. Add it again.` | A photo not uploaded for this order, already sent with a return, or deleted after waiting an hour |
+| `401` | see "Authentication errors on protected endpoints" | No customer access token, or a staff token |
+| `404` | `Order not found` | No such order, or another customer's |
+| `409` | `Only a delivered order can be returned.` | The order is not delivered |
+| `409` | `The 7 days to return packs of this order are over.` | It is past the order's `returnUntil` |
+| `409` | `Only 1 pack of Tulsi Green Tea can still be returned.`, or `Every pack of Tulsi Green Tea has been asked back already.` | More packs of a line than are left |
+| `409` | `An order can have at most 10 returns.` | The order has 10 already |
+| `429` | `code: "RATE_LIMITED"` | 30 returns per hour from this IP, or the 600 per minute limit |
+
+A return, as the order's `returns` show it:
+```json
+{
+  "reference": "7KQ2M9XDPA-R1",
+  "status": "REQUESTED",
+  "reason": "DAMAGED",
+  "note": "The jar arrived cracked, and the capsules spilled.",
+  "lines": [
+    { "sku": "ASH-CAP-60", "productName": "Ashwagandha Capsules", "packs": 1 }
+  ],
+  "photos": 2,
+  "createdAt": "2026-11-12T05:00:00.000Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `reference` | The order's reference, `-R` and the return's number. Show it: support asks for it. |
+| `status` | `REQUESTED`: waiting for the shop. The shop's steps come in part 16B. |
+| `lines` | Each line by its SKU and product name, in the order's order, with the packs going back |
+| `photos` | How many photos went with it. Only staff see the photos themselves. |
 
 ## Paying for an order
 

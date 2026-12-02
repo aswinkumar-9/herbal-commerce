@@ -69,6 +69,8 @@ const ORDER = {
     pincode: '560001',
   },
   payment: null,
+  returnUntil: null,
+  returns: [],
 };
 const START = {
   reference: '7KQ2M9XDPA',

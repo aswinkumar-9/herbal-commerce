@@ -50,6 +50,8 @@ const ORDER: Order = {
     pincode: '560001',
   },
   payment: null,
+  returnUntil: null,
+  returns: [],
 };
 const FIELDS = checkoutFields({
   keyId: 'rzp_test_ABCDEFGHijkl01',
@@ -85,6 +87,8 @@ function openOrder(
       payProblem: null,
       payWait: null,
       returned: null,
+      returns: [],
+      returnUntil: null,
       origin: 'https://shop.example.com',
       ...given,
     }),

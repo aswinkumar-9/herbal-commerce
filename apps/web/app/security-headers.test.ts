@@ -46,8 +46,8 @@ describe('a page’s security policy', () => {
     }
   });
 
-  it('shows pictures from the website and the product photos’ folder only', () => {
-    expect(policy.get('img-src')).toBe(`'self' ${MEDIA}/`);
+  it('shows pictures from the website, the product photos’ folder, and the browser’s own copies of the photos picked for a return only', () => {
+    expect(policy.get('img-src')).toBe(`'self' blob: ${MEDIA}/`);
   });
 
   it('turns no string into HTML or script (Trusted Types)', () => {

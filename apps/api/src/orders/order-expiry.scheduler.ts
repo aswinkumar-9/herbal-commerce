@@ -7,6 +7,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { PaymentsService } from '../payments/payments.service';
 import { OrderPaymentsService } from './order-payments.service';
 import { OrdersService } from './orders.service';
+import { ReturnsService } from './returns.service';
 
 const RUN_EVERY_MS = 60 * 1000;
 
@@ -14,8 +15,9 @@ const RUN_EVERY_MS = 60 * 1000;
 // a minute after startup, so an order's stock comes back within a minute of
 // its 15-minute hold. Before that, Razorpay is asked about the orders that
 // started paying, so none that was paid expires; after it, Razorpay is
-// asked again for refunds it has not taken (ADR 0027). Two runs never
-// overlap.
+// asked again for refunds it has not taken (ADR 0027), and the photos
+// never sent with a return are deleted an hour after their upload (part
+// 16A, ADR 0050). Two runs never overlap.
 @Injectable()
 export class OrderExpiryScheduler
   implements OnApplicationBootstrap, OnModuleDestroy
@@ -27,6 +29,7 @@ export class OrderExpiryScheduler
     private readonly orders: OrdersService,
     private readonly orderPayments: OrderPaymentsService,
     private readonly payments: PaymentsService,
+    private readonly returns: ReturnsService,
     @InjectPinoLogger(OrderExpiryScheduler.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -76,6 +79,12 @@ export class OrderExpiryScheduler
           this.logger.warn(refunds, 'Some refunds are still not taken');
         } else if (refunds.taken > 0) {
           this.logger.info(refunds, 'Refunds taken when asked again');
+        }
+      });
+      await this.part('Clearing return photos never sent failed', async () => {
+        const cleared = await this.returns.clearWaitingPhotos();
+        if (cleared > 0) {
+          this.logger.info({ cleared }, 'Return photos never sent deleted');
         }
       });
     } finally {

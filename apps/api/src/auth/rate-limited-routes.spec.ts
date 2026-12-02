@@ -161,7 +161,8 @@ describe('rate-limited routes', () => {
     });
     // Placing an order holds stock, and starting or confirming a payment
     // asks Razorpay, so each has its own limit. The checkout and the orders
-    // only read, and cancelling gives stock back.
+    // only read, and cancelling gives stock back. A return's photo is
+    // re-encoded, and a return keeps photos (part 16A).
     expect(routeLimits(OrdersController)).toStrictEqual({
       quote: undefined,
       place: ['placeOrder'],
@@ -170,6 +171,8 @@ describe('rate-limited routes', () => {
       cancel: undefined,
       pay: ['startPayment'],
       confirmPayment: ['confirmPayment'],
+      uploadReturnPhoto: ['returnPhotos'],
+      askReturn: ['askReturn'],
     });
     // Razorpay's webhooks: the per-IP baseline only, so Razorpay is never
     // turned away. One without Razorpay's signature does no work.

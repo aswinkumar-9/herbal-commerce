@@ -1,8 +1,9 @@
 // The website server (ADR 0039): Express, in front of React Router, which
 // makes each page. It sends the security headers with every answer, tells
 // the page code the customer's IP, serves the built files, refuses forms
-// sent from other sites (ADR 0041) but Razorpay's answer (ADR 0042), and
-// answers a failure with a plain message, never a stack trace.
+// sent from other sites (ADR 0041) but Razorpay's answer (ADR 0042) and
+// forms larger than their page takes (ADR 0050), and answers a failure
+// with a plain message, never a stack trace.
 import { readdirSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 import { createRequestHandler } from '@react-router/express';
@@ -16,6 +17,7 @@ import type {
 import type { ServerBuild } from 'react-router';
 import { chooseEncoding } from '../app/compression.server.ts';
 import type { WebConfig } from '../app/config.server.ts';
+import { RETURN_FORM_MOST_BYTES } from '../app/returns.ts';
 import {
   CLIENT_IP_HEADER,
   FILE_POLICY,
@@ -81,6 +83,7 @@ export function createWebsite({
   // customer back. It changes nothing (server/payment-return.ts).
   app.post(RAZORPAY_RETURN_PATH, ...paymentReturn);
   app.use(formsFromThisSite(config));
+  app.use(formLimits);
   app.use(
     createRequestHandler({
       build,
@@ -162,6 +165,43 @@ export function formsFromThisSite(config: WebConfig): RequestHandler {
       .send('This form can only be sent from the shop’s own pages.');
   };
 }
+
+// Every form is small but a return's, which brings up to three photos
+// (ADR 0050). A body larger than its page takes is refused before any page
+// reads it, and so is one that doesn't say its length, which a browser
+// always says. The connection then closes, rather than take the rest.
+export const FORM_MOST_BYTES = 64 * 1024;
+// The return page, and its data request (React Router's, ending in .data).
+const RETURN_FORM = /^\/orders\/[^/]+\/return(?:\.data)?$/;
+
+export const formLimits: RequestHandler = (request, response, next) => {
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    next();
+    return;
+  }
+  const length = request.get('content-length');
+  if (length === undefined && request.get('transfer-encoding') === undefined) {
+    // No body at all.
+    next();
+    return;
+  }
+  const most = RETURN_FORM.test(request.path)
+    ? RETURN_FORM_MOST_BYTES
+    : FORM_MOST_BYTES;
+  if (length !== undefined && Number(length) <= most) {
+    next();
+    return;
+  }
+  response
+    .status(length === undefined ? 411 : 413)
+    .set({ Connection: 'close', 'Cache-Control': 'no-store' })
+    .type('text/plain')
+    .send(
+      length === undefined
+        ? 'This form must say how large it is.'
+        : 'This form is too large to send.',
+    );
+};
 
 export function securityHeaders(config: WebConfig): RequestHandler {
   const headers = baseHeaders({

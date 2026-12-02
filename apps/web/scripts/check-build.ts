@@ -3,7 +3,8 @@
 // a stand-in for the API, and reads its pages as a browser would: the home
 // page, the shop and a search, a category, a product, a policy page and
 // one not published yet, the account's forms and its emailed links, "not
-// found" (404) and an unknown category and product. The API is asked once
+// found" (404) and an unknown category and product, and a return's form
+// with its photo (part 16A). The API is asked once
 // for a page shown again and again (its answer is kept); while the API is
 // busy, the home page just shown still opens, and a search not made before
 // says the shop is taking a break (503). Each must carry its own policy with a fresh nonce, every inline
@@ -85,7 +86,26 @@ const ORDER = {
     pincode: '560001',
   },
   payment: null,
+  returnUntil: null,
+  returns: [],
 };
+// An order delivered a day ago, whose packs can be asked back (part 16A),
+// and the photo the API takes for its return.
+const DELIVERED_ID = '9d2e4b7a-1c3f-4a5e-8b6d-0f1e2a3b4c5d';
+const DELIVERED = {
+  ...ORDER,
+  id: DELIVERED_ID,
+  reference: 'R4TW8NHB6C',
+  status: 'DELIVERED',
+  packedAt: '2026-11-08T05:30:00.000Z',
+  shippedAt: '2026-11-08T11:05:00.000Z',
+  courierName: 'Blue Courier',
+  trackingNumber: 'BC1234567890',
+  deliveredAt: '2026-11-10T09:20:00.000Z',
+  payment: { paidAt: '2026-11-07T14:45:00.000Z', refunds: [] },
+  returnUntil: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+};
+const PHOTO_ID = 'e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b';
 // The customer's orders (part 14D): that order, with what is in it.
 const ORDER_LIST = {
   orders: [
@@ -225,6 +245,10 @@ const answers: Record<string, unknown> = {
   [`/v1/me/orders/${ORDER_ID}/payment/confirm`]: { ...ORDER, status: 'PAID' },
   // Cancelling it (part 14D).
   [`/v1/me/orders/${ORDER_ID}/cancel`]: { ...ORDER, status: 'CANCELLED' },
+  // A return of the delivered order: its photo, then the return (part 16A).
+  [`/v1/me/orders/${DELIVERED_ID}`]: DELIVERED,
+  [`/v1/me/orders/${DELIVERED_ID}/return-photos`]: { id: PHOTO_ID },
+  [`/v1/me/orders/${DELIVERED_ID}/returns`]: DELIVERED,
   '/v1/auth/register': { message: 'If this email address can be used…' },
   // Only the privacy policy is published; the rest answer 404.
   '/v1/policies/privacy': {
@@ -240,6 +264,9 @@ const asked: string[] = [];
 const orderKeys: string[] = [];
 // What each payment confirmation sent.
 const confirmations: string[] = [];
+// The photos sent for a return, and the returns asked (part 16A).
+const photos: { type: string; bytes: string }[] = [];
+const returnsAsked: string[] = [];
 const api = createServer((request, response) => {
   const chunks: Buffer[] = [];
   request.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -251,6 +278,15 @@ const api = createServer((request, response) => {
     }
     if (request.method === 'POST' && path.endsWith('/payment/confirm')) {
       confirmations.push(Buffer.concat(chunks).toString());
+    }
+    if (request.method === 'POST' && path.endsWith('/return-photos')) {
+      photos.push({
+        type: String(request.headers['content-type']),
+        bytes: Buffer.concat(chunks).toString('hex'),
+      });
+    }
+    if (request.method === 'POST' && path.endsWith('/returns')) {
+      returnsAsked.push(Buffer.concat(chunks).toString());
     }
     // One address, two answers: the list of orders, and placing one.
     const body =
@@ -616,6 +652,84 @@ async function checkSigningIn(): Promise<void> {
   }
   await checkPaying(session);
   await checkCancelling(session);
+  await checkReturning(session);
+}
+
+// Returning packs (part 16A, ADR 0050): the return page of a delivered
+// order is a form with photos, which its page's policy lets the page show
+// before they are sent. Sent, the website sends the photo to the API as it
+// is, then the return naming it, and goes to the order's page. A form
+// larger than its page takes is refused before any page reads it.
+async function checkReturning(session: string): Promise<void> {
+  const where = 'returning:';
+  const path = `/orders/${DELIVERED_ID}/return`;
+  const page = await fetch(`${base}${path}`, { headers: { cookie: session } });
+  const html = await page.text();
+  const policy = page.headers.get('content-security-policy') ?? '';
+  // React writes encType; attribute names are read in any case.
+  if (!/enctype="multipart\/form-data"/i.test(html)) {
+    problems.push(`${where} the return page's form can't carry photos`);
+  }
+  for (const field of [
+    `name="packs:${TULSI_LINE.sku}"`,
+    'name="reason" value="DAMAGED"',
+    'name="note"',
+    'name="photos"',
+    'accept="image/jpeg,image/png,image/webp"',
+  ]) {
+    if (page.status !== 200 || !html.includes(field)) {
+      problems.push(
+        `${where} the return page has no ${field} (${page.status})`,
+      );
+    }
+  }
+  if (!policy.includes("img-src 'self' blob: ")) {
+    problems.push(`${where} the page's policy hides the photos picked`);
+  }
+  const photo = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const form = new FormData();
+  form.append(`packs:${TULSI_LINE.sku}`, '1');
+  form.append('reason', 'DAMAGED');
+  form.append('note', 'The bottle arrived cracked.');
+  form.append(
+    'photos',
+    new File([photo], 'crushed-box.jpg', { type: 'image/jpeg' }),
+  );
+  const sent = await fetch(`${base}${path}`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { origin: base, cookie: session },
+    body: form,
+  });
+  const asked = returnsAsked.at(-1) ?? '{}';
+  if (
+    sent.status !== 302 ||
+    sent.headers.get('location') !== `/orders/${DELIVERED_ID}?done=returned` ||
+    photos.length !== 1 ||
+    photos[0]?.type !== 'image/jpeg' ||
+    photos[0]?.bytes !== Buffer.from(photo).toString('hex') ||
+    JSON.stringify(JSON.parse(asked)) !==
+      JSON.stringify({
+        reason: 'DAMAGED',
+        note: 'The bottle arrived cracked.',
+        lines: [{ sku: TULSI_LINE.sku, packs: 1 }],
+        photoIds: [PHOTO_ID],
+      })
+  ) {
+    problems.push(
+      `${where} the return was not sent as it should be (${sent.status}, ${photos.length} photos, ${asked})`,
+    );
+  }
+  const tooLarge = await fetch(`${base}/orders/${DELIVERED_ID}`, {
+    method: 'POST',
+    headers: { origin: base, cookie: session },
+    body: new URLSearchParams({ intent: 'x'.repeat(64 * 1024) }),
+  });
+  if (tooLarge.status !== 413) {
+    problems.push(
+      `${where} a form larger than its page takes was read (${tooLarge.status})`,
+    );
+  }
 }
 
 // Cancelling (part 14D): the order's page offers it until the order ships.

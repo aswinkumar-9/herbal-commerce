@@ -4,6 +4,9 @@ import type { OrderStatus } from '../generated/prisma/enums';
 // The rules of an order (ADR 0026). Money is in whole rupees, like the
 // catalog's (ADR 0022): the GST too, rounded to the nearest rupee.
 
+// Someone else's order answers the same as none at all.
+export const ORDER_NOT_FOUND = 'Order not found';
+
 // An unpaid order holds its stock for 15 minutes, then expires.
 export const HOLD_MINUTES = 15;
 // Delivery is free from Rs 499; below that it costs Rs 49.

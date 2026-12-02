@@ -7,6 +7,7 @@ import { raw } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { bearerToken } from '../auth/access-token.guard';
 import { AccessTokenService } from '../auth/access-token.service';
+import type { Audience } from '../auth/access-token.service';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from './image-processing';
 import type { ImageType } from './image-processing';
 
@@ -22,36 +23,50 @@ const readImage = raw({
   inflate: false,
 });
 
-// The body parser of the image upload route, and only of that route, so no
+// The body parser of an image upload route, and only of that route, so no
 // other route accepts a body this large (ADR 0023). A body is read before
 // any guard runs, so this one is read only for a caller whose token is a
-// valid staff token. Anyone else's upload is left unread, and the guard
-// then answers 401. The guard still checks the rest: that the session is
-// live, and the role.
+// valid token of the route's audience. Anyone else's upload is left
+// unread, and the guard then answers 401. The guard still checks the rest:
+// that the session is live, and the role.
 @Injectable()
-export class ImageUploadParser implements NestMiddleware {
+export abstract class ImageBodyParser implements NestMiddleware {
+  protected abstract readonly audience: Audience;
+
   constructor(private readonly accessTokens: AccessTokenService) {}
 
   async use(request: Request, response: Response, next: NextFunction) {
-    if (await this.hasStaffToken(request)) {
+    if (await this.hasToken(request)) {
       readImage(request, response, next);
     } else {
       next();
     }
   }
 
-  private async hasStaffToken(request: Request): Promise<boolean> {
+  private async hasToken(request: Request): Promise<boolean> {
     const token = bearerToken(request.headers.authorization);
     if (!token) {
       return false;
     }
     try {
-      await this.accessTokens.verify(token, 'staff');
+      await this.accessTokens.verify(token, this.audience);
       return true;
     } catch {
       return false;
     }
   }
+}
+
+// Staff's product images.
+@Injectable()
+export class ImageUploadParser extends ImageBodyParser {
+  protected readonly audience = 'staff';
+}
+
+// Customers' photos for a return (part 16A, ADR 0050).
+@Injectable()
+export class ReturnPhotoParser extends ImageBodyParser {
+  protected readonly audience = 'customer';
 }
 
 // The uploaded image and its type, or 415 when the body is not one: the

@@ -6,23 +6,29 @@ import { AccessTokenService } from '../auth/access-token.service';
 import {
   ImageUploadParser,
   NOT_AN_IMAGE_UPLOAD,
+  ReturnPhotoParser,
   uploadedImage,
 } from './image-upload';
 
 const TEN_MB = 10 * 1024 * 1024;
 
-// A small app with only the parser. It answers with what the parser read.
-function setup() {
+// A small app with only the parser, staff's unless another is given. It
+// answers with what the parser read.
+function setup(
+  make: (
+    tokens: AccessTokenService,
+  ) => ImageUploadParser | ReturnPhotoParser = (tokens) =>
+    new ImageUploadParser(tokens),
+) {
   const accessTokens = {
     verify: jest.fn((token: string, audience: string) =>
-      token === 'staff-token' && audience === 'staff'
-        ? Promise.resolve({ id: 'staff-1', sessionId: 'session-1' })
+      (token === 'staff-token' && audience === 'staff') ||
+      (token === 'customer-token' && audience === 'customer')
+        ? Promise.resolve({ id: 'user-1', sessionId: 'session-1' })
         : Promise.reject(new Error('Invalid token')),
     ),
   };
-  const parser = new ImageUploadParser(
-    accessTokens as unknown as AccessTokenService,
-  );
+  const parser = make(accessTokens as unknown as AccessTokenService);
   const app = express();
   app.post(
     '/upload',
@@ -177,6 +183,39 @@ describe('uploadedImage', () => {
       expect(() => uploadedImage(body, contentType)).toThrow(
         new UnsupportedMediaTypeException(NOT_AN_IMAGE_UPLOAD),
       );
+    }
+  });
+});
+
+describe('ReturnPhotoParser (part 16A)', () => {
+  it("reads the photo of a caller with a valid customer token, and no one else's", async () => {
+    const { app, accessTokens } = setup(
+      (tokens) => new ReturnPhotoParser(tokens),
+    );
+
+    const read = await upload(
+      app,
+      'Bearer customer-token',
+      'image/jpeg',
+      Buffer.alloc(1000, 1),
+    );
+    expect(read.body).toEqual({ read: true, bytes: 1000 });
+    expect(accessTokens.verify).toHaveBeenCalledWith(
+      'customer-token',
+      'customer',
+    );
+
+    for (const authorization of [null, 'Bearer staff-token', 'Bearer forged']) {
+      const response = await upload(
+        app,
+        authorization,
+        'image/jpeg',
+        Buffer.alloc(1000, 1),
+      );
+      expect([authorization, response.body]).toEqual([
+        authorization,
+        { read: false, bytes: null },
+      ]);
     }
   });
 });

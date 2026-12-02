@@ -566,6 +566,10 @@ model Order {
   // The emails about it (ADR 0029).
   notifications Notification[]
 
+  // Its returns (part 16A, ADR 0050), and the photos uploaded for them.
+  returns      OrderReturn[]
+  returnPhotos OrderReturnPhoto[]
+
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
   // For the job that expires unpaid orders.
@@ -614,9 +618,100 @@ model OrderItem {
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
+  // The returns that send its packs back (part 16A, ADR 0050).
+  returnLines OrderReturnLine[]
+
   // Each pack size once per order.
   @@unique([orderId, variantId])
   @@map("order_items")
+}
+
+// Why a customer sends packs back (part 16A, ADR 0050): only for the
+// shop's mistakes, by the owner's choice on 2026-11-29.
+enum ReturnReason {
+  // Arrived broken, crushed or leaking.
+  DAMAGED
+  // Not the product or the pack size that was ordered.
+  WRONG_ITEM
+  // Past its expiry date when it arrived.
+  EXPIRED
+}
+
+// Where a return is. Part 16A only asks; staff take it on in part 16B.
+enum ReturnStatus {
+  // Asked for by the customer, for staff to accept or refuse.
+  REQUESTED
+}
+
+// A customer's request to send packs of a delivered order back (part 16A,
+// ADR 0050): within 7 days of delivery, with one reason, a note and 1 to 3
+// photos. An order may have several while packs and days are left. What
+// was asked never changes, and a return is never deleted, like its order.
+model OrderReturn {
+  id        String       @id @default(uuid()) @db.Uuid
+  orderId   String       @db.Uuid
+  // 1 for an order's first return, then 2, 3 and so on, up to 10.
+  number    Int
+  // The order's reference and the number, such as "7KQ2M9XDPA-R1".
+  reference String       @unique
+  reason    ReturnReason
+  // What is wrong, in the customer's words.
+  note      String
+  status    ReturnStatus @default(REQUESTED)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  order  Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  lines  OrderReturnLine[]
+  photos OrderReturnPhoto[]
+
+  @@unique([orderId, number])
+  // For staff: the returns in one status, the oldest first (part 16B).
+  @@index([status, createdAt])
+  @@map("returns")
+}
+
+// The packs of one order line that a return sends back. Never changed.
+model OrderReturnLine {
+  id          String @id @default(uuid()) @db.Uuid
+  returnId    String @db.Uuid
+  orderItemId String @db.Uuid
+  packs       Int
+
+  orderReturn OrderReturn @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  orderItem   OrderItem   @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+
+  // Each order line once in a return.
+  @@unique([returnId, orderItemId])
+  // For the packs of a line that are left to return.
+  @@index([orderItemId])
+  @@map("return_lines")
+}
+
+// A photo sent with a return (part 16A, ADR 0050). It is uploaded first,
+// one at a time, then attached to the return it shows, at its place, once.
+// One never attached is deleted an hour after it was uploaded. Its two
+// WebP files are kept in the private storage, never served at /media.
+model OrderReturnPhoto {
+  id        String   @id @default(uuid()) @db.Uuid
+  // The order it was uploaded for: only that order's returns may take it.
+  orderId   String   @db.Uuid
+  // Its return, and its place there, 1 to 3, once attached.
+  returnId  String?  @db.Uuid
+  position  Int?
+  // Names its two files.
+  fileKey   String   @unique
+  // The large file's size in pixels.
+  width     Int
+  height    Int
+  createdAt DateTime @default(now())
+
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderReturn OrderReturn? @relation(fields: [returnId], references: [id], onDelete: Restrict)
+
+  @@unique([returnId, position])
+  @@index([orderId])
+  @@map("return_photos")
 }
 
 // What a customer pays an order with, at Razorpay (ADR 0027): one for each

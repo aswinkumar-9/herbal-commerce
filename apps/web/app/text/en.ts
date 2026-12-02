@@ -496,6 +496,116 @@ export const text = {
       byHand: (amount: string) =>
         `${amount} could not be given back by itself. Our team has been told, and gives it back by hand.`,
     },
+    // Its returns (part 16A, ADR 0050): packs asked back within 7 days of
+    // delivery, and the way to ask while days and packs are left.
+    returns: {
+      heading: 'Returns',
+      intro: (until: string) =>
+        `Did a pack arrive damaged, is it not what you ordered, or is it past its date? You can ask to send it back until ${until}.`,
+      ask: 'Return packs',
+      // Just asked, on the return page.
+      done: (reference: string) =>
+        `We have your return request ${reference}. Our team will check it.`,
+      title: (reference: string) => `Return ${reference}`,
+      line: (packs: number, name: string) =>
+        packs === 1 ? `1 pack of ${name}` : `${packs} packs of ${name}`,
+      reason: {
+        DAMAGED: 'It arrived damaged.',
+        WRONG_ITEM: 'It is not what was ordered.',
+        EXPIRED: 'It was past its date when it arrived.',
+      },
+      photos: (count: number) =>
+        count === 1 ? '1 photo sent' : `${count} photos sent`,
+      note: 'Your note',
+      status: {
+        REQUESTED:
+          'Asked. If our team accepts it, we book a courier to collect the packs, and your money for them comes back once they arrive.',
+      },
+    },
+  },
+  // Asking to send packs of a delivered order back (part 16A, ADR 0050):
+  // which packs, why, what is wrong, and 1 to 3 photos of it.
+  returnPage: {
+    title: (reference: string) => `Return packs of order ${reference}`,
+    description: 'Ask to send packs of your Herbal Commerce order back.',
+    intro: (until: string) =>
+      `Packs that arrived damaged, are not what you ordered, or are past their date can be sent back until ${until}. Our team checks your request, then books a courier to collect them. Your money for them comes back once they arrive.`,
+    back: (reference: string) => `Back to order ${reference}`,
+    packs: {
+      legend: 'Which packs?',
+      label: 'Packs to return',
+      none: 'None',
+      count: (count: number) => (count === 1 ? '1 pack' : `${count} packs`),
+      delivered: (count: number) =>
+        count === 1 ? '1 pack delivered' : `${count} packs delivered`,
+      left: (left: number, delivered: number) =>
+        `${left} of ${delivered} can still be returned`,
+    },
+    reason: {
+      legend: 'Why?',
+      DAMAGED: {
+        label: 'It arrived damaged',
+        hint: 'Broken, crushed or leaking.',
+      },
+      WRONG_ITEM: {
+        label: 'It is not what I ordered',
+        hint: 'A different product or pack size.',
+      },
+      EXPIRED: {
+        label: 'It is past its date',
+        hint: 'Its expiry date had passed when it arrived.',
+      },
+    },
+    note: {
+      label: 'What is wrong?',
+      hint: 'Tell us what you found, such as which pack is broken and how. At most 1,000 characters.',
+    },
+    photos: {
+      label: 'Photos',
+      hint: '1 to 3 photos of what is wrong, such as the broken seal or the date on the pack. JPEG, PNG or WebP, up to 10 MB each.',
+      kept: 'Photos already added',
+      keptHint: 'Untick a photo to leave it out.',
+      more: 'Add more photos',
+      // A preview's description, read out.
+      preview: (place: number, name: string) => `Photo ${place}: ${name}`,
+      unnamed: (place: number) => `Photo ${place}`,
+    },
+    send: 'Ask to return',
+    sending: 'Sending',
+    slow: 'Sending photos can take a minute on a slow connection.',
+    // Why packs of the order can no longer be asked back.
+    closed: {
+      notDelivered: 'Only a delivered order can be returned.',
+      over: 'The 7 days to return packs of this order are over.',
+      full: 'This order has 10 returns, the most it can have.',
+      allAsked: 'Every pack of this order has been asked back already.',
+    },
+    problems: {
+      packs: 'Choose at least one pack to return.',
+      reason: 'Choose why you are returning it.',
+      note: 'Tell us what is wrong.',
+      noteLong: 'Write at most 1,000 characters.',
+      photos: 'Add at least one photo of what is wrong.',
+      tooManyPhotos: 'Add at most 3 photos.',
+      photoType: (name: string) => `${name} is not a JPEG, PNG or WebP photo.`,
+      photoLarge: (name: string) => `${name} is over 10 MB.`,
+      photoHuge: (name: string) =>
+        `${name} has too many pixels. A photo may have at most 250 megapixels.`,
+      photoUnreadable: (name: string) =>
+        `${name} could not be read. It may be damaged.`,
+      photoRefused: (name: string) =>
+        `${name} could not be added. Please try another photo.`,
+      photosGone:
+        'Your photos were not found. Photos not sent are kept for an hour only. Please add them again.',
+      waiting:
+        'Too many photos of this order are waiting to be sent. Send the return with the photos already added, or try again in an hour.',
+      changed:
+        'This order changed a moment ago. Look at what can still be returned, then try again.',
+      busy: 'Many photos are being sent right now. Please try again in a minute.',
+      unreadable: 'Your form could not be read. Please try again.',
+      resting:
+        'We could not send your request just now. Please try again in a minute.',
+    },
   },
   // Signing in (part 14B, ADR 0041). One answer for a wrong email or
   // password, as the API gives (ADR 0007).

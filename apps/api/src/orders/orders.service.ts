@@ -30,13 +30,17 @@ import {
   NOT_CANCELLABLE,
   notEnoughStock,
   notReady,
+  ORDER_NOT_FOUND,
   orderTotals,
   TOO_MANY_OPEN,
   TOTAL_CHANGED,
 } from './order-rules';
 import type { OrderListQuery, PlaceOrderInput } from './orders.schemas';
+import { returnUntil } from './return-rules';
+import { ReturnsService } from './returns.service';
+import type { ReturnView } from './returns.service';
 
-export const ORDER_NOT_FOUND = 'Order not found';
+export { ORDER_NOT_FOUND };
 // The expiry job takes at most this many orders a run; the rest wait for
 // the next run, a minute later.
 export const EXPIRE_PER_RUN = 100;
@@ -92,6 +96,11 @@ export interface OrderView extends Quote {
   // When it was paid, and any money given back; null before paying starts
   // (ADR 0027).
   payment: PaymentSummary | null;
+  // Until when its packs may be asked back: 7 days after delivery (part
+  // 16A, ADR 0050). Null until it is delivered.
+  returnUntil: Date | null;
+  // The returns asked for, the first first.
+  returns: ReturnView[];
 }
 
 // An order in the customer's list of orders, with what is in it at a
@@ -190,6 +199,7 @@ export class OrdersService {
     private readonly stock: StockService,
     private readonly payments: PaymentsService,
     private readonly notifications: NotificationsService,
+    private readonly returns: ReturnsService,
   ) {}
 
   // What the customer's cart would cost as an order now: today's prices,
@@ -279,7 +289,11 @@ export class OrdersService {
     if (!order) {
       throw new NotFoundException(ORDER_NOT_FOUND);
     }
-    return customerOrder(order, await this.payments.summaryFor(order.id));
+    return customerOrder(
+      order,
+      await this.payments.summaryFor(order.id),
+      await this.returns.ofOrder(order.id),
+    );
   }
 
   // The customer's orders, the newest first, one page at a time. Pages
@@ -512,6 +526,7 @@ function customerOrder(
     ...order
   }: OrderRow,
   payment: PaymentSummary | null,
+  returns: ReturnView[],
 ): OrderView {
   return {
     ...order,
@@ -525,5 +540,7 @@ function customerOrder(
       pincode: deliveryPincode,
     },
     payment,
+    returnUntil: returnUntil(order.deliveredAt),
+    returns,
   };
 }

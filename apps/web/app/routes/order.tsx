@@ -27,11 +27,14 @@ import {
   readOrder,
   startPayment,
   timeInIndia,
+  whenInIndia,
 } from '../orders.server.ts';
 import type { HistoryStep, Order } from '../orders.server.ts';
+import { packName } from '../packs.ts';
 import { pageTitle } from '../page-title.ts';
 import { rupees } from '../price.ts';
 import { RAZORPAY_CHECKOUT, checkoutFields } from '../razorpay.ts';
+import { returnsClosed } from '../returns.server.ts';
 import { pageMeta } from '../seo.ts';
 import { text } from '../text/en.ts';
 import type { Route } from './+types/order';
@@ -41,7 +44,9 @@ import type { Route } from './+types/order';
 // with the courier and tracking number once shipped (part 14D), what was
 // ordered at what price, where it goes, and any money going back. Only its
 // own customer sees it; anyone else's is "not found", like one that doesn't
-// exist. Until it ships, it can be cancelled, once asked (part 14D).
+// exist. Until it ships, it can be cancelled, once asked (part 14D). Once
+// delivered, packs can be asked back for 7 days, on a page of their own,
+// and its returns show here (part 16A, ADR 0050).
 const words = text.order;
 
 type Returned = keyof typeof words.returned;
@@ -102,13 +107,28 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   // Back from Razorpay's page: said only while the order still waits.
   const asked = new URL(request.url).searchParams;
   const returned = asked.get('payment');
+  const done = asked.get('done');
   return {
     order,
     history: historyOf(order),
     // Not once the time to pay is over: that order is ending by itself.
     canCancel: CANCELLABLE.includes(order.status) && payProblem !== 'over',
-    // Just cancelled here.
-    done: order.status === 'CANCELLED' && asked.get('done') === 'cancelled',
+    // Just cancelled here, or a return just asked on the return page.
+    done:
+      order.status === 'CANCELLED' && done === 'cancelled'
+        ? ('cancelled' as const)
+        : done === 'returned' && order.returns.length > 0
+          ? ('returned' as const)
+          : null,
+    returns: order.returns.map((each) => ({
+      ...each,
+      when: whenInIndia(each.createdAt),
+    })),
+    // While packs can be asked back, until when.
+    returnUntil:
+      returnsClosed(order) === null && order.returnUntil !== null
+        ? whenInIndia(order.returnUntil)
+        : null,
     holdUntil: timeInIndia(order.holdExpiresAt),
     pay,
     payProblem,
@@ -203,6 +223,8 @@ export default function OrderPage({
     returned,
     canCancel,
     done,
+    returns,
+    returnUntil,
   } = loaderData;
   const { delivery } = order;
   const over = payProblem === 'over';
@@ -257,7 +279,9 @@ export default function OrderPage({
           tabIndex={-1}
           className="body-4 block rounded-3xl bg-surface p-6 text-ink outline-none"
         >
-          {words.cancel.done}
+          {done === 'cancelled'
+            ? words.cancel.done
+            : words.returns.done(returns.at(-1)?.reference ?? '')}
         </output>
       ) : null}
 
@@ -304,6 +328,7 @@ export default function OrderPage({
         courierName={order.courierName}
         trackingNumber={order.trackingNumber}
       />
+      <Returns order={order} returns={returns} until={returnUntil} />
       <Refunds order={order} />
       <OrderSummary
         headingId="items-heading"
@@ -623,6 +648,87 @@ function Tracking({
             : ''}
       </output>
     </div>
+  );
+}
+
+// The order's returns, each with what it asked and where it stands, then,
+// while packs can be asked back, the way to the return page.
+function Returns({
+  order,
+  returns,
+  until,
+}: {
+  order: Order;
+  returns: readonly (Order['returns'][number] & { when: string })[];
+  until: string | null;
+}) {
+  if (returns.length === 0 && until === null) {
+    return null;
+  }
+  const said = words.returns;
+  const sizes = new Map(order.items.map((item) => [item.sku, packName(item)]));
+  return (
+    <section
+      aria-labelledby="returns-heading"
+      className="flex flex-col gap-6 rounded-3xl bg-surface p-6"
+    >
+      <h2 id="returns-heading" className="title-1 text-ink">
+        {said.heading}
+      </h2>
+      {returns.length > 0 ? (
+        <ul className="flex flex-col gap-6">
+          {returns.map((each) => (
+            <li key={each.reference} className="flex flex-col gap-2">
+              <h3 className="title-3 text-ink">{said.title(each.reference)}</h3>
+              <time
+                dateTime={each.createdAt}
+                className="caption-2 text-ink-muted"
+              >
+                {each.when}
+              </time>
+              <ul className="flex flex-col gap-1">
+                {each.lines.map((line) => {
+                  const size = sizes.get(line.sku);
+                  return (
+                    <li key={line.sku} className="body-5 break-words text-ink">
+                      {said.line(
+                        line.packs,
+                        size
+                          ? `${line.productName}, ${size}`
+                          : line.productName,
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="body-6 text-ink">
+                {said.reason[each.reason]} {said.photos(each.photos)}.
+              </p>
+              <p className="body-6 break-words text-ink-muted">
+                {said.note}: {each.note}
+              </p>
+              <p className="body-4 text-pretty text-ink">
+                {said.status[each.status]}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {until ? (
+        <div className="flex flex-col items-start gap-4">
+          <p className="body-6 text-pretty text-ink-muted">
+            {said.intro(until)}
+          </p>
+          <Link
+            prefetch="intent"
+            to={`/orders/${order.id}/return`}
+            className={OUTLINE_PILL}
+          >
+            {said.ask}
+          </Link>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

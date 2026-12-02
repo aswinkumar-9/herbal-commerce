@@ -29,7 +29,11 @@ function check(name, ok) {
   }
 }
 
-async function call(method, path, { json, form, token, headers: extra } = {}) {
+async function call(
+  method,
+  path,
+  { json, form, raw, token, headers: extra } = {},
+) {
   const headers = { ...extra };
   let body;
   if (json) {
@@ -37,6 +41,10 @@ async function call(method, path, { json, form, token, headers: extra } = {}) {
     body = JSON.stringify(json);
   } else if (form) {
     body = new URLSearchParams(form);
+  } else if (raw) {
+    // A file as the request body itself, such as an image.
+    headers['Content-Type'] = raw.type;
+    body = raw.data;
   }
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -1311,6 +1319,12 @@ async function main() {
   let badConfirm;
   let unpaidView;
   let paymentAfterCancel;
+  let returnPhoto;
+  let strangerReturnPhoto;
+  let returnAsked;
+  let strangerReturn;
+  let returnWithoutPhotos;
+  let returnsSeen;
   if (packInStock) {
     await call(
       'PUT',
@@ -1360,6 +1374,38 @@ async function main() {
       `Your order ${placed.body?.reference} is cancelled`,
     );
     paymentAfterCancel = await call('POST', payPath, { token: ownerToken });
+    // Returns (part 16A): only a delivered order's packs come back, so the
+    // cancelled order refuses a photo, before reading it, and a return.
+    // Anyone else's order answers 404, as for none.
+    const notAPhoto = { type: 'image/jpeg', data: Buffer.from('not a photo') };
+    const photosPath = `${orderPath}/return-photos`;
+    returnPhoto = await call('POST', photosPath, {
+      raw: notAPhoto,
+      token: ownerToken,
+    });
+    strangerReturnPhoto = await call('POST', photosPath, {
+      raw: notAPhoto,
+      token: strangerToken,
+    });
+    const asking = {
+      reason: 'DAMAGED',
+      note: 'Smoke test: the pack arrived crushed.',
+      lines: [{ sku: packInStock.sku, packs: 1 }],
+      photoIds: [randomUUID()],
+    };
+    returnAsked = await call('POST', `${orderPath}/returns`, {
+      json: asking,
+      token: ownerToken,
+    });
+    strangerReturn = await call('POST', `${orderPath}/returns`, {
+      json: asking,
+      token: strangerToken,
+    });
+    returnWithoutPhotos = await call('POST', `${orderPath}/returns`, {
+      json: { ...asking, photoIds: [] },
+      token: ownerToken,
+    });
+    returnsSeen = await call('GET', orderPath, { token: ownerToken });
     const { card } = productPages.find(({ page }) =>
       (page.body?.variants ?? []).some((pack) => pack === packInStock),
     );
@@ -1411,6 +1457,29 @@ async function main() {
   check(
     'the customer is emailed at once that the order is cancelled',
     !packInStock || cancelEmail === true,
+  );
+  check(
+    'only a delivered order can be returned: the cancelled one refuses a return photo and a return with 409',
+    !packInStock ||
+      (returnPhoto.status === 409 &&
+        returnPhoto.body?.message ===
+          'Only a delivered order can be returned.' &&
+        returnAsked.status === 409 &&
+        returnAsked.body?.message ===
+          'Only a delivered order can be returned.'),
+  );
+  check(
+    "another customer gets 404 for a return photo or a return of someone else's order",
+    !packInStock ||
+      (strangerReturnPhoto.status === 404 && strangerReturn.status === 404),
+  );
+  check(
+    'a return without photos is refused with 400, and the order shows no returns and no day to return by',
+    !packInStock ||
+      (returnWithoutPhotos.status === 400 &&
+        Array.isArray(returnsSeen.body?.returns) &&
+        returnsSeen.body.returns.length === 0 &&
+        returnsSeen.body.returnUntil === null),
   );
   check(
     'starting to pay answers 200 in rupees only, with a Razorpay test key, and the same Razorpay order every time',

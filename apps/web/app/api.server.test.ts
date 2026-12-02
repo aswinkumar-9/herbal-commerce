@@ -226,6 +226,34 @@ describe('sending a form to the API, or asking for a signed-in customer', () => 
     expect(headers.get('x-forwarded-for')).toBe('203.0.113.7');
   });
 
+  it('sends a file as the body itself, with its type, waiting as long as asked (part 16A)', async () => {
+    fetchMock.mockResolvedValue(answer(201, { accessToken: 'a' }));
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const photo = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], {
+      type: 'image/jpeg',
+    });
+
+    await apiSend(
+      pageRequest(),
+      {
+        method: 'POST',
+        path: 'me/orders/x/return-photos',
+        upload: { type: 'image/jpeg', data: photo },
+        accessToken: 't1',
+        timeoutMs: 30_000,
+      },
+      tokens,
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(init.body).toBe(photo);
+    const headers = new Headers(init.headers);
+    expect(headers.get('content-type')).toBe('image/jpeg');
+    expect(headers.get('authorization')).toBe('Bearer t1');
+    expect(timeout).toHaveBeenCalledWith(30_000);
+    expect(timeout).not.toHaveBeenCalledWith(API_TIMEOUT_MS);
+  });
+
   it('takes an answer with no content', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
     await expect(

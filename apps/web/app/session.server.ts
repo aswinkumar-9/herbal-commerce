@@ -197,6 +197,12 @@ export class SessionHandle {
     this.#session = null;
     this.#changed = true;
   }
+
+  // Its tokens renewed in the middle of a request (freshenSession).
+  renewed(session: CustomerSession): void {
+    this.#session = session;
+    this.#changed = true;
+  }
 }
 
 // Set by the middleware for each request; never one shared default, which
@@ -299,6 +305,28 @@ function renew(request: Request, session: CustomerSession): Promise<Renewal> {
     }
   });
   return entry.renewal;
+}
+
+// After a long wait within one request, such as a return's photos arriving
+// slowly (part 16A), the access token the middleware checked may be about
+// to end: renewed then, as the middleware does, if it ends within the time
+// the request still needs. Signed out elsewhere: signed out here too.
+export async function freshenSession(
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+  needsMs: number,
+): Promise<void> {
+  const handle = sessionOf(context);
+  const session = handle.current;
+  if (!session || session.accessEndsAt - Date.now() >= needsMs) {
+    return;
+  }
+  const renewal = await renew(request, session);
+  if (renewal.kind === 'renewed') {
+    handle.renewed(renewal.session);
+  } else if (renewal.kind === 'refused') {
+    handle.signOut();
+  }
 }
 
 // Runs before every page and data request (root.tsx).

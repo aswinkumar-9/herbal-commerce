@@ -13,12 +13,22 @@ export type ImageType = (typeof IMAGE_TYPES)[number];
 
 // One upload is at most 10 MB: enough for a phone photo.
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-// At most 50 megapixels, read from the file's header before anything is
-// decoded: a small file can claim to be a huge image (a "decompression
-// bomb") and would fill the memory.
+// What an image's size in pixels is checked by, read from the file's
+// header before anything is decoded: at most so many pixels, since a small
+// file can claim to be a huge image (a "decompression bomb") and would
+// fill the memory, and each side at least so long, when set.
+export interface ImageRules {
+  mostPixels: number;
+  leastSide?: number;
+}
+// Staff's product images: at most 50 megapixels, and at least 400 pixels
+// on each side, so a blurry thumbnail never reaches the shop (ADR 0023).
 export const MAX_IMAGE_PIXELS = 50_000_000;
-// Each side at least this long.
 export const MIN_IMAGE_SIDE = 400;
+export const PRODUCT_IMAGE_RULES: ImageRules = {
+  mostPixels: MAX_IMAGE_PIXELS,
+  leastSide: MIN_IMAGE_SIDE,
+};
 // The longest side of the two files kept for each image.
 export const LARGE_SIDE = 1600;
 export const SMALL_SIDE = 400;
@@ -57,31 +67,36 @@ export interface ProcessedImage {
   height: number;
 }
 
-// Checks an uploaded image, then makes the two files the shop shows: WebP,
-// upright, at most 1600 and 400 pixels on the longest side, never enlarged.
-// Only the pixels are kept, so nothing hidden in the upload survives, such
-// as the GPS location in a phone photo. A refusal answers 400 on "image".
+// Checks an uploaded image by the rules given, a product image's unless
+// said, then makes the two files the shop shows: WebP, upright, at most
+// 1600 and 400 pixels on the longest side, never enlarged. Only the pixels
+// are kept, so nothing hidden in the upload survives, such as the GPS
+// location in a phone photo. A refusal answers 400 on "image".
 export async function processImage(
   file: Buffer,
   declared: ImageType,
+  rules: ImageRules = PRODUCT_IMAGE_RULES,
 ): Promise<ProcessedImage> {
   if (detectImageType(file) !== declared) {
     throw refused(`The file is not a ${NAMES[declared]} image`);
   }
   const { width, height } = await headerSize(file);
-  if (width * height > MAX_IMAGE_PIXELS) {
+  if (width * height > rules.mostPixels) {
     throw refused(
-      `The image may have at most ${MAX_IMAGE_PIXELS / 1_000_000} megapixels`,
+      `The image may have at most ${rules.mostPixels / 1_000_000} megapixels`,
     );
   }
-  if (Math.min(width, height) < MIN_IMAGE_SIDE) {
+  if (
+    rules.leastSide !== undefined &&
+    Math.min(width, height) < rules.leastSide
+  ) {
     throw refused(
-      `The image needs at least ${MIN_IMAGE_SIDE} pixels on each side`,
+      `The image needs at least ${rules.leastSide} pixels on each side`,
     );
   }
   // One after the other, so one upload never holds two decoded images.
-  const large = await webp(file, LARGE_SIDE);
-  const small = await webp(file, SMALL_SIDE);
+  const large = await webp(file, LARGE_SIDE, rules.mostPixels);
+  const small = await webp(file, SMALL_SIDE, rules.mostPixels);
   return {
     large: large.data,
     small: small.data,
@@ -111,12 +126,12 @@ async function headerSize(
   }
 }
 
-async function webp(file: Buffer, side: number) {
+async function webp(file: Buffer, side: number, mostPixels: number) {
   try {
     return await sharp(file, {
       // A file cut short is refused, not filled up with grey.
       failOn: 'truncated',
-      limitInputPixels: MAX_IMAGE_PIXELS,
+      limitInputPixels: mostPixels,
       autoOrient: true,
     })
       .resize({
