@@ -3133,7 +3133,7 @@ Query parameters, all optional:
 | `limit` | Whole number, 1 to 100, default 50 | Entries per page |
 | `before` | UUID | The `nextBefore` of the previous page: continue just after it |
 | `action` | Like `thing.verb`, for example `admin.removed` | Only this action |
-| `kind` | `accounts`, `sign_ins`, `orders`, `catalog`, `stock`, `policies` or `reports`, else `Use accounts, sign_ins, orders, catalog, stock, policies or reports` | Only one kind of change (since part 12G, ADR 0038): `accounts` is every `admin.` action, `super_user.created` and `staff.mfa_set_up`; `sign_ins` is `staff.signed_in`; `orders` every `order.` action; `catalog` every `category.`, `product.`, `variant.` and `image.` action; `stock` every `batch.` and `stock.` action; since part 14B, `policies` every `policy.` action; since part 15D, `reports` every `report.` action |
+| `kind` | `accounts`, `sign_ins`, `orders`, `catalog`, `stock`, `policies` or `reports`, else `Use accounts, sign_ins, orders, catalog, stock, policies or reports` | Only one kind of change (since part 12G, ADR 0038): `accounts` is every `admin.` action, `super_user.created`, `staff.mfa_set_up` and, since part 17A, every `customer.` action; `sign_ins` is `staff.signed_in`; `orders` every `order.` action; `catalog` every `category.`, `product.`, `variant.` and `image.` action; `stock` every `batch.` and `stock.` action; since part 14B, `policies` every `policy.` action; since part 15D, `reports` every `report.` action |
 | `actorId` | UUID | Only what this account did |
 | `targetId` | 1 to 100 characters | Only entries about this target, for example an Admin's, a category's, a product's, a pack's, an image's, a batch's or an order's ID |
 
