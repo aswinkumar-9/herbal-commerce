@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { data } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { historyOf } from '../orders.server.ts';
-import type { Order } from '../orders.server.ts';
+import type { Order, OrderReturn } from '../orders.server.ts';
+import { returnSteps } from '../returns.server.ts';
 import { renderPage } from '../test/render.tsx';
 import { text } from '../text/en.ts';
 import OrderPage from './order.tsx';
@@ -429,18 +430,33 @@ const ORDER: Order = {
   returnUntil: '2026-11-17T09:20:00.000Z',
   returns: [],
 };
-const RETURN = {
+const RETURN: OrderReturn = {
   reference: '7KQ2M9XDPA-R1',
-  status: 'REQUESTED' as const,
-  reason: 'DAMAGED' as const,
+  status: 'REQUESTED',
+  reason: 'DAMAGED',
   note: 'The jar arrived cracked.',
-  lines: [{ sku: 'ASH-CAP-60', productName: 'Ashwagandha Capsules', packs: 1 }],
+  lines: [
+    {
+      sku: 'ASH-CAP-60',
+      productName: 'Ashwagandha Capsules',
+      packs: 1,
+      arrivedPacks: null,
+    },
+  ],
   photos: 2,
   createdAt: '2026-11-11T05:00:00.000Z',
+  decidedAt: null,
+  refusalReason: null,
+  pickupBookedAt: null,
+  courierName: null,
+  trackingNumber: null,
+  receivedAt: null,
+  checkNote: null,
+  refund: null,
 };
 
 function openOrder({
-  returns = [] as (typeof RETURN)[],
+  returns = [] as OrderReturn[],
   returnUntil = '17 Nov 2026, 2:50 pm' as string | null,
   done = null as 'returned' | null,
 } = {}) {
@@ -462,6 +478,7 @@ function openOrder({
       returns: returns.map((each) => ({
         ...each,
         when: '11 Nov 2026, 10:30 am',
+        steps: returnSteps(each),
       })),
       returnUntil,
       origin: 'https://shop.example.com',
@@ -510,6 +527,172 @@ describe('an order’s returns, on its page', () => {
     ).toBeVisible();
     // Nothing more can be asked back: no way to.
     expect(returns.queryByRole('link', { name: 'Return packs' })).toBeNull();
+  });
+
+  it('follows each return through the shop’s steps, with when, in staff’s words', async () => {
+    const decided = { decidedAt: '2026-11-11T09:00:00.000Z' };
+    const collected = {
+      ...decided,
+      pickupBookedAt: '2026-11-12T05:00:00.000Z',
+      courierName: 'Delhivery',
+      trackingNumber: 'DLV99001',
+    };
+    const checked = {
+      ...collected,
+      receivedAt: '2026-11-14T06:30:00.000Z',
+    };
+    const two = (arrivedPacks: number | null) => [
+      { ...RETURN.lines[0]!, packs: 2, arrivedPacks },
+    ];
+    openOrder({
+      returnUntil: null,
+      returns: [
+        {
+          ...RETURN,
+          reference: '7KQ2M9XDPA-R1',
+          status: 'ACCEPTED',
+          ...decided,
+        },
+        {
+          ...RETURN,
+          reference: '7KQ2M9XDPA-R2',
+          status: 'REFUSED',
+          ...decided,
+          refusalReason: 'The photos show the seal intact.',
+        },
+        {
+          ...RETURN,
+          reference: '7KQ2M9XDPA-R3',
+          status: 'PICKUP_BOOKED',
+          ...collected,
+        },
+        {
+          ...RETURN,
+          reference: '7KQ2M9XDPA-R4',
+          status: 'RECEIVED',
+          ...checked,
+          lines: two(1),
+          checkNote: 'One jar was not in the parcel.',
+        },
+        {
+          ...RETURN,
+          reference: '7KQ2M9XDPA-R5',
+          status: 'RECEIVED',
+          ...checked,
+          lines: two(0),
+        },
+        {
+          ...RETURN,
+          reference: '7KQ2M9XDPA-R6',
+          status: 'REFUNDED',
+          ...checked,
+          lines: two(2),
+          refund: {
+            amountRupees: 947,
+            deliveryRupees: 49,
+            status: 'PENDING',
+            createdAt: '2026-11-14T08:00:00.000Z',
+            givenBackAt: null,
+          },
+        },
+        {
+          ...RETURN,
+          reference: '7KQ2M9XDPA-R7',
+          status: 'REFUNDED',
+          ...checked,
+          lines: two(2),
+          refund: {
+            amountRupees: 898,
+            deliveryRupees: 0,
+            status: 'PROCESSED',
+            createdAt: '2026-11-14T08:00:00.000Z',
+            givenBackAt: null,
+          },
+        },
+      ],
+    });
+    const said = text.order.returns;
+    const returnOf = async (number: number) =>
+      within(
+        (
+          await screen.findByRole('heading', {
+            level: 3,
+            name: `Return 7KQ2M9XDPA-R${number}`,
+          })
+        ).closest('li')!,
+      );
+    const steps = (number: number) =>
+      within(
+        screen.getByRole('list', {
+          name: `Steps of return 7KQ2M9XDPA-R${number}`,
+        }),
+      )
+        .getAllByRole('listitem')
+        .map((step) => step.textContent);
+
+    const accepted = await returnOf(1);
+    expect(steps(1)).toEqual(['Accepted: 11 Nov 2026, 2:30 pm']);
+    expect(accepted.getByText(said.status.ACCEPTED)).toBeVisible();
+
+    const refused = await returnOf(2);
+    expect(steps(2)).toEqual(['Not accepted: 11 Nov 2026, 2:30 pm']);
+    expect(refused.getByText(said.status.REFUSED)).toBeVisible();
+    expect(
+      refused.getByText('Why: The photos show the seal intact.'),
+    ).toBeVisible();
+
+    const coming = await returnOf(3);
+    expect(steps(3)).toEqual([
+      'Accepted: 11 Nov 2026, 2:30 pm',
+      'Courier booked: 12 Nov 2026, 10:30 am',
+    ]);
+    expect(coming.getByText(said.status.PICKUP_BOOKED)).toBeVisible();
+    expect(coming.getByText('Delhivery')).toBeVisible();
+    expect(coming.getByText('DLV99001')).toBeVisible();
+
+    const some = await returnOf(4);
+    expect(steps(4)).toEqual([
+      'Accepted: 11 Nov 2026, 2:30 pm',
+      'Courier booked: 12 Nov 2026, 10:30 am',
+      'Arrived and checked: 14 Nov 2026, 12:00 pm',
+    ]);
+    expect(
+      some.getByText(/2 packs of Ashwagandha Capsules, 60 capsules/),
+    ).toHaveTextContent(
+      '2 packs of Ashwagandha Capsules, 60 capsules. Only 1 arrived.',
+    );
+    expect(some.getByText(said.status.RECEIVED)).toBeVisible();
+    expect(
+      some.getByText('Our note: One jar was not in the parcel.'),
+    ).toBeVisible();
+    // The courier is no longer coming.
+    expect(some.queryByText('DLV99001')).toBeNull();
+
+    const none = await returnOf(5);
+    expect(none.getByText(/2 packs of Ashwagandha Capsules/)).toHaveTextContent(
+      'None arrived.',
+    );
+    expect(
+      none.getByText(
+        'No pack of this return reached us, so no money comes back for it. Please contact us if you think this is wrong.',
+      ),
+    ).toBeVisible();
+
+    const refunded = await returnOf(6);
+    expect(steps(6)).toContain('Money sent back: 14 Nov 2026, 1:30 pm');
+    expect(
+      refunded.getByText(/2 packs of Ashwagandha Capsules/),
+    ).toHaveTextContent('All arrived.');
+    expect(refunded.getByText('₹947 is on its way back to you.')).toBeVisible();
+    expect(
+      refunded.getByText(
+        'It includes the ₹49 delivery charge, as every pack of the order came back.',
+      ),
+    ).toBeVisible();
+
+    const back = await returnOf(7);
+    expect(back.getByText('₹898 is back with you.')).toBeVisible();
+    expect(back.queryByText(/delivery charge/)).toBeNull();
   });
 
   it('shows nothing of returns while there are none and none can be asked', async () => {

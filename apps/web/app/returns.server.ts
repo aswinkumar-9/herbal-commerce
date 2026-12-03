@@ -6,8 +6,8 @@ import type { RouterContextProvider } from 'react-router';
 import { z } from 'zod';
 import { askAsCustomer } from './account.server.ts';
 import { segment } from './api.server.ts';
-import { UUID, orderSchema } from './orders.server.ts';
-import type { Order } from './orders.server.ts';
+import { UUID, orderSchema, whenInIndia } from './orders.server.ts';
+import type { Order, OrderReturn } from './orders.server.ts';
 import { packName } from './packs.ts';
 import { RETURNS_MOST } from './returns.ts';
 import type { PhotoType, ReturnReason } from './returns.ts';
@@ -35,7 +35,8 @@ export const API_PHOTO_HUGE = 'The image may have at most ';
 export type ReturnsClosed = 'notDelivered' | 'over' | 'full' | 'allAsked';
 
 // A line of the order, with how many of its packs can still be asked
-// back: those delivered, less those its returns asked for.
+// back: those delivered, less those its returns asked for. A refused
+// return's packs may be asked back again (part 16B).
 export type LineLeft = {
   sku: string;
   productName: string;
@@ -46,7 +47,10 @@ export type LineLeft = {
 
 export function linesLeft(order: Order): LineLeft[] {
   const asked = new Map<string, number>();
-  for (const { lines } of order.returns) {
+  for (const { status, lines } of order.returns) {
+    if (status === 'REFUSED') {
+      continue;
+    }
     for (const { sku, packs } of lines) {
       asked.set(sku, (asked.get(sku) ?? 0) + packs);
     }
@@ -58,6 +62,25 @@ export function linesLeft(order: Order): LineLeft[] {
     delivered: item.packs,
     left: Math.max(0, item.packs - (asked.get(item.sku) ?? 0)),
   }));
+}
+
+// The shop's steps a return has taken (part 16B, ADR 0051), each with when,
+// in India: after it was asked, accepted or refused, the courier booked,
+// the packs arrived and checked, and the money sent back.
+export type ReturnStepName =
+  'accepted' | 'refused' | 'pickupBooked' | 'arrived' | 'refunded';
+export type ReturnStep = { step: ReturnStepName; at: string; when: string };
+
+export function returnSteps(each: OrderReturn): ReturnStep[] {
+  const steps: [ReturnStepName, string | null][] = [
+    [each.status === 'REFUSED' ? 'refused' : 'accepted', each.decidedAt],
+    ['pickupBooked', each.pickupBookedAt],
+    ['arrived', each.receivedAt],
+    ['refunded', each.refund?.createdAt ?? null],
+  ];
+  return steps.flatMap(([step, at]) =>
+    at === null ? [] : [{ step, at, when: whenInIndia(at) }],
+  );
 }
 
 // Null while packs can be asked back, as the API decides: delivered, until

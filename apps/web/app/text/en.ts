@@ -518,9 +518,43 @@ export const text = {
       photos: (count: number) =>
         count === 1 ? '1 photo sent' : `${count} photos sent`,
       note: 'Your note',
+      // Where it stands (part 16B, ADR 0051). Once the money is sent back,
+      // the refund's own words say where it is.
       status: {
         REQUESTED:
           'Asked. If our team accepts it, we book a courier to collect the packs, and your money for them comes back once they arrive.',
+        ACCEPTED:
+          'Accepted. We are booking a courier to collect the packs from your delivery address, and we will email you once it is booked.',
+        REFUSED: 'Our team could not accept this return.',
+        PICKUP_BOOKED:
+          'A courier is booked to collect the packs from your delivery address. Please keep them ready.',
+        RECEIVED:
+          'The packs reached us and were checked. Your money for those that arrived comes back soon.',
+      },
+      nothingArrived:
+        'No pack of this return reached us, so no money comes back for it. Please contact us if you think this is wrong.',
+      why: 'Why',
+      ourNote: 'Our note',
+      // What arrived of a line, once the parcel was checked.
+      arrived: (arrived: number, asked: number) =>
+        arrived === asked
+          ? asked === 1
+            ? 'It arrived.'
+            : 'All arrived.'
+          : arrived === 0
+            ? asked === 1
+              ? 'It did not arrive.'
+              : 'None arrived.'
+            : `Only ${arrived} arrived.`,
+      withDelivery: (amount: string) =>
+        `It includes the ${amount} delivery charge, as every pack of the order came back.`,
+      stepsOf: (reference: string) => `Steps of return ${reference}`,
+      steps: {
+        accepted: 'Accepted',
+        refused: 'Not accepted',
+        pickupBooked: 'Courier booked',
+        arrived: 'Arrived and checked',
+        refunded: 'Money sent back',
       },
     },
   },
