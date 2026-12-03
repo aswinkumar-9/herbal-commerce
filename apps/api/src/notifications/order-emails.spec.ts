@@ -6,6 +6,10 @@ import {
   orderShipped,
   refundFailed,
   refundProcessed,
+  returnAccepted,
+  returnPickupBooked,
+  returnReceived,
+  returnRefused,
   rupees,
   type PaidOrder,
 } from './order-emails';
@@ -222,5 +226,117 @@ describe('the order emails', () => {
       expect(email.text).not.toMatch(/https?:/);
       expect(email.html).not.toContain('href');
     }
+  });
+});
+
+describe('the return emails (part 16B)', () => {
+  const shown = { reference: '7KQ2M9XDPA-R1', orderReference: '7KQ2M9XDPA' };
+
+  it('tells the customer their return is accepted, and a courier will come', () => {
+    const content = returnAccepted('Asha K', shown);
+    expect(content.subject).toBe('Your return 7KQ2M9XDPA-R1 is accepted');
+    expect(content.text).toBe(
+      [
+        'Hello Asha K,',
+        'We have accepted your return 7KQ2M9XDPA-R1 for order 7KQ2M9XDPA.',
+        'We will book a courier to pick the packs up, and email you its tracking number. Please keep the packs ready.',
+      ].join('\n\n'),
+    );
+  });
+
+  it('tells them why it is refused, escaped in the HTML, and that they may ask again', () => {
+    const content = returnRefused(
+      'Asha K',
+      shown,
+      'The <b>seal</b> is intact.',
+    );
+    expect(content.subject).toBe('Your return 7KQ2M9XDPA-R1 is not accepted');
+    expect(content.text).toContain('Why: The <b>seal</b> is intact.');
+    expect(content.text).toContain(
+      'you may ask for a return again within its 7 days',
+    );
+    expect(content.html).toContain(
+      'Why: The &lt;b&gt;seal&lt;/b&gt; is intact.',
+    );
+    expect(content.html).not.toContain('<b>');
+  });
+
+  it('gives them the courier and tracking number of the pickup', () => {
+    const content = returnPickupBooked(
+      'Asha K',
+      shown,
+      { courierName: 'Delhivery', trackingNumber: 'DLV99001' },
+      false,
+    );
+    expect(content.subject).toBe(
+      'A courier will pick up your return 7KQ2M9XDPA-R1',
+    );
+    expect(content.text).toContain(
+      'Courier: Delhivery\nTracking number: DLV99001',
+    );
+    expect(content.html).toContain(
+      'Courier: Delhivery<br>Tracking number: DLV99001',
+    );
+    expect(content.text).toContain('Please keep the packs ready');
+  });
+
+  it('gives them corrected pickup details, to use instead', () => {
+    const content = returnPickupBooked(
+      'Asha K',
+      shown,
+      { courierName: 'Blue Dart', trackingNumber: 'BD12345' },
+      true,
+    );
+    expect(content.subject).toBe(
+      'New pickup details for your return 7KQ2M9XDPA-R1',
+    );
+    expect(content.text).toContain(
+      'Please use these instead of the ones we sent before.',
+    );
+    expect(content.text).toContain(
+      'Courier: Blue Dart\nTracking number: BD12345',
+    );
+  });
+
+  it('says what arrived of each line, with the note, and that the money follows', () => {
+    const content = returnReceived(
+      'Asha K',
+      shown,
+      [
+        { productName: 'Ashwagandha Capsules', packs: 2, arrivedPacks: 1 },
+        { productName: 'Tulsi Tea', packs: 1, arrivedPacks: 1 },
+      ],
+      'One jar was missing.',
+    );
+    expect(content.subject).toBe('Your return 7KQ2M9XDPA-R1 has arrived');
+    expect(content.text).toContain(
+      'Ashwagandha Capsules: 2 packs asked back, 1 arrived\nTulsi Tea: 1 pack, all arrived',
+    );
+    expect(content.text).toContain('Our note: One jar was missing.');
+    expect(content.text).toContain(
+      'We will send the money for the packs that arrived back',
+    );
+  });
+
+  it('says no money goes back when nothing arrived, and shows no note when there is none', () => {
+    const content = returnReceived(
+      'Asha K',
+      shown,
+      [{ productName: 'Tulsi Tea', packs: 1, arrivedPacks: 0 }],
+      null,
+    );
+    expect(content.text).toContain('Tulsi Tea: 1 pack asked back, 0 arrived');
+    expect(content.text).toContain(
+      'As no pack arrived, no money goes back for this return.',
+    );
+    expect(content.text).not.toContain('Our note');
+  });
+
+  it("tells why a return's money went back", () => {
+    expect(
+      refundProcessed('Asha K', '7KQ2M9XDPA', 898, 'RETURNED').text,
+    ).toContain(
+      'It is for the packs of your return that arrived, and for the delivery once every pack of the order has come back.',
+    );
   });
 });

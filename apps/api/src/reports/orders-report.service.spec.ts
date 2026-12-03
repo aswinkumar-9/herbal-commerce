@@ -1,8 +1,10 @@
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { RefundReason } from '../generated/prisma/enums';
 import {
   keptOrders,
   OrdersReportService,
+  REFUND_REASONS,
   type OrderCounts,
 } from './orders-report.service';
 import { SalesReportService } from './sales-report.service';
@@ -107,6 +109,7 @@ const REFUNDS = [
     rupees: 900,
   },
   { status: 'GIVEN_BACK', reason: 'ORDER_EXPIRED', refunds: 1, rupees: 120 },
+  { status: 'PENDING', reason: 'RETURNED', refunds: 1, rupees: 449 },
 ];
 
 const sqlOf = (strings: TemplateStringsArray) => strings.join('?');
@@ -274,7 +277,7 @@ describe('OrdersReportService.orders', () => {
     const report = await reports.orders(NOVEMBER, NOW);
     expect(report.refunds.byStatus).toEqual([
       { status: 'PROCESSED', refunds: 3, rupees: 1448 },
-      { status: 'PENDING', refunds: 0, rupees: 0 },
+      { status: 'PENDING', refunds: 1, rupees: 449 },
       { status: 'REQUESTED', refunds: 0, rupees: 0 },
       { status: 'FAILED', refunds: 0, rupees: 0 },
       { status: 'GIVEN_BACK', refunds: 1, rupees: 120 },
@@ -285,7 +288,14 @@ describe('OrdersReportService.orders', () => {
       { reason: 'ORDER_EXPIRED', refunds: 1, rupees: 120 },
       { reason: 'ORDER_CANCELLED', refunds: 0, rupees: 0 },
       { reason: 'ALREADY_PAID', refunds: 2, rupees: 900 },
+      { reason: 'RETURNED', refunds: 1, rupees: 449 },
     ]);
+  });
+
+  it('counts by every reason a refund can have, so none is left out', () => {
+    expect([...REFUND_REASONS].sort()).toEqual(
+      Object.values(RefundReason).sort(),
+    );
   });
 
   it('narrows every part as the sales report is', async () => {

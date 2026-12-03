@@ -4,6 +4,7 @@ import type { Prisma } from '../generated/prisma/client';
 import { MailService } from '../mail/mail.service';
 import type { MailMessage } from '../mail/mail.types';
 import { PrismaService } from '../prisma/prisma.service';
+import type { ReturnNotificationKind } from './notifications.service';
 import {
   orderCancelled,
   orderDelivered,
@@ -12,6 +13,11 @@ import {
   orderShipped,
   refundFailed,
   refundProcessed,
+  returnAccepted,
+  returnPickupBooked,
+  returnReceived,
+  returnRefused,
+  type EmailContent,
 } from './order-emails';
 
 // At most this many emails in one run; the rest wait for the next.
@@ -35,6 +41,24 @@ const NOTIFICATION_FIELDS = {
   kind: true,
   attempts: true,
   refund: { select: { id: true, amountRupees: true, reason: true } },
+  // The return it tells of (part 16B), with what arrived of each line.
+  orderReturn: {
+    select: {
+      reference: true,
+      refusalReason: true,
+      courierName: true,
+      trackingNumber: true,
+      checkNote: true,
+      lines: {
+        orderBy: { orderItem: { position: 'asc' } },
+        select: {
+          packs: true,
+          arrivedPacks: true,
+          orderItem: { select: { productName: true } },
+        },
+      },
+    },
+  },
   order: {
     select: {
       reference: true,
@@ -148,6 +172,7 @@ export class NotificationSender {
     kind,
     order,
     refund,
+    orderReturn,
   }: NotificationRow): Promise<MailMessage> {
     const { email: to, fullName } = order.user;
     switch (kind) {
@@ -210,6 +235,19 @@ export class NotificationSender {
               ),
             };
       }
+      case 'RETURN_ACCEPTED':
+      case 'RETURN_REFUSED':
+      case 'RETURN_PICKUP_BOOKED':
+      case 'RETURN_PICKUP_CORRECTED':
+      case 'RETURN_RECEIVED':
+        // The database insists on a return for these.
+        if (!orderReturn) {
+          throw new Error('An email about a return names no return');
+        }
+        return {
+          to,
+          ...writeReturn(kind, fullName, order.reference, orderReturn),
+        };
     }
   }
 
@@ -261,5 +299,55 @@ export class NotificationSender {
       'An email could not be sent: it is tried again later',
     );
     return 'retried';
+  }
+}
+
+// An email about a return's step. The database keeps each step's details
+// with it, so one missing here means a broken row.
+function writeReturn(
+  kind: ReturnNotificationKind,
+  fullName: string,
+  orderReference: string,
+  row: NonNullable<NotificationRow['orderReturn']>,
+): EmailContent {
+  const shown = { reference: row.reference, orderReference };
+  switch (kind) {
+    case 'RETURN_ACCEPTED':
+      return returnAccepted(fullName, shown);
+    case 'RETURN_REFUSED':
+      if (!row.refusalReason) {
+        throw new Error('A refused return says not why');
+      }
+      return returnRefused(fullName, shown, row.refusalReason);
+    case 'RETURN_PICKUP_BOOKED':
+    case 'RETURN_PICKUP_CORRECTED':
+      if (!row.courierName || !row.trackingNumber) {
+        throw new Error('A booked pickup names no courier or tracking number');
+      }
+      return returnPickupBooked(
+        fullName,
+        shown,
+        {
+          courierName: row.courierName,
+          trackingNumber: row.trackingNumber,
+        },
+        kind === 'RETURN_PICKUP_CORRECTED',
+      );
+    case 'RETURN_RECEIVED':
+      return returnReceived(
+        fullName,
+        shown,
+        row.lines.map((line) => {
+          if (line.arrivedPacks === null) {
+            throw new Error('A received return has a line not counted');
+          }
+          return {
+            productName: line.orderItem.productName,
+            packs: line.packs,
+            arrivedPacks: line.arrivedPacks,
+          };
+        }),
+        row.checkNote,
+      );
   }
 }

@@ -111,6 +111,7 @@ export const REFUND_REASON_NAMES: Record<RefundReason, string> = {
   ALREADY_PAID: 'A second payment for an order already paid',
   CANCELLED_BY_CUSTOMER: 'The customer cancelled the order',
   CANCELLED_BY_STAFF: 'A Super User cancelled the order',
+  RETURNED: 'Packs the customer returned',
 };
 
 interface WaitingRow {

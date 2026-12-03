@@ -162,6 +162,18 @@ export interface RefundChange {
   status: keyof typeof REFUND_STATUS;
 }
 
+// What asking Razorpay for a refund needs.
+const ASKED_REFUND_FIELDS = {
+  id: true,
+  razorpayPaymentId: true,
+  amountRupees: true,
+  reason: true,
+} satisfies Prisma.RefundSelect;
+
+type AskedRefund = Prisma.RefundGetPayload<{
+  select: typeof ASKED_REFUND_FIELDS;
+}>;
+
 // Payments and refunds (ADR 0027): the payments and refunds tables, and
 // Razorpay behind them. The orders ask this service, never Razorpay or
 // these tables.
@@ -452,8 +464,9 @@ export class PaymentsService {
       where: { id: paymentId },
       select: { razorpayPaymentId: true },
     });
-    const refund = await tx.refund.findUnique({
-      where: { razorpayPaymentId },
+    // A whole refund: a return's gives back only part (part 16B).
+    const refund = await tx.refund.findFirst({
+      where: { razorpayPaymentId, reason: { not: 'RETURNED' } },
       select: { id: true },
     });
     return { paidBy: payment.razorpayPaymentId, refunded: refund !== null };
@@ -523,6 +536,44 @@ export class PaymentsService {
     });
   }
 
+  // Records that part of a paid order's payment goes back for one of its
+  // returns (part 16B, ADR 0051), sent by a Super User, in the return's
+  // transaction. The database checks the amount and that the payment's
+  // refunds never give back more than was paid. Razorpay is asked only
+  // after it, by requestRefund.
+  async recordReturnRefund(
+    tx: Prisma.TransactionClient,
+    refund: {
+      orderId: string;
+      returnId: string;
+      requestedById: string;
+      amountRupees: number;
+      deliveryRupees: number;
+    },
+  ): Promise<string> {
+    const payment = await tx.payment.findUniqueOrThrow({
+      where: { orderId: refund.orderId },
+      select: { id: true, razorpayPaymentId: true },
+    });
+    // A returned order was delivered, so paid: this never happens.
+    if (!payment.razorpayPaymentId) {
+      throw new Error('The order was never paid');
+    }
+    const saved = await tx.refund.create({
+      data: {
+        paymentId: payment.id,
+        razorpayPaymentId: payment.razorpayPaymentId,
+        amountRupees: refund.amountRupees,
+        deliveryRupees: refund.deliveryRupees,
+        reason: 'RETURNED',
+        returnId: refund.returnId,
+        requestedById: refund.requestedById,
+      },
+      select: { id: true },
+    });
+    return saved.id;
+  }
+
   // Asks Razorpay to give a recorded refund back, with our refund's ID as
   // its receipt, so a second request can never refund twice. If Razorpay
   // can't take it now, the refund stays REQUESTED and is asked again later.
@@ -530,12 +581,12 @@ export class PaymentsService {
   async requestRefund(refundId: string): Promise<void> {
     const refund = await this.prisma.refund.findUnique({
       where: { id: refundId },
-      select: { razorpayPaymentId: true, status: true },
+      select: { ...ASKED_REFUND_FIELDS, status: true },
     });
     if (!refund || refund.status !== 'REQUESTED') {
       return;
     }
-    await this.askForRefund(refundId, refund.razorpayPaymentId);
+    await this.askForRefund(refund);
   }
 
   // Asks Razorpay again for the refunds it has not taken, the oldest first,
@@ -551,11 +602,11 @@ export class PaymentsService {
       },
       orderBy: { createdAt: 'asc' },
       take: RETRY_REFUNDS_PER_RUN,
-      select: { id: true, razorpayPaymentId: true },
+      select: ASKED_REFUND_FIELDS,
     });
     let taken = 0;
     for (const refund of waiting) {
-      if (await this.askForRefund(refund.id, refund.razorpayPaymentId)) {
+      if (await this.askForRefund(refund)) {
         taken += 1;
       }
     }
@@ -567,15 +618,22 @@ export class PaymentsService {
   // answer lost: then Razorpay refuses the same receipt again, and the
   // refund is found among the payment's refunds. A refund Razorpay refuses
   // outright (400) fails, for staff to give the money back. Anything else
-  // leaves it REQUESTED, to be asked again.
-  private async askForRefund(
-    refundId: string,
-    razorpayPaymentId: string,
-  ): Promise<boolean> {
+  // leaves it REQUESTED, to be asked again. A return's refund names its
+  // amount, part of the payment; any other gives back the whole.
+  private async askForRefund({
+    id: refundId,
+    razorpayPaymentId,
+    amountRupees,
+    reason,
+  }: AskedRefund): Promise<boolean> {
     try {
       await this.saveTaken(
         refundId,
-        await this.razorpay.refund(razorpayPaymentId, refundId),
+        await this.razorpay.refund(
+          razorpayPaymentId,
+          refundId,
+          reason === 'RETURNED' ? amountRupees : undefined,
+        ),
       );
       return true;
     } catch (error) {

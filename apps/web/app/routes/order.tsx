@@ -34,7 +34,8 @@ import { packName } from '../packs.ts';
 import { pageTitle } from '../page-title.ts';
 import { rupees } from '../price.ts';
 import { RAZORPAY_CHECKOUT, checkoutFields } from '../razorpay.ts';
-import { returnsClosed } from '../returns.server.ts';
+import { returnSteps, returnsClosed } from '../returns.server.ts';
+import type { ReturnStep } from '../returns.server.ts';
 import { pageMeta } from '../seo.ts';
 import { text } from '../text/en.ts';
 import type { Route } from './+types/order';
@@ -123,6 +124,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     returns: order.returns.map((each) => ({
       ...each,
       when: whenInIndia(each.createdAt),
+      steps: returnSteps(each),
     })),
     // While packs can be asked back, until when.
     returnUntil:
@@ -651,15 +653,20 @@ function Tracking({
   );
 }
 
-// The order's returns, each with what it asked and where it stands, then,
-// while packs can be asked back, the way to the return page.
+// The order's returns, each with what it asked, the shop's steps so far
+// with when, and where it stands in staff's words: why it was refused, the
+// courier collecting it, what arrived (part 16B, ADR 0051). Then, while
+// packs can be asked back, the way to the return page.
 function Returns({
   order,
   returns,
   until,
 }: {
   order: Order;
-  returns: readonly (Order['returns'][number] & { when: string })[];
+  returns: readonly (Order['returns'][number] & {
+    when: string;
+    steps: readonly ReturnStep[];
+  })[];
   until: string | null;
 }) {
   if (returns.length === 0 && until === null) {
@@ -697,6 +704,12 @@ function Returns({
                           ? `${line.productName}, ${size}`
                           : line.productName,
                       )}
+                      {line.arrivedPacks === null ? null : (
+                        <span className="text-ink-muted">
+                          {'. '}
+                          {said.arrived(line.arrivedPacks, line.packs)}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -707,9 +720,43 @@ function Returns({
               <p className="body-6 break-words text-ink-muted">
                 {said.note}: {each.note}
               </p>
-              <p className="body-4 text-pretty text-ink">
-                {said.status[each.status]}
-              </p>
+              {each.steps.length > 0 ? (
+                <ol
+                  aria-label={said.stepsOf(each.reference)}
+                  className="flex flex-col gap-1"
+                >
+                  {each.steps.map(({ step, at, when }) => (
+                    <li key={step} className="body-6 text-ink">
+                      {said.steps[step]}:{' '}
+                      <time dateTime={at} className="text-ink-muted">
+                        {when}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              <p className="body-4 text-pretty text-ink">{standing(each)}</p>
+              {each.refusalReason ? (
+                <p className="body-6 break-words text-ink">
+                  {said.why}: {each.refusalReason}
+                </p>
+              ) : null}
+              {each.status === 'PICKUP_BOOKED' ? (
+                <Tracking
+                  courierName={each.courierName}
+                  trackingNumber={each.trackingNumber}
+                />
+              ) : null}
+              {each.checkNote ? (
+                <p className="body-6 break-words text-ink">
+                  {said.ourNote}: {each.checkNote}
+                </p>
+              ) : null}
+              {each.refund && each.refund.deliveryRupees > 0 ? (
+                <p className="body-6 text-pretty text-ink-muted">
+                  {said.withDelivery(rupees(each.refund.deliveryRupees))}
+                </p>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -732,6 +779,40 @@ function Returns({
   );
 }
 
+// Where a return stands, in a sentence. Once its money is sent back, the
+// refund says where the money is; a return of which nothing arrived gives
+// nothing back.
+function standing(each: Order['returns'][number]): string {
+  const said = words.returns;
+  if (each.status === 'REFUNDED') {
+    return each.refund ? refundWhere(each.refund) : said.status.RECEIVED;
+  }
+  if (
+    each.status === 'RECEIVED' &&
+    each.lines.every((line) => line.arrivedPacks === 0)
+  ) {
+    return said.nothingArrived;
+  }
+  return said.status[each.status];
+}
+
+// Where a refund's money is: on its way, back, or being given back by hand
+// when Razorpay could not.
+function refundWhere(refund: {
+  amountRupees: number;
+  status: string;
+  givenBackAt?: string | null | undefined;
+}): string {
+  const said = words.refunds;
+  const amount = rupees(refund.amountRupees);
+  return refund.status === 'PROCESSED' ||
+    (refund.status === 'FAILED' && refund.givenBackAt)
+    ? said.back(amount)
+    : refund.status === 'FAILED'
+      ? said.byHand(amount)
+      : said.coming(amount);
+}
+
 // Money going back to the customer: why, and where it stands.
 function Refunds({ order }: { order: Order }) {
   const refunds = order.payment?.refunds ?? [];
@@ -749,14 +830,7 @@ function Refunds({ order }: { order: Order }) {
       </h2>
       <ul className="flex flex-col gap-3">
         {refunds.map((refund, index) => {
-          const amount = rupees(refund.amountRupees);
-          const where =
-            refund.status === 'PROCESSED' ||
-            (refund.status === 'FAILED' && refund.givenBackAt)
-              ? said.back(amount)
-              : refund.status === 'FAILED'
-                ? said.byHand(amount)
-                : said.coming(amount);
+          const where = refundWhere(refund);
           const why = Object.hasOwn(said.reason, refund.reason)
             ? said.reason[refund.reason]
             : null;

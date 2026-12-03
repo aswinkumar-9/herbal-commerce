@@ -1590,6 +1590,43 @@ async function main() {
     ownOrders.status === 200 &&
       staffOrderAnswers.every((status) => status === 401),
   );
+
+  // Returns for staff (part 16B): staff accept or refuse a return, book its
+  // pickup and check what arrived, and a Super User gives its money back,
+  // which is tried by hand with a phone. None of it is a customer's.
+  const staffReturnRoutes = [
+    ['GET', '/v1/staff/returns'],
+    ['GET', `/v1/staff/returns/${anyId}`],
+    ['GET', `/v1/staff/returns/${anyId}/photos/1`],
+    ['POST', `/v1/staff/returns/${anyId}/accept`],
+    ['POST', `/v1/staff/returns/${anyId}/refuse`, { reason: 'Smoke reason' }],
+    [
+      'POST',
+      `/v1/staff/returns/${anyId}/pickup`,
+      { courierName: 'Smoke Courier', trackingNumber: 'SMOKE1234' },
+    ],
+    [
+      'PATCH',
+      `/v1/staff/returns/${anyId}/pickup`,
+      { trackingNumber: 'SMOKE1234' },
+    ],
+    [
+      'POST',
+      `/v1/staff/returns/${anyId}/received`,
+      { lines: [{ sku: 'SMOKE-1', arrivedPacks: 1 }] },
+    ],
+    ['POST', `/v1/staff/returns/${anyId}/refund`],
+  ];
+  const staffReturnAnswers = [];
+  for (const [method, path, json] of staffReturnRoutes) {
+    const withoutToken = await call(method, path, { json });
+    const asCustomer = await call(method, path, { json, token: ownerToken });
+    staffReturnAnswers.push(withoutToken.status, asCustomer.status);
+  }
+  check(
+    "without a token, or with a customer access token, no one sees returns or their photos as staff, accepts, refuses, books a pickup, checks what arrived or gives a return's money back (401)",
+    staffReturnAnswers.every((status) => status === 401),
+  );
   console.log(
     failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`,
   );

@@ -312,13 +312,41 @@ describe('RazorpayGateway', () => {
       });
     });
 
-    it('refuses a bad payment ID or receipt without calling Razorpay', async () => {
+    it('refunds part of a payment, in paise, for a return (part 16B)', async () => {
+      fetchMock.mockResolvedValue(
+        answer(200, {
+          id: 'rfnd_FP8QHiV938haTz',
+          entity: 'refund',
+          amount: 44_900,
+          currency: 'INR',
+          payment_id: PAYMENT_ID,
+          receipt: REFUND_RECEIPT,
+          status: 'pending',
+          speed_requested: 'normal',
+        }),
+      );
+
+      await expect(
+        gateway().refund(PAYMENT_ID, REFUND_RECEIPT, 449),
+      ).resolves.toMatchObject({ amountRupees: 449 });
+      expect(JSON.parse(request().init.body as string)).toEqual({
+        receipt: REFUND_RECEIPT,
+        amount: 44_900,
+      });
+    });
+
+    it('refuses a bad payment ID, receipt or amount without calling Razorpay', async () => {
       await expect(gateway().refund('../x', REFUND_RECEIPT)).rejects.toThrow(
         'Not a Razorpay ID',
       );
       await expect(gateway().refund(PAYMENT_ID, 'a b')).rejects.toThrow(
         'Not a receipt Razorpay takes',
       );
+      for (const amount of [0, -1, 1.5, Number.NaN]) {
+        await expect(
+          gateway().refund(PAYMENT_ID, REFUND_RECEIPT, amount),
+        ).rejects.toThrow('Not an amount Razorpay takes');
+      }
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });

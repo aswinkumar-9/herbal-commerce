@@ -2,6 +2,8 @@ import { rupees } from '../catalog/products/pack-size-form';
 import { STATUS_NAMES } from '../orders/order-display';
 import type { OrderStatus } from '../orders/orders-api';
 import { POLICY_TITLES, isPolicyPage } from '../policies/policy-pages';
+import type { ReturnStatus } from '../returns/returns-api';
+import { RETURN_STATUS_NAMES } from '../returns/returns-display';
 import {
   REASON_NAMES,
   dayName,
@@ -162,6 +164,12 @@ export function tell(entry: AuditEntry): Told {
   const who = whoActed(entry);
   const parent = entry.subject?.parent?.name ?? null;
   const order = () => thing(entry, nameOf(entry, 'reference', 'an order'));
+  // A return, by its reference, leading to its order's page.
+  const returned = () =>
+    thing(
+      entry,
+      text(entry.after, 'return') ?? text(entry.before, 'return') ?? 'a return',
+    );
   switch (entry.action) {
     case 'super_user.created':
       return {
@@ -219,6 +227,37 @@ export function tell(entry: AuditEntry): Told {
         words: [
           `gave back ${amount === null ? 'a refund' : rupees(amount)} by hand for order`,
           order(),
+        ],
+      };
+    }
+
+    // A return's steps are kept on its order (part 16B), naming the return.
+    case 'order.return_accepted':
+      return { who, words: ['accepted return', returned()] };
+    case 'order.return_refused':
+      return { who, words: ['refused return', returned()] };
+    case 'order.return_pickup_booked': {
+      const courier = text(entry.after, 'courierName');
+      return {
+        who,
+        words: [
+          'booked the pickup of return',
+          returned(),
+          courier ? `with ${courier}` : '',
+        ],
+      };
+    }
+    case 'order.return_pickup_corrected':
+      return { who, words: ['corrected the pickup of return', returned()] };
+    case 'order.return_received':
+      return { who, words: ['checked what arrived of return', returned()] };
+    case 'order.return_refunded': {
+      const amount = count(entry.after, 'amountRupees');
+      return {
+        who,
+        words: [
+          `gave back ${amount === null ? 'the money' : rupees(amount)} for return`,
+          returned(),
         ],
       };
     }
@@ -451,6 +490,10 @@ const FIELD_NAMES: Record<string, string> = {
   trackingNumber: 'Tracking number',
   refundId: 'Refund',
   amountRupees: 'Amount',
+  deliveryRupees: 'Delivery given back',
+  return: 'Return',
+  refusalReason: 'Why it was refused',
+  lines: 'Lines checked',
   givenBackAt: 'Given back',
   givenBackNote: 'How it was given back',
   mfaEnabled: 'Authenticator app set up',
@@ -486,7 +529,12 @@ const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 // A value as staff read it: a price in rupees, a date in India, yes or no.
-export function valueText(key: string, value: unknown): string {
+// A return's entries say its steps (returning), not an order's.
+export function valueText(
+  key: string,
+  value: unknown,
+  returning = false,
+): string {
   if (value === null || value === undefined || value === '') {
     return '—';
   }
@@ -499,6 +547,9 @@ export function valueText(key: string, value: unknown): string {
       : value.toLocaleString('en-IN');
   }
   if (typeof value === 'string') {
+    if (key === 'status' && returning && value in RETURN_STATUS_NAMES) {
+      return RETURN_STATUS_NAMES[value as ReturnStatus];
+    }
     if (key === 'status' && value in STATUS_NAMES) {
       return STATUS_NAMES[value as OrderStatus];
     }
@@ -540,11 +591,18 @@ export function changedFields(entry: AuditEntry): ChangedField[] {
   const before: Fields = entry.before ?? {};
   const after: Fields = entry.after ?? {};
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const returning = entry.action.startsWith('order.return_');
   return keys.map((key) => ({
     key,
     label: FIELD_NAMES[key] ?? key,
-    before: entry.before && key in before ? valueText(key, before[key]) : null,
-    after: entry.after && key in after ? valueText(key, after[key]) : null,
+    before:
+      entry.before && key in before
+        ? valueText(key, before[key], returning)
+        : null,
+    after:
+      entry.after && key in after
+        ? valueText(key, after[key], returning)
+        : null,
   }));
 }
 

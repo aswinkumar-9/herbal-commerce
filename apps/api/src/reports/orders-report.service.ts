@@ -92,6 +92,8 @@ export const REFUND_REASONS: readonly RefundReason[] = [
   'ORDER_EXPIRED',
   'ORDER_CANCELLED',
   'ALREADY_PAID',
+  // Part of a payment, for a return (part 16B).
+  'RETURNED',
 ];
 
 export interface RefundCount {

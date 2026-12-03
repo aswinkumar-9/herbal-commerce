@@ -18,6 +18,7 @@ import { IDLE_LIMIT_MS, IDLE_WARNING_MS } from './auth/idle';
 import { fetchProfile } from './auth/staff-api';
 import { ASHA, RAVI, fakeApi, json, offline, tokens } from './test/fake-api';
 import { ORDERS, TO_PACK, ordersOf } from './test/order-fixtures';
+import { TO_DECIDE, returnsOf } from './test/return-fixtures';
 
 const REFRESH = 'POST /v1/staff/auth/refresh';
 const LOGIN = 'POST /v1/staff/auth/login';
@@ -122,6 +123,7 @@ describe('signing in', () => {
       [LOGIN]: session('t1'),
       [ME]: () => json(200, ASHA),
       [TO_PACK]: ordersOf([]),
+      [TO_DECIDE]: returnsOf([]),
       [ORDERS('?status=PAID&sort=oldest')]: ordersOf([]),
     });
     const { user } = openConsole('/orders');

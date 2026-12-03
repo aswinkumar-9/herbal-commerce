@@ -89,9 +89,19 @@ const earlierReturn = (number: number, sku: string, packs: number) => ({
   status: 'REQUESTED',
   reason: 'DAMAGED',
   note: 'The seal was broken.',
-  lines: [{ sku, productName: 'Ashwagandha Capsules', packs }],
+  lines: [
+    { sku, productName: 'Ashwagandha Capsules', packs, arrivedPacks: null },
+  ],
   photos: 1,
   createdAt: new Date(Date.now() - DAY).toISOString(),
+  decidedAt: null,
+  refusalReason: null,
+  pickupBookedAt: null,
+  courierName: null,
+  trackingNumber: null,
+  receivedAt: null,
+  checkNote: null,
+  refund: null,
 });
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -898,6 +908,55 @@ describe('the order’s page, for its returns', () => {
       (await openOrder(delivered({ returns: [asked] }))).data,
     ).toMatchObject({
       returns: [{ reference: '7KQ2M9XDPA-R1', when: '11 Nov 2026, 10:30 am' }],
+    });
+  });
+
+  it('gives each return’s steps with when, in India', async () => {
+    const collected = {
+      ...earlierReturn(1, 'ASH-CAP-60', 1),
+      status: 'PICKUP_BOOKED',
+      decidedAt: '2026-11-11T09:00:00.000Z',
+      pickupBookedAt: '2026-11-12T05:00:00.000Z',
+      courierName: 'Delhivery',
+      trackingNumber: 'DLV99001',
+    };
+    expect(
+      (await openOrder(delivered({ returns: [collected] }))).data,
+    ).toMatchObject({
+      returns: [
+        {
+          steps: [
+            {
+              step: 'accepted',
+              at: '2026-11-11T09:00:00.000Z',
+              when: '11 Nov 2026, 2:30 pm',
+            },
+            {
+              step: 'pickupBooked',
+              at: '2026-11-12T05:00:00.000Z',
+              when: '12 Nov 2026, 10:30 am',
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('lets packs of a refused return be asked back again', async () => {
+    const refused = (number: number, sku: string, packs: number) => ({
+      ...earlierReturn(number, sku, packs),
+      status: 'REFUSED',
+      decidedAt: new Date(Date.now() - DAY / 2).toISOString(),
+      refusalReason: 'The photos show the seal intact.',
+    });
+    const order = delivered({
+      returns: [
+        refused(1, 'ASH-CAP-60', 2),
+        earlierReturn(2, 'TUL-TEA-100', 1),
+      ],
+    });
+    expect((await openOrder(order)).data).toMatchObject({
+      returnUntil: expect.stringMatching(/ [ap]m$/),
     });
   });
 

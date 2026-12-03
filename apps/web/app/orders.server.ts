@@ -66,6 +66,9 @@ const reference = z.string().regex(/^[A-HJ-NP-Z2-9]{10}$/);
 
 // A return of the order: its reference is the order's, "-R" and its
 // number, 1 to 10. Only staff see its photos; the customer sees how many.
+// Then the shop's steps (part 16B, ADR 0051), each with when once taken:
+// why it was refused, the courier collecting it, what arrived with staff's
+// note, and the money for those packs.
 const returnSchema = z.object({
   reference: z.string().regex(/^[A-HJ-NP-Z2-9]{10}-R(?:[1-9]|10)$/),
   status: z.enum(RETURN_STATUSES),
@@ -77,12 +80,31 @@ const returnSchema = z.object({
         sku: lineFields.sku,
         productName: lineFields.productName,
         packs: lineFields.packs,
+        // Counted when the parcel arrived: null until then.
+        arrivedPacks: z.number().int().min(0).nullable(),
       }),
     )
     .min(1)
     .max(50),
   photos: z.number().int().min(1).max(PHOTOS_MOST),
   createdAt: when,
+  decidedAt: when.nullable(),
+  refusalReason: z.string().min(1).max(NOTE_MOST).nullable(),
+  pickupBookedAt: when.nullable(),
+  courierName: z.string().max(100).nullable(),
+  trackingNumber: z.string().max(100).nullable(),
+  receivedAt: when.nullable(),
+  checkNote: z.string().min(1).max(NOTE_MOST).nullable(),
+  refund: z
+    .object({
+      amountRupees: rupees,
+      // The order's delivery charge within it, once every pack is back.
+      deliveryRupees: rupees,
+      status: z.string().max(20),
+      createdAt: when,
+      givenBackAt: when.nullable(),
+    })
+    .nullable(),
 });
 export const orderSchema = z.object({
   id: z.string().regex(UUID),

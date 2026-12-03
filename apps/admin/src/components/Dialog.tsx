@@ -18,7 +18,7 @@ interface DialogProps {
   actions?: ReactNode;
   tone?: 'default' | 'danger';
   // A form needs more room than a question.
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
   // While a change is being sent: Escape and a click outside do nothing.
   locked?: boolean;
 }
@@ -167,9 +167,11 @@ function DialogBox({
         transition: { duration: DURATION.fast, ease: EASE_OUT },
       }}
       className={`m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto ${
-        size === 'md'
-          ? 'w-[min(34rem,calc(100%-2rem))]'
-          : 'w-[min(28rem,calc(100%-2rem))]'
+        size === 'lg'
+          ? 'w-[min(48rem,calc(100%-2rem))]'
+          : size === 'md'
+            ? 'w-[min(34rem,calc(100%-2rem))]'
+            : 'w-[min(28rem,calc(100%-2rem))]'
       } rounded-card border border-line bg-surface p-0 text-ink shadow-clay-lg inset-shadow-clay`}
     >
       <div className="p-6">

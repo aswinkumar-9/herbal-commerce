@@ -8,8 +8,15 @@ import { text } from './text/en.ts';
 export const RETURN_REASONS = ['DAMAGED', 'WRONG_ITEM', 'EXPIRED'] as const;
 export type ReturnReason = (typeof RETURN_REASONS)[number];
 
-// Where a return stands. The shop's steps come in part 16B.
-export const RETURN_STATUSES = ['REQUESTED'] as const;
+// Where a return stands: asked, then the shop's steps (part 16B, ADR 0051).
+export const RETURN_STATUSES = [
+  'REQUESTED',
+  'ACCEPTED',
+  'REFUSED',
+  'PICKUP_BOOKED',
+  'RECEIVED',
+  'REFUNDED',
+] as const;
 export type ReturnStatus = (typeof RETURN_STATUSES)[number];
 
 // An order has at most 10 returns.

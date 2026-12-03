@@ -40,6 +40,8 @@ export const REFUND_REASONS = [
   'ALREADY_PAID',
   'CANCELLED_BY_CUSTOMER',
   'CANCELLED_BY_STAFF',
+  // Part of the payment, for the packs of a return (part 16B).
+  'RETURNED',
 ] as const;
 export type RefundReason = (typeof REFUND_REASONS)[number];
 
@@ -188,7 +190,10 @@ export interface ShipmentFields {
   trackingNumber: string;
 }
 
-function withParams(path: string, params: Record<string, unknown>): string {
+export function withParams(
+  path: string,
+  params: Record<string, unknown>,
+): string {
   const search = new URLSearchParams();
   for (const [name, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') {

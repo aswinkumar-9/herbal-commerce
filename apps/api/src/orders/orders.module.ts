@@ -22,6 +22,8 @@ import { RazorpayWebhooksService } from './razorpay-webhooks.service';
 import { ReturnsService } from './returns.service';
 import { StaffOrdersController } from './staff-orders.controller';
 import { StaffOrdersService } from './staff-orders.service';
+import { StaffReturnsController } from './staff-returns.controller';
+import { StaffReturnsService } from './staff-returns.service';
 
 // Customers' orders (ADR 0026). An order asks the addresses for where it
 // goes, the cart for what is in it, the catalog for the packs and their
@@ -29,7 +31,9 @@ import { StaffOrdersService } from './staff-orders.service';
 // order (ADR 0027). Razorpay's webhooks settle payments too. Unpaid orders
 // expire every minute. Staff see every order (ADR 0028). Each change saves
 // the email that tells of it (ADR 0029). Customers ask to return packs of
-// delivered orders, with photos kept privately (part 16A, ADR 0050).
+// delivered orders, with photos kept privately (part 16A, ADR 0050), and
+// staff handle them, a Super User giving the money back (part 16B, ADR
+// 0051).
 @Module({
   imports: [
     AddressesModule,
@@ -45,6 +49,7 @@ import { StaffOrdersService } from './staff-orders.service';
     OrdersController,
     RazorpayWebhooksController,
     StaffOrdersController,
+    StaffReturnsController,
   ],
   providers: [
     OrdersService,
@@ -53,6 +58,7 @@ import { StaffOrdersService } from './staff-orders.service';
     OrderExpiryScheduler,
     StaffOrdersService,
     ReturnsService,
+    StaffReturnsService,
     ReturnPhotoParser,
   ],
 })
