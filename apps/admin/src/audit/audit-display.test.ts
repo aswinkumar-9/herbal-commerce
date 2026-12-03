@@ -160,6 +160,64 @@ describe('the audit log in sentences', () => {
     });
   });
 
+  it('tells when a customer deleted their account, naming no one, and links nowhere once it is erased (ADR 0053)', () => {
+    const erased = {
+      ...ASHA_PERSON,
+      email: null,
+      fullName: null,
+      role: 'CUSTOMER' as const,
+    };
+    const ofErased = {
+      ...ofAsha,
+      target: erased,
+      actorId: erased.id,
+      actor: erased,
+    };
+    expect(
+      said({
+        ...ofErased,
+        action: 'customer.erased',
+        after: { ordersKept: 2 },
+      }),
+    ).toBe(
+      'A customer deleted their account (2 orders kept for the tax records)',
+    );
+    expect(
+      said({
+        ...ofErased,
+        action: 'customer.erased',
+        after: { ordersKept: 1 },
+      }),
+    ).toBe(
+      'A customer deleted their account (1 order kept for the tax records)',
+    );
+    // With no orders, the account is gone entirely.
+    expect(
+      said({
+        ...ofAsha,
+        target: null,
+        actorId: erased.id,
+        actor: null,
+        action: 'customer.erased',
+        after: { ordersKept: 0 },
+      }),
+    ).toBe('A customer deleted their account');
+    // What staff did before it was erased.
+    const before = { ...ofAsha, target: erased, action: 'customer.disabled' };
+    expect(said(before)).toBe(
+      'Ravi Kumar disabled the account of a customer who later deleted their account',
+    );
+    expect(linkOf(before)?.to).toBeNull();
+    expect(
+      said({
+        ...ofErased,
+        targetType: 'order',
+        target: null,
+        action: 'order.cancelled',
+      }),
+    ).toMatch(/^A customer who deleted their account /);
+  });
+
   it('tells each step of a return, naming it and linking to its order', () => {
     const of = (action: string, after: Record<string, unknown> = {}) =>
       said({

@@ -207,6 +207,34 @@ describe('the customers tab', () => {
     expect(within(bars).getByRole('button', { name: 'Months' })).toBeEnabled();
   });
 
+  it('says a customer who deleted their account is erased, still counting what they bought (ADR 0053)', async () => {
+    openCustomers('/sales/customers', {
+      [CUSTOMERS('2026-10-27', '2026-11-25')]: () =>
+        json(
+          200,
+          customersOf('2026-10-27', '2026-11-25', {
+            topCustomers: [
+              {
+                userId: 'u3',
+                name: null,
+                email: null,
+                orders: 2,
+                salesRupees: 900,
+              },
+            ],
+          }),
+        ),
+    });
+
+    const table = await screen.findByRole('table', { name: 'Top customers' });
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.textContent),
+    ).toEqual(['Erased account2₹900']);
+  });
+
   it('shows the accounts made when no one paid', async () => {
     openCustomers('/sales/customers', {
       [CUSTOMERS('2026-10-27', '2026-11-25')]: () =>

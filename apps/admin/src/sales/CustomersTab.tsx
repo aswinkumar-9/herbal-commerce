@@ -211,10 +211,14 @@ function Customers({
                 {report.topCustomers.map((customer) => (
                   <tr key={customer.userId}>
                     <th scope="row" className="px-3 py-1.5 font-normal">
-                      <span className="block font-medium">{customer.name}</span>
-                      <span className="block break-words text-xs text-ink-muted">
-                        {customer.email}
+                      <span className="block font-medium">
+                        {customer.name ?? 'Erased account'}
                       </span>
+                      {customer.email ? (
+                        <span className="block break-words text-xs text-ink-muted">
+                          {customer.email}
+                        </span>
+                      ) : null}
                     </th>
                     <td className="px-3 py-1.5 text-right align-top tabular-nums">
                       {count(customer.orders)}

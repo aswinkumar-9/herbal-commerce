@@ -66,9 +66,12 @@ export const TEXT_LINK =
 export function SendButton({
   label,
   sendingLabel,
+  pill = GOLD_PILL,
 }: {
   label: string;
   sendingLabel: string;
+  // The page's main action is gold; one that can't be undone, red.
+  pill?: string;
 }) {
   const navigation = useNavigation();
   const sending =
@@ -82,7 +85,7 @@ export function SendButton({
           event.preventDefault();
         }
       }}
-      className={`${GOLD_PILL} w-full aria-disabled:opacity-80`}
+      className={`${pill} w-full aria-disabled:opacity-80`}
     >
       {sending ? `${sendingLabel}…` : label}
     </button>

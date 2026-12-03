@@ -140,6 +140,9 @@ export const orderSchema = z.object({
     state: z.string(),
     pincode: z.string(),
   }),
+  // The account that placed it (part 17B): by its ID, for the customer's
+  // page, and when its customer erased it, if they did (ADR 0053).
+  customer: z.object({ id: z.string(), erasedAt: moment.nullable() }),
   payment: paymentSchema.nullable().optional(),
 });
 export type Order = z.infer<typeof orderSchema>;

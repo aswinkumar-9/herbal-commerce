@@ -656,6 +656,8 @@ export const text = {
       password:
         'Your password is changed, and you are signed out on every device. Sign in with the new password.',
       everywhere: 'You are signed out on every device.',
+      deleted:
+        'Your account is deleted, and we sent a last email to say so. You can sign up again with the same email at any time.',
     },
     password: 'Password',
     submit: 'Sign in',
@@ -825,6 +827,13 @@ export const text = {
       signingOut: 'Signing out',
       everywhere: 'Sign out everywhere',
     },
+    // Deleting the account (part 17B, ADR 0053).
+    deleting: {
+      title: 'Delete your account',
+      intro:
+        'We erase your name, email, password, saved addresses and cart. Your orders are kept for the tax records.',
+      delete: 'Delete my account',
+    },
     // What was just done, said at the top of the page.
     saved: {
       name: 'Your name is saved.',
@@ -908,6 +917,46 @@ export const text = {
       same: 'Choose a password different from the current one.',
       resting:
         'We could not change your password just now. Please try again in a minute.',
+    },
+  },
+  // Deleting one's own account (part 17B, ADR 0053): the password as
+  // proof, once nothing is still on its way.
+  deleteAccount: {
+    title: 'Delete your account',
+    description: 'Delete your Herbal Commerce account.',
+    intro: 'This cannot be undone. Enter your password to delete your account.',
+    erased: {
+      title: 'What we erase',
+      items: [
+        'Your name, email address and password',
+        'Your saved addresses and your cart',
+        'Your sign in on every device',
+      ],
+    },
+    kept: {
+      title: 'What we keep',
+      text: 'Your orders, their payments and returns, with the name, address and phone they went to. Tax law asks us to keep them, tied to no account.',
+    },
+    again: 'You can sign up again with the same email at any time.',
+    password: 'Password',
+    submit: 'Delete my account',
+    submitting: 'Deleting',
+    back: 'Back to your account',
+    // Said when something is still on its way: nothing was deleted.
+    open: {
+      title: 'Your account is not deleted yet',
+      intro:
+        'Something is still on its way. Once it is done, you can delete your account.',
+      orders: 'Orders not yet delivered',
+      returns: 'Returns being handled',
+      refunds: 'Refunds on their way, for orders',
+      see: 'See your orders',
+    },
+    problems: {
+      passwordMissing: 'Enter your password.',
+      passwordWrong: 'The password is not right.',
+      resting:
+        'We could not delete your account just now. Please try again in a minute.',
     },
   },
   // The policy pages (part 14B, ADR 0040). Their words are the Super

@@ -20,8 +20,9 @@ export type AuditKind = (typeof AUDIT_KINDS)[number];
 
 const person = z.object({
   id: z.string(),
-  email: z.string(),
-  fullName: z.string(),
+  // Empty for a customer who erased their account (part 17B, ADR 0053).
+  email: z.string().nullable(),
+  fullName: z.string().nullable(),
   role: z.enum(['CUSTOMER', 'ADMIN', 'SUPER_USER']),
 });
 export type AuditPerson = z.infer<typeof person>;

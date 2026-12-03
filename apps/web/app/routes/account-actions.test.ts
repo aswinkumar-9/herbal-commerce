@@ -12,6 +12,10 @@ import { INDIAN_STATES } from '../indian-states.ts';
 import type { CustomerSession } from '../session.server.ts';
 import { answer, contextWith, outcome, post } from '../test/route-calls.ts';
 import {
+  action as deleteAction,
+  loader as deleteLoader,
+} from './account-delete.tsx';
+import {
   action as passwordAction,
   loader as passwordLoader,
 } from './account-password.tsx';
@@ -113,6 +117,7 @@ describe('every account page', () => {
     for (const [run, url, params] of [
       [accountLoader, '/account', {}],
       [passwordLoader, '/account/password', {}],
+      [deleteLoader, '/account/delete', {}],
       [newLoader, '/account/addresses/new', {}],
       [editLoader, `/account/addresses/${ID}`, { id: ID }],
     ] as const) {
@@ -401,6 +406,116 @@ describe('changing the password', () => {
   });
 });
 
+describe('deleting the account', () => {
+  const erase = (fields: Record<string, string>) =>
+    call(deleteAction as Run, '/account/delete', { form: fields });
+  const OPEN = {
+    orders: ['7KQ2M9XDPA'],
+    returns: ['B3HW8N2QZT-R1'],
+    refunds: ['C4JX9P3RAU'],
+  };
+
+  it('gives the page the email address, for the password manager', async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, { fullName: 'Asha Verma', email: 'asha@example.com' }),
+    );
+    const { result } = call(deleteLoader as Run, '/account/delete');
+    expect((await result).data).toEqual({
+      email: 'asha@example.com',
+      origin: SITE,
+    });
+  });
+
+  it('sends the password, then signs out here and says so on the sign-in page', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    const { handle, result } = erase({ password: 'my password' });
+    expect(await result).toMatchObject({
+      status: 302,
+      location: '/sign-in?ended=deleted',
+    });
+    expect(sent()).toEqual({
+      url: `${API}/me`,
+      method: 'DELETE',
+      body: { password: 'my password' },
+      authorization: 'Bearer access.jwt.one',
+    });
+    expect(handle.current).toBeNull();
+  });
+
+  it('asks for the password before asking the API, and never sends it back', async () => {
+    for (const [fields, problem] of [
+      [{ password: '' }, 'Enter your password.'],
+      [{ password: 'x'.repeat(129) }, 'A password has at most 128 characters.'],
+    ] as const) {
+      const result = await erase(fields).result;
+      expect(result).toMatchObject({
+        status: 400,
+        data: { problems: { password: problem }, open: null },
+      });
+      if (fields.password) {
+        expect(JSON.stringify(result.data)).not.toContain(fields.password);
+      }
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('says what is still on its way, by the references the customer sees, and stays signed in', async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(409, {
+        message: 'Your account cannot be deleted yet',
+        code: 'ACCOUNT_STILL_OPEN',
+        open: OPEN,
+      }),
+    );
+    const { handle, result } = erase({ password: 'my password' });
+    expect(await result).toMatchObject({
+      status: 409,
+      data: { problems: {}, open: OPEN },
+    });
+    expect(handle.current).toEqual(SIGNED_IN);
+  });
+
+  it('says when the password is wrong, how long to wait, and when the shop is resting', async () => {
+    const fields = { password: 'a wrong password' };
+    fetchMock.mockResolvedValueOnce(
+      answer(400, { message: 'The password is wrong.' }),
+    );
+    expect(await erase(fields).result).toMatchObject({
+      status: 400,
+      data: { problems: { password: 'The password is not right.' } },
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      answer(429, { message: 'Too many' }, { 'retry-after': '300' }),
+    );
+    expect(await erase(fields).result).toMatchObject({
+      status: 429,
+      data: {
+        problems: {
+          form: 'Too many tries. Please wait 5 minutes and try again.',
+        },
+      },
+    });
+
+    const resting = {
+      status: 503,
+      data: {
+        problems: {
+          form: 'We could not delete your account just now. Please try again in a minute.',
+        },
+        open: null,
+      },
+    };
+    // A 409 that does not say what is open is not trusted either.
+    fetchMock.mockResolvedValueOnce(answer(409, { open: { orders: 'all' } }));
+    expect(await erase(fields).result).toMatchObject(resting);
+    fetchMock.mockResolvedValueOnce(answer(503, {}));
+    const { handle, result } = erase(fields);
+    expect(await result).toMatchObject(resting);
+    expect(handle.current).toEqual(SIGNED_IN);
+  });
+});
+
 describe('adding an address', () => {
   const add = (fields: Record<string, string>) =>
     call(newAction as Run, '/account/addresses/new', { form: fields });
@@ -641,6 +756,7 @@ describe('the sign-in page after signing out on purpose', () => {
     for (const [ended, expected] of [
       ['password', 'password'],
       ['everywhere', 'everywhere'],
+      ['deleted', 'deleted'],
       ['constructor', null],
       ['', null],
     ] as const) {

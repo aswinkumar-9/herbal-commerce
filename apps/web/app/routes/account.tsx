@@ -325,6 +325,17 @@ export default function Account({
           </Form>
         </div>
       </Section>
+
+      <Section id="deleting" title={words.deleting.title}>
+        <p className="body-6 text-ink-muted">{words.deleting.intro}</p>
+        <Link
+          prefetch="intent"
+          to="/account/delete"
+          className={`${OUTLINE_PILL} self-start`}
+        >
+          {words.deleting.delete}
+        </Link>
+      </Section>
     </div>
   );
 }
