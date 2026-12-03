@@ -327,6 +327,16 @@ Open **Orders** in the menu (ADR 0037). Beside it, a number says how many paid o
   - "Order 7KQ2M9XDPA" opens its order, and "Refunds" on that page brings you back.
 - **History,** for Super Users, at the top of an order's page: the audit log of that order only.
 
+### Find customers in the console
+
+Open **Customers** in the menu, as an Admin or a Super User (ADR 0052).
+
+- **The list** starts with the newest customers. A tag marks a disabled account, or an email never confirmed, and each row says how many orders and when they joined.
+- **Find a customer:** type a part of their name or email, a phone, or an order's reference, or a return's such as `7KQ2M9XDPA-R1`, then press Enter or Find. "Disabled" shows only the disabled accounts. Both stay in the page's address.
+- **A customer's page** shows their account, their saved addresses, with the phone to call, and their orders, each opening its page. A disabled account says when and why.
+- **Disable the account,** for Super Users only, when an account is misused. It asks why: staff see the reason on the page and in the audit log, and the customer never does. The customer is signed out everywhere at once, and signing in says "This account is disabled." Their orders go on. **Enable the account** asks why too, and lets them sign in again.
+- **History,** for Super Users, opens the audit log of that customer.
+
 ### Manage Admins in the console
 
 Open **Admins** in the menu, as a Super User (ADR 0038). Admins don't have it.

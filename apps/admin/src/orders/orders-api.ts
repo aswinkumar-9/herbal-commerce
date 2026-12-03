@@ -170,6 +170,8 @@ export function orderReference(typed: string): string | undefined {
 export interface OrderQuery {
   status?: OrderStatus | undefined;
   reference?: string | undefined;
+  // One customer's orders, by their ID (part 17A).
+  customer?: string | undefined;
   // By when the order was placed; the API's default is newest.
   sort?: 'newest' | 'oldest' | undefined;
   after?: string | undefined;
@@ -209,6 +211,7 @@ export function listOrders(query: OrderQuery, signal?: AbortSignal) {
   const path = withParams(ORDERS, {
     status: query.status,
     reference: query.reference,
+    customer: query.customer,
     sort: query.sort,
     after: query.after,
     limit: query.limit,

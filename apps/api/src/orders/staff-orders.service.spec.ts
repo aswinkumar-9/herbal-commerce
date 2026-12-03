@@ -202,6 +202,24 @@ describe('StaffOrdersService.list', () => {
     expect(query).not.toHaveProperty('cursor');
     expect(query).not.toHaveProperty('skip');
   });
+
+  it("lists one customer's orders (part 17A), with the other filters", async () => {
+    const { service, prisma } = setup();
+    prisma.order.findMany.mockResolvedValueOnce([]);
+
+    await service.list({
+      limit: 50,
+      status: 'DELIVERED',
+      customer: AFTER,
+      sort: 'newest',
+    });
+
+    expect(prisma.order.findMany.mock.calls[0][0].where).toStrictEqual({
+      status: 'DELIVERED',
+      reference: undefined,
+      userId: AFTER,
+    });
+  });
 });
 
 describe('StaffOrdersService.view', () => {

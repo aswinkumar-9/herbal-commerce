@@ -133,6 +133,19 @@ describe('staffOrderListQuerySchema', () => {
     }
   });
 
+  it("takes one customer's ID, to list their orders (part 17A), and refuses anything else", () => {
+    expect(staffOrderListQuerySchema.parse({ customer: ADDRESS })).toEqual({
+      limit: 50,
+      customer: ADDRESS,
+      sort: 'newest',
+    });
+    for (const customer of ['dev.customer@example.com', '']) {
+      expect(refusals(staffOrderListQuerySchema, { customer })).toEqual([
+        'customer: A customer is named by their ID',
+      ]);
+    }
+  });
+
   it('takes a reference as a customer quotes it, in capitals and without spaces around', () => {
     expect(
       staffOrderListQuerySchema.parse({ reference: ' 7kq2m9xdpa ' }).reference,

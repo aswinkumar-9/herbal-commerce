@@ -24,6 +24,8 @@ const KINDS = {
     { action: { startsWith: 'admin.' } },
     { action: 'super_user.created' },
     { action: 'staff.mfa_set_up' },
+    // A customer's account disabled or enabled (part 17A, ADR 0052).
+    { action: { startsWith: 'customer.' } },
   ],
   sign_ins: [{ action: 'staff.signed_in' }],
   orders: [{ action: { startsWith: 'order.' } }],

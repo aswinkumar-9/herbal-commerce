@@ -228,6 +228,7 @@ describe('AuditReaderService.list', () => {
         { action: { startsWith: 'admin.' } },
         { action: 'super_user.created' },
         { action: 'staff.mfa_set_up' },
+        { action: { startsWith: 'customer.' } },
       ],
     });
     expect(asked[1].OR).toEqual([{ action: 'staff.signed_in' }]);

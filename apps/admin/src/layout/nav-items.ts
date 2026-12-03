@@ -6,6 +6,7 @@ import {
   Package,
   ScrollText,
   ShoppingBag,
+  UserRound,
   Users,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -51,6 +52,12 @@ export const NAV_ITEMS: NavItem[] = [
     icon: ShoppingBag,
     badge: ToPackCount,
     summary: 'Packing, shipping, delivery, cancellations and refunds.',
+  },
+  {
+    to: '/customers',
+    label: 'Customers',
+    icon: UserRound,
+    summary: 'Finding a customer, their account, orders and saved addresses.',
   },
   {
     to: '/sales',
