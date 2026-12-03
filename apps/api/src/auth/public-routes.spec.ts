@@ -2,6 +2,7 @@ import { Reflector } from '@nestjs/core';
 import { HealthController } from '../health/health.controller';
 import { AddressesController } from '../addresses/addresses.controller';
 import { CartController } from '../cart/cart.controller';
+import { AccountErasureController } from '../customers/account-erasure.controller';
 import { BrandsController } from '../catalog/brands.controller';
 import { CategoriesController } from '../catalog/categories.controller';
 import { ProductsController } from '../catalog/products.controller';
@@ -51,6 +52,7 @@ describe('public routes', () => {
     ]);
     expect(publicHandlers(HealthController)).toEqual(['live', 'ready']);
     expect(publicHandlers(MeController)).toEqual([]);
+    expect(publicHandlers(AccountErasureController)).toEqual([]);
     expect(publicHandlers(StaffAuthController)).toEqual([
       'login',
       'refresh',

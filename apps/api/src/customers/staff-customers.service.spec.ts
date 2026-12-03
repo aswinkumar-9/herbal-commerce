@@ -94,7 +94,8 @@ describe('StaffCustomersService.list', () => {
       nextAfter: 'c2',
     });
     expect(prisma.user.findMany).toHaveBeenCalledWith({
-      where: { role: 'CUSTOMER', status: undefined, OR: undefined },
+      // Never an erased account (ADR 0053).
+      where: { role: 'CUSTOMER', status: { not: 'ERASED' }, OR: undefined },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 3,
       cursor: { id: AFTER },
@@ -190,7 +191,7 @@ describe('StaffCustomersService.view', () => {
     });
     expect(prisma.user.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: CUSTOMER_ID, role: 'CUSTOMER' },
+        where: { id: CUSTOMER_ID, role: 'CUSTOMER', status: { not: 'ERASED' } },
         select: expect.objectContaining({
           addresses: {
             orderBy: [
@@ -278,7 +279,12 @@ describe('StaffCustomersService.setStatus', () => {
     });
 
     expect(tx.user.updateMany).toHaveBeenCalledWith({
-      where: { id: CUSTOMER_ID, role: 'CUSTOMER', status: { not: 'DISABLED' } },
+      // An erased account is never brought back (ADR 0053).
+      where: {
+        id: CUSTOMER_ID,
+        role: 'CUSTOMER',
+        status: { notIn: ['DISABLED', 'ERASED'] },
+      },
       data: { status: 'DISABLED' },
     });
     expect(tx.session.updateMany).toHaveBeenCalledWith({
@@ -311,7 +317,11 @@ describe('StaffCustomersService.setStatus', () => {
     ).resolves.toMatchObject({ status: 'ACTIVE', disabled: null });
 
     expect(tx.user.updateMany).toHaveBeenCalledWith({
-      where: { id: CUSTOMER_ID, role: 'CUSTOMER', status: { not: 'ACTIVE' } },
+      where: {
+        id: CUSTOMER_ID,
+        role: 'CUSTOMER',
+        status: { notIn: ['ACTIVE', 'ERASED'] },
+      },
       data: { status: 'ACTIVE' },
     });
     expect(tx.session.updateMany).not.toHaveBeenCalled();

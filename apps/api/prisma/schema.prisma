@@ -19,18 +19,25 @@ enum UserRole {
 enum UserStatus {
   ACTIVE
   DISABLED
+  // The customer deleted their own account (ADR 0053): only its ID is left,
+  // for the orders that point at it. Never changes again.
+  ERASED
 }
 
 model User {
   id              String     @id @default(uuid()) @db.Uuid
-  email           String     @unique
-  passwordHash    String
-  fullName        String
+  // Empty once the account is erased (ADR 0053), and only then: a check in
+  // the database says so.
+  email           String?    @unique
+  passwordHash    String?
+  fullName        String?
   role            UserRole   @default(CUSTOMER)
   status          UserStatus @default(ACTIVE)
   emailVerifiedAt DateTime?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
+  // When the customer deleted their account, for an ERASED one only.
+  erasedAt        DateTime?
   // Staff MFA (ADR 0013): the TOTP secret, encrypted and bound to this user's
   // ID; when it was set up; the last time step used, so no code works twice.
   mfaSecret       String?

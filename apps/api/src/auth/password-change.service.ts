@@ -7,6 +7,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ChangePasswordInput } from './auth.schemas';
+import { live } from './live-account';
 import { LoginAttemptsService } from './login-attempts.service';
 import { PasswordService } from './password.service';
 
@@ -32,10 +33,12 @@ export class PasswordChangeService {
     input: ChangePasswordInput,
     ip: string,
   ): Promise<{ message: string }> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { email: true, fullName: true, passwordHash: true },
-    });
+    const user = live(
+      await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { email: true, fullName: true, passwordHash: true },
+      }),
+    );
     if (!user) {
       // The account was deleted after the token was issued.
       throw new UnauthorizedException('Invalid or expired access token');

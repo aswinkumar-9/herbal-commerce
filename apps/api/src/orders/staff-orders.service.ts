@@ -69,6 +69,9 @@ export interface StaffOrderView {
   deliveryChargeRupees: number;
   totalRupees: number;
   delivery: OrderView['delivery'];
+  // The account that placed it (part 17B): its ID, for the customer's
+  // page, and when its customer erased it, if they did (ADR 0053).
+  customer: { id: string; erasedAt: Date | null };
   // Super Users only: the payment with Razorpay's IDs, or null before
   // paying starts.
   payment?: StaffPayment | null;
@@ -107,6 +110,7 @@ const STAFF_ORDER_FIELDS = {
   deliveryCity: true,
   deliveryState: true,
   deliveryPincode: true,
+  user: { select: { id: true, erasedAt: true } },
   items: {
     orderBy: { position: 'asc' },
     select: {
@@ -409,6 +413,7 @@ export class StaffOrdersService {
 }
 
 function staffOrder({
+  user,
   deliveryName,
   deliveryPhone,
   deliveryLine1,
@@ -420,6 +425,7 @@ function staffOrder({
 }: StaffOrderRow): StaffOrderView {
   return {
     ...order,
+    customer: user,
     delivery: {
       fullName: deliveryName,
       phone: deliveryPhone,

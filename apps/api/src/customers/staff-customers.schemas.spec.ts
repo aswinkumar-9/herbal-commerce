@@ -36,9 +36,12 @@ describe('staffCustomerListQuerySchema', () => {
         'q: Search with 2 to 100 characters',
       ]);
     }
-    expect(
-      refusals(staffCustomerListQuerySchema, { status: 'disabled' }),
-    ).toEqual(['status: Use ACTIVE or DISABLED']);
+    // An erased account (ADR 0053) is never shown, so never asked for.
+    for (const status of ['disabled', 'ERASED']) {
+      expect(refusals(staffCustomerListQuerySchema, { status })).toEqual([
+        'status: Use ACTIVE or DISABLED',
+      ]);
+    }
     for (const query of [{ limit: '0' }, { limit: '101' }, { after: 'last' }]) {
       expect(
         refusals(staffCustomerListQuerySchema, query).map(
@@ -70,8 +73,11 @@ describe('customerStatusSchema', () => {
         refusals(customerStatusSchema, { status: 'DISABLED', reason }),
       ).toEqual(['reason: Say why, in at most 1000 characters']);
     }
-    expect(
-      refusals(customerStatusSchema, { status: 'DELETED', reason: 'Why' }),
-    ).toEqual(['status: Use ACTIVE or DISABLED']);
+    // Erasing is the customer's alone (ADR 0053).
+    for (const status of ['DELETED', 'ERASED']) {
+      expect(refusals(customerStatusSchema, { status, reason: 'Why' })).toEqual(
+        ['status: Use ACTIVE or DISABLED'],
+      );
+    }
   });
 });

@@ -17,6 +17,7 @@ import { RazorpayWebhooksController } from '../orders/razorpay-webhooks.controll
 import { RATE_LIMIT } from '../rate-limit/rate-limit.decorator';
 import { StaffAuthController } from '../staff/staff-auth.controller';
 import { StaffAdminsController } from '../staff/staff-admins.controller';
+import { AccountErasureController } from '../customers/account-erasure.controller';
 import { StaffAuditLogController } from '../staff/staff-audit-log.controller';
 import { AuthController } from './auth.controller';
 import { MeController } from './me.controller';
@@ -79,6 +80,10 @@ describe('rate-limited routes', () => {
       update: undefined,
       changePassword: ['changePassword'],
       signOutEverywhere: undefined,
+    });
+    // Deleting the account checks the password too (ADR 0053).
+    expect(routeLimits(AccountErasureController)).toStrictEqual({
+      erase: ['eraseAccount'],
     });
     // At most 10 addresses each, so the per-IP baseline is enough.
     expect(routeLimits(AddressesController)).toStrictEqual({

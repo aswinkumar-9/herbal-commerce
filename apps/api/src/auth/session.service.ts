@@ -12,6 +12,7 @@ import {
 } from './access-token.service';
 import type { Audience } from './access-token.service';
 import type { LoginInput } from './auth.schemas';
+import { live } from './live-account';
 import { LoginAttemptsService } from './login-attempts.service';
 import { PasswordService } from './password.service';
 import { generateToken, hashToken } from './token.util';
@@ -94,16 +95,18 @@ export class SessionService {
     // While too many recent attempts failed, refuse before any password work.
     await this.attempts.check(input.email, ip);
 
-    const user = await this.prisma.user.findUnique({
-      where: { email: input.email },
-      select: {
-        id: true,
-        role: true,
-        status: true,
-        passwordHash: true,
-        emailVerifiedAt: true,
-      },
-    });
+    const user = live(
+      await this.prisma.user.findUnique({
+        where: { email: input.email },
+        select: {
+          id: true,
+          role: true,
+          status: true,
+          passwordHash: true,
+          emailVerifiedAt: true,
+        },
+      }),
+    );
 
     // Staff sign in through their own path (with MFA), so here they count as unknown.
     if (!user || user.role !== 'CUSTOMER') {

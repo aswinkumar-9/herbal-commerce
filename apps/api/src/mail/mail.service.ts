@@ -99,6 +99,31 @@ export class MailService {
     });
   }
 
+  // The last email to a customer who deleted their account (ADR 0053), sent
+  // once nothing of them is kept. No link: there is no account to open.
+  async sendAccountErasedNotice(to: string, fullName: string): Promise<void> {
+    await this.transport.send({
+      to,
+      subject: 'Your account was deleted',
+      text:
+        `Hello ${fullName},\n\n` +
+        `Your account was deleted, as you asked. Your name, email address, password, saved addresses ` +
+        `and cart are erased, and you were signed out on all devices.\n\n` +
+        `The law asks us to keep the records of your orders, their payments and returns, with the name, ` +
+        `address and phone they were delivered to. They are no longer tied to any account.\n\n` +
+        `You are welcome to sign up again with this email address at any time. If you did not ask ` +
+        `for this, contact our support.`,
+      html:
+        `<p>Hello ${escapeHtml(fullName)},</p>` +
+        `<p>Your account was deleted, as you asked. Your name, email address, password, saved addresses ` +
+        `and cart are erased, and you were signed out on all devices.</p>` +
+        `<p>The law asks us to keep the records of your orders, their payments and returns, with the name, ` +
+        `address and phone they were delivered to. They are no longer tied to any account.</p>` +
+        `<p>You are welcome to sign up again with this email address at any time. If you did not ask ` +
+        `for this, contact our support.</p>`,
+    });
+  }
+
   // An invitation for a new Admin (ADR 0015). The link lets them choose their
   // own password, so nobody else ever knows it.
   async sendAdminInvitation(to: string, fullName: string, invitationUrl: string): Promise<void> {

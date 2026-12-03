@@ -7,6 +7,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { z } from 'zod';
 import type { AuditContext } from '../audit/audit-context';
 import { AuditService } from '../audit/audit.service';
+import { live } from '../auth/live-account';
 import type { Prisma } from '../generated/prisma/client';
 import type {
   PaymentMethod,
@@ -312,8 +313,8 @@ export class PaymentsService {
 
   // An order's payment for Super Users, with Razorpay's IDs and every
   // refund, or null before paying starts (ADR 0028).
-  staffPaymentFor(orderId: string): Promise<StaffPayment | null> {
-    return this.prisma.payment.findUnique({
+  async staffPaymentFor(orderId: string): Promise<StaffPayment | null> {
+    const payment = await this.prisma.payment.findUnique({
       where: { orderId },
       select: {
         razorpayOrderId: true,
@@ -324,6 +325,7 @@ export class PaymentsService {
         refunds: { orderBy: { createdAt: 'asc' }, select: STAFF_REFUND_FIELDS },
       },
     });
+    return payment && { ...payment, refunds: payment.refunds.map(withGiver) };
   }
 
   // Refunds for Super Users, the newest first, one page at a time: those in
@@ -743,8 +745,19 @@ function listed({
   select: typeof LISTED_REFUND_FIELDS;
 }>): ListedRefund {
   return {
-    ...refund,
+    ...withGiver(refund),
     orderId: payment.orderId,
     orderReference: payment.order.reference,
+  };
+}
+
+// Who gave a failed refund back by hand: a Super User, whose name is never
+// empty (ADR 0053).
+function withGiver<
+  T extends { givenBackBy: { id: string; fullName: string | null } | null },
+>(refund: T) {
+  return {
+    ...refund,
+    givenBackBy: refund.givenBackBy && live(refund.givenBackBy),
   };
 }

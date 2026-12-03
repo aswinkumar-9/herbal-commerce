@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AuditContext } from '../audit/audit-context';
 import { AuditService } from '../audit/audit.service';
+import { live } from '../auth/live-account';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { PasswordService } from '../auth/password.service';
 import { SessionService } from '../auth/session.service';
@@ -47,16 +48,18 @@ export class StaffAuthService {
     // While too many recent attempts failed, refuse before any password work.
     await this.attempts.check(input.email, ip);
 
-    const user = await this.prisma.user.findUnique({
-      where: { email: input.email },
-      select: {
-        id: true,
-        role: true,
-        status: true,
-        passwordHash: true,
-        mfaEnabledAt: true,
-      },
-    });
+    const user = live(
+      await this.prisma.user.findUnique({
+        where: { email: input.email },
+        select: {
+          id: true,
+          role: true,
+          status: true,
+          passwordHash: true,
+          mfaEnabledAt: true,
+        },
+      }),
+    );
 
     // Customers sign in through their own path, so here they count as unknown.
     if (!user || user.role === 'CUSTOMER') {

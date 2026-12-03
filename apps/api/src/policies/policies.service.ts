@@ -7,6 +7,7 @@ import {
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AuditContext } from '../audit/audit-context';
 import { AuditService } from '../audit/audit.service';
+import { live } from '../auth/live-account';
 import type { Prisma } from '../generated/prisma/client';
 import type { PolicyKind } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
@@ -38,6 +39,14 @@ const VERSION_SUMMARY = {
 } as const;
 
 type Person = { id: string; fullName: string };
+
+// Who published a version: a Super User, whose name is never empty
+// (ADR 0053).
+function withPublisher<
+  T extends { publishedBy: { id: string; fullName: string | null } },
+>(version: T) {
+  return { ...version, publishedBy: live(version.publishedBy) };
+}
 
 export interface PolicyVersionSummary {
   version: number;
@@ -110,9 +119,12 @@ export class PoliciesService {
         revision: row?.revision ?? 0,
         draft:
           row?.draftUpdatedAt && row.draftUpdatedBy
-            ? { updatedAt: row.draftUpdatedAt, updatedBy: row.draftUpdatedBy }
+            ? {
+                updatedAt: row.draftUpdatedAt,
+                updatedBy: live(row.draftUpdatedBy),
+              }
             : null,
-        published: row?.versions[0] ?? null,
+        published: row?.versions.map(withPublisher)[0] ?? null,
       };
     });
     return { pages };
@@ -144,10 +156,10 @@ export class PoliciesService {
           ? {
               body: row.draft,
               updatedAt: row.draftUpdatedAt,
-              updatedBy: row.draftUpdatedBy,
+              updatedBy: live(row.draftUpdatedBy),
             }
           : null,
-      published: row?.versions[0] ?? null,
+      published: row?.versions.map(withPublisher)[0] ?? null,
     };
   }
 
@@ -165,7 +177,7 @@ export class PoliciesService {
       take: limit + 1,
       select: VERSION_SUMMARY,
     });
-    const versions = rows.slice(0, limit);
+    const versions = rows.slice(0, limit).map(withPublisher);
     return {
       versions,
       nextBefore:

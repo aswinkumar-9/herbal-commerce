@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { live } from '../auth/live-account';
 import type { Prisma } from '../generated/prisma/client';
 import { MailService } from '../mail/mail.service';
 import type { MailMessage } from '../mail/mail.types';
@@ -156,8 +157,12 @@ export class NotificationSender {
       where: { id },
       select: NOTIFICATION_FIELDS,
     });
+    const customer = notification.order.user;
+    if (customer.email === null) {
+      return this.erased(notification);
+    }
     try {
-      await this.mail.send(await this.write(notification));
+      await this.mail.send(await this.write(notification, live(customer)));
     } catch (error) {
       return this.notSent(notification, error, now);
     }
@@ -168,13 +173,10 @@ export class NotificationSender {
     return 'sent';
   }
 
-  private async write({
-    kind,
-    order,
-    refund,
-    orderReturn,
-  }: NotificationRow): Promise<MailMessage> {
-    const { email: to, fullName } = order.user;
+  private async write(
+    { kind, order, refund, orderReturn }: NotificationRow,
+    { email: to, fullName }: { email: string; fullName: string },
+  ): Promise<MailMessage> {
     switch (kind) {
       case 'ORDER_PAID':
         return { to, ...orderPaid(fullName, order) };
@@ -267,6 +269,20 @@ export class NotificationSender {
 
   // Tries again later, or fails after the last try. The log names the
   // email and why, never an address.
+  // The customer erased their account (ADR 0053) before it was sent:
+  // there is nobody to write to, so it is never tried again.
+  private async erased({ id, kind }: NotificationRow): Promise<Outcome> {
+    await this.prisma.notification.updateMany({
+      where: { id, status: 'WAITING' },
+      data: { status: 'FAILED' },
+    });
+    this.logger.info(
+      { notificationId: id, kind },
+      'An email was not sent: its customer erased their account',
+    );
+    return 'failed';
+  }
+
   private async notSent(
     { id, kind, attempts }: NotificationRow,
     error: unknown,

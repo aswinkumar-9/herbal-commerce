@@ -1651,6 +1651,57 @@ async function main() {
     "without a token, or with a customer access token, no one finds customers, sees an account or a customer's orders as staff, or disables or enables an account (401)",
     staffCustomerAnswers.every((status) => status === 401),
   );
+
+  // Customers delete their own account (part 17B). The smoke account placed
+  // no order, so it goes entirely, and its email may sign up again.
+  const leaving = await call('POST', '/v1/auth/login', {
+    json: { email, password: changedPassword },
+  });
+  const leavingToken = leaving.body?.accessToken;
+  const noTokenErase = await call('DELETE', '/v1/me', {
+    json: { password: changedPassword },
+  });
+  const wrongErase = await call('DELETE', '/v1/me', {
+    json: { password: 'not-the-password-1' },
+    token: leavingToken,
+  });
+  check(
+    'deleting an account needs a token (401) and its password (400), and a refusal keeps it',
+    noTokenErase.status === 401 &&
+      wrongErase.status === 400 &&
+      (await call('GET', '/v1/me', { token: leavingToken })).status === 200,
+  );
+  const erased = await call('DELETE', '/v1/me', {
+    json: { password: changedPassword },
+    token: leavingToken,
+  });
+  check(
+    'deleting an account with its password answers 204',
+    erased.status === 204,
+  );
+  check(
+    'once deleted, its token and its password are refused',
+    (await call('GET', '/v1/me', { token: leavingToken })).status === 401 &&
+      (
+        await call('POST', '/v1/auth/login', {
+          json: { email, password: changedPassword },
+        })
+      ).status === 401,
+  );
+  check(
+    'the customer is told by email that the account was deleted',
+    await waitForEmail(email, 'Your account was deleted'),
+  );
+  const verifyEmails = (
+    (await mailSearch(email, 'Verify your email address')).messages ?? []
+  ).length;
+  await call('POST', '/v1/auth/register', {
+    json: { email, password, fullName: 'Smoke Again' },
+  });
+  check(
+    'the same email may sign up again: a new account is asked to verify it',
+    await waitForEmail(email, 'Verify your email address', verifyEmails + 1),
+  );
   console.log(
     failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`,
   );
