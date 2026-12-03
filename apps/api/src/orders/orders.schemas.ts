@@ -27,7 +27,8 @@ export const orderListQuerySchema = z.object({
 export type OrderListQuery = z.infer<typeof orderListQuerySchema>;
 
 // A page of every customer's orders, for staff (ADR 0028): those in one
-// status, or the one with a reference a customer quoted. The newest first,
+// status, the one with a reference a customer quoted, or one customer's
+// (part 17A, ADR 0052). The newest first,
 // or the oldest first, as the work comes. Pages continue after the ID of
 // the last order shown. Query values arrive as text; unknown ones are
 // dropped.
@@ -43,6 +44,7 @@ export const staffOrderListQuerySchema = z.object({
     .toUpperCase()
     .regex(ORDER_REFERENCE, 'An order reference has 10 letters and digits')
     .optional(),
+  customer: z.uuid('A customer is named by their ID').optional(),
   sort: z.enum(['newest', 'oldest'], 'Use newest or oldest').default('newest'),
 });
 export type StaffOrderListQuery = z.infer<typeof staffOrderListQuerySchema>;

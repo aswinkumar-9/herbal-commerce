@@ -2656,6 +2656,7 @@ Query parameters, all optional:
 | `after` | UUID | The `nextAfter` of the previous page: continue just after it |
 | `status` | An order status, such as `PAID`, else `Use an order status, such as PAID or PACKED` | Only orders in this status |
 | `reference` | 10 letters and digits, small letters too, else `An order reference has 10 letters and digits` | Only the order a customer quoted |
+| `customer` | UUID, else `A customer is named by their ID` | Only this customer's orders (part 17A, see "Customers (staff)") |
 | `sort` | `newest` (the default) or `oldest`, else `Use newest or oldest` | By when the order was placed |
 
 The filters combine, and any other parameter is ignored. `?status=PAID&sort=oldest` is the work to pack, in turn.
@@ -3013,6 +3014,111 @@ A **Super User's** token only: an Admin's answers `403`. No body. Response `200`
 | `409` | `No pack of this return arrived, so no money goes back for it.` | Nothing arrived |
 | `409` | `Only a received return's money can be given back.` | Not received yet |
 | `409` | `This return's money has been given back already.` | |
+
+## Customers (staff)
+
+Staff find a customer and see their account (part 17A, ADR 0052), by the owner's choices on 2026-12-03. Every route needs a **staff** access token, an Admin's or a Super User's, but **only a Super User disables or enables an account** (`403` for an Admin). A customer's token gets `401`. Reading is not audited, and every change is written to the audit log.
+
+### GET `/v1/staff/customers`
+
+Customers, **one page at a time**, the newest first. Staff accounts are never listed.
+
+Query parameters, all optional:
+
+| Parameter | Rules | Meaning |
+|---|---|---|
+| `limit` | Whole number, 1 to 100, default 50 | Customers per page |
+| `after` | UUID | The `nextAfter` of the previous page: continue just after it |
+| `q` | 2 to 100 characters once spaces at the ends are dropped, else `Search with 2 to 100 characters` | A search, see below |
+| `status` | `ACTIVE` or `DISABLED`, else `Use ACTIVE or DISABLED` | Only accounts that can sign in, or only disabled ones |
+
+The filters combine, and any other parameter is ignored. **A search finds a customer by:**
+- a part of their name or email, in any case;
+- a phone, saved in an address or on one of their orders, from 4 digits. Spaces, hyphens and a leading `+91`, `91` or `0` are dropped, so `+91 98450 12345` finds `9845012345`;
+- an order's reference, or a return's, in any case: `7kq2m9xdpa-r1` finds the customer of order `7KQ2M9XDPA`.
+
+Response `200`:
+```json
+{
+  "customers": [
+    {
+      "id": "3c8e1f20-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+      "fullName": "Asha Rao",
+      "email": "asha.rao@example.com",
+      "status": "ACTIVE",
+      "emailVerifiedAt": "2026-11-02T09:20:00.000Z",
+      "createdAt": "2026-11-02T09:15:00.000Z",
+      "orderCount": 3
+    }
+  ],
+  "nextAfter": null
+}
+```
+- `emailVerifiedAt` is `null` until the customer confirms their email. An account never confirmed is deleted 7 days after sign-up (ADR 0011).
+- `orderCount` counts every order they placed, paid or not.
+- `nextAfter` is `null` on the last page.
+
+Errors: `400 Validation failed` (a bad parameter, named in `errors`); `401`; `429` (the 600 per minute limit).
+
+### GET `/v1/staff/customers/:id`
+
+One customer, as in the list, with their saved delivery addresses, the default first, and, while the account is disabled, when and why.
+
+Response `200`:
+```json
+{
+  "id": "3c8e1f20-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  "fullName": "Asha Rao",
+  "email": "asha.rao@example.com",
+  "status": "DISABLED",
+  "emailVerifiedAt": "2026-11-02T09:20:00.000Z",
+  "createdAt": "2026-11-02T09:15:00.000Z",
+  "orderCount": 3,
+  "addresses": [
+    {
+      "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "fullName": "Asha Rao",
+      "phone": "9845012345",
+      "line1": "12 MG Road",
+      "line2": null,
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "pincode": "560001",
+      "isDefault": true,
+      "createdAt": "2026-11-02T09:30:00.000Z",
+      "updatedAt": "2026-11-02T09:30:00.000Z"
+    }
+  ],
+  "disabled": {
+    "at": "2026-12-03T10:30:00.000Z",
+    "reason": "Orders paid with stolen cards"
+  }
+}
+```
+- `disabled` is `null` while the account is active. Once it is disabled, it comes from the audit log's latest `customer.disabled` entry, and is `null` if there is none. Its `reason` is `null` if the entry has none.
+- **Their orders** are listed by `GET /v1/staff/orders?customer=` with the customer's ID, a page at a time.
+
+Errors: `400` (the ID is not a UUID); `401`; `404 Customer not found`, for a staff account's ID too; `429` (the 600 per minute limit).
+
+### PATCH `/v1/staff/customers/:id`
+
+Disables or enables a customer's account. **Super Users only.**
+
+Request:
+```json
+{ "status": "DISABLED", "reason": "Orders paid with stolen cards" }
+```
+Rules: `status` is `ACTIVE` or `DISABLED`, in capitals, else `Use ACTIVE or DISABLED`. `reason` is required, 1 to 1,000 characters once spaces at the ends are dropped, else `Say why, in at most 1000 characters`. Any other field is ignored.
+
+Response `200`: the customer, as `GET /v1/staff/customers/:id` shows them.
+
+- **Disabling ends every session of the customer at once.** Their tokens stop working, and enabling the account later does not bring those sessions back: they sign in again.
+- **A disabled customer can't sign in.** After the right password they are told `403 This account is disabled.`, and asking for a new password sends nothing.
+- **Their orders are unchanged:** paid ones are still packed and shipped, and their returns handled.
+- **Asking for the status the account already has changes nothing,** and answers `200` too. Nothing is written to the audit log then.
+- The audit log records `customer.disabled` or `customer.enabled`, with the status before and after, and the reason.
+
+Errors: `400` (`Validation failed` for the body, or the ID is not a UUID); `401`; `403` (an Admin); `404 Customer not found`; `429` (the 600 per minute limit).
 
 ## Audit log (Super Users only)
 

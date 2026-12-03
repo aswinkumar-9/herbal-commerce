@@ -153,8 +153,8 @@ export class StaffOrdersService {
     private readonly logger: PinoLogger,
   ) {}
 
-  // Every order, one page at a time: those in one status, or the one with
-  // a reference, the newest or the oldest first. Pages continue after the
+  // Every order, one page at a time: those in one status, the one with a
+  // reference, or one customer's, the newest or the oldest first. Pages continue after the
   // ID of the last order shown.
   async list(
     query: StaffOrderListQuery,
@@ -162,7 +162,11 @@ export class StaffOrdersService {
     const direction = query.sort === 'oldest' ? 'asc' : 'desc';
     const rows = await this.prisma.order.findMany({
       // A filter left out is undefined, and Prisma ignores it.
-      where: { status: query.status, reference: query.reference },
+      where: {
+        status: query.status,
+        reference: query.reference,
+        userId: query.customer,
+      },
       orderBy: [{ createdAt: direction }, { id: direction }],
       // One more than asked for, to know whether another page exists.
       take: query.limit + 1,

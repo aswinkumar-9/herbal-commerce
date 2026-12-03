@@ -1627,6 +1627,30 @@ async function main() {
     "without a token, or with a customer access token, no one sees returns or their photos as staff, accepts, refuses, books a pickup, checks what arrived or gives a return's money back (401)",
     staffReturnAnswers.every((status) => status === 401),
   );
+
+  // Customers for staff (part 17A): staff find a customer and see their
+  // account and orders, and a Super User disables or enables it, which is
+  // tried by hand. None of it is a customer's.
+  const staffCustomerRoutes = [
+    ['GET', '/v1/staff/customers?q=smoke'],
+    ['GET', `/v1/staff/customers/${anyId}`],
+    [
+      'PATCH',
+      `/v1/staff/customers/${anyId}`,
+      { status: 'DISABLED', reason: 'Smoke reason' },
+    ],
+    ['GET', `/v1/staff/orders?customer=${anyId}`],
+  ];
+  const staffCustomerAnswers = [];
+  for (const [method, path, json] of staffCustomerRoutes) {
+    const withoutToken = await call(method, path, { json });
+    const asCustomer = await call(method, path, { json, token: ownerToken });
+    staffCustomerAnswers.push(withoutToken.status, asCustomer.status);
+  }
+  check(
+    "without a token, or with a customer access token, no one finds customers, sees an account or a customer's orders as staff, or disables or enables an account (401)",
+    staffCustomerAnswers.every((status) => status === 401),
+  );
   console.log(
     failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`,
   );

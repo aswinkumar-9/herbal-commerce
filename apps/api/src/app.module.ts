@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module';
 import { RolesGuard } from './auth/roles.guard';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { Env, validateEnv } from './config/env';
+import { CustomersModule } from './customers/customers.module';
 import { HealthModule } from './health/health.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { buildLoggerParams } from './logging/logger.config';
@@ -47,6 +48,7 @@ import { ValkeyModule } from './valkey/valkey.module';
     RateLimitModule,
     AuthModule,
     StaffModule,
+    CustomersModule,
     AddressesModule,
     MediaModule,
     CatalogModule,
