@@ -123,6 +123,43 @@ describe('the audit log in sentences', () => {
     expect(linkOf({ ...ofAsha, action: 'admin.disabled' })?.to).toBe('/admins');
   });
 
+  it("tells when a Super User disabled or enabled a customer's account, linking to the customer", () => {
+    const ofCustomer = {
+      ...ofAsha,
+      target: { ...ASHA_PERSON, role: 'CUSTOMER' as const },
+    };
+    expect(
+      said({
+        ...ofCustomer,
+        action: 'customer.disabled',
+        before: { status: 'ACTIVE' },
+        after: { status: 'DISABLED', reason: 'Orders paid with stolen cards' },
+      }),
+    ).toBe('Ravi Kumar disabled the account of Asha Verma');
+    expect(said({ ...ofCustomer, action: 'customer.enabled' })).toBe(
+      'Ravi Kumar enabled the account of Asha Verma',
+    );
+    expect(linkOf({ ...ofCustomer, action: 'customer.disabled' })?.to).toBe(
+      `/customers/${ASHA_PERSON.id}`,
+    );
+    expect(
+      changedFields(
+        entryOf({
+          ...ofCustomer,
+          action: 'customer.disabled',
+          before: { status: 'ACTIVE' },
+          after: {
+            status: 'DISABLED',
+            reason: 'Orders paid with stolen cards',
+          },
+        }),
+      ).find((field) => field.key === 'reason'),
+    ).toMatchObject({
+      label: 'Reason',
+      after: 'Orders paid with stolen cards',
+    });
+  });
+
   it('tells each step of a return, naming it and linking to its order', () => {
     const of = (action: string, after: Record<string, unknown> = {}) =>
       said({

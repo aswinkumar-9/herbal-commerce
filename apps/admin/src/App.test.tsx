@@ -361,7 +361,7 @@ describe('roles', () => {
       within(menu)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Overview', 'Catalog', 'Stock', 'Orders']);
+    ).toEqual(['Overview', 'Catalog', 'Stock', 'Orders', 'Customers']);
     expect(screen.getByText('Admin', { selector: 'span' })).toBeInTheDocument();
   });
 

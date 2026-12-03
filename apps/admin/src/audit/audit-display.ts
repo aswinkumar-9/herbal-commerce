@@ -82,6 +82,9 @@ function pageOf(entry: AuditEntry): string | null {
     return null;
   }
   if (targetType === 'user') {
+    if (target?.role === 'CUSTOMER') {
+      return `/customers/${targetId}`;
+    }
     return target?.role === 'ADMIN' ? '/admins' : null;
   }
   if (!subject) {
@@ -196,6 +199,11 @@ export function tell(entry: AuditEntry): Told {
       return { who, words: ['enabled', personIn(entry)] };
     case 'admin.removed':
       return { who, words: ['removed', personIn(entry)] };
+    // Part 17A: a Super User disables or enables a customer's account.
+    case 'customer.disabled':
+      return { who, words: ['disabled the account of', personIn(entry)] };
+    case 'customer.enabled':
+      return { who, words: ['enabled the account of', personIn(entry)] };
     case 'staff.mfa_set_up':
       return entry.actorId !== null && entry.actorId === entry.targetId
         ? { who, words: ['set up their authenticator app'] }
