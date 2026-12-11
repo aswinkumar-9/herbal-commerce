@@ -125,6 +125,8 @@ export class AccountErasureService {
       await tx.cart.deleteMany({ where: { userId } });
       // And their support requests, with every message (part 18A).
       await tx.supportTicket.deleteMany({ where: { userId } });
+      // And when they last opened their notifications (part 18B).
+      await tx.notificationsSeen.deleteMany({ where: { userId } });
       const orders = await tx.order.count({ where: { userId } });
       if (orders === 0) {
         await tx.user.delete({ where: { id: userId } });

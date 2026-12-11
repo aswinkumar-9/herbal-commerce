@@ -1367,6 +1367,47 @@ Response `201`: the request.
 | `409` | `code: "TOO_MANY_MESSAGES"` | It has 50 messages already |
 | `429` | `code: "RATE_LIMITED"` | 60 per hour per IP, or the 600 per minute limit |
 
+## Notifications
+
+What the website's bell shows a customer (part 18B, ADR 0055): each step of their orders and returns that was emailed to them, and each reply of the shop to their support requests, saying which are new since they last opened them. Every route needs a **customer** access token, and the notifications are always the token's customer's.
+
+- **Read from what is already kept:** the order emails (see "Order emails") and the staff replies. Nothing new is written when an order moves on or staff reply; only when the customer last opened them is.
+- **A failed refund** goes to the Super Users, never to the customer, so it is not here.
+- **New** means after the time the customer last marked them seen. A customer who never did has every one new. Customers who had accounts when part 18B came start with none new.
+- **Deleting the account deletes when it last looked** (ADR 0053).
+
+A notification:
+```json
+{
+  "id": "5d2c9a1e-7b3f-4e8a-9c6d-0f1e2a3b4c5d",
+  "kind": "REFUND_PROCESSED",
+  "at": "2026-12-11T09:15:00.000Z",
+  "unread": true,
+  "order": { "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "reference": "7KQ2M9XDPA" },
+  "orderReturn": null,
+  "refund": { "amountRupees": 498 },
+  "ticket": null
+}
+```
+- `kind` is one of the order emails' kinds but `REFUND_FAILED`: `ORDER_PAID`, `ORDER_PACKED`, `ORDER_SHIPPED`, `SHIPMENT_CORRECTED`, `ORDER_DELIVERED`, `ORDER_CANCELLED`, `REFUND_PROCESSED`, `RETURN_ACCEPTED`, `RETURN_REFUSED`, `RETURN_PICKUP_BOOKED`, `RETURN_PICKUP_CORRECTED` or `RETURN_RECEIVED`; or `TICKET_REPLIED` for a staff reply.
+- `id` is the order email's, or the reply's.
+- `orderReturn` is set for a step of a return, and `refund` for money given back.
+- A reply has `order`, `orderReturn` and `refund` `null`, and `ticket`: `{ "id", "reference", "subject" }`. Never the reply's text, nor who on the staff wrote it.
+
+### GET `/v1/me/notifications`
+
+The newest notifications first, **20** (`limit` 1 to 50). Response `200`: `{ "notifications": [ … ], "unread": 3, "seenAt": "2026-12-10T18:40:00.000Z" }`. `unread` counts every new one, not only those listed; `seenAt` is `null` if the customer never marked them seen. Errors: `400` (`limit` out of range).
+
+### GET `/v1/me/notifications/unread`
+
+How many are new, for the bell on every page. Response `200`: `{ "unread": 3 }`.
+
+### POST `/v1/me/notifications/seen`
+
+Marks them seen up to `upTo`, the `at` of the newest one shown, so one that came after the list was read stays new: `{ "upTo": "2026-12-11T09:15:00.000Z" }`. Without a body, or with a time still to come, up to now. Seen never moves back: an earlier time, as from another tab, changes nothing.
+
+Response `200`: `{ "unread": 0 }`, how many are new after it. Errors: `400 Validation failed` (`upTo` is not an ISO 8601 time: `Give the time of the newest notification shown`).
+
 ## Razorpay webhooks
 
 ### POST `/v1/payments/razorpay/webhook`

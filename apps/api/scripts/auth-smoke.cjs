@@ -1737,6 +1737,62 @@ async function main() {
     staffTicketAnswers.every((status) => status === 401),
   );
 
+  // In-app notifications (part 18B): the customer's order steps and the
+  // shop's replies, counted as new until they open them.
+  const feed = await call('GET', '/v1/me/notifications', {
+    token: ownerToken,
+  });
+  const cancelStep = feed.body?.notifications?.find(
+    (item) =>
+      item.kind === 'ORDER_CANCELLED' && item.order?.id === placed?.body?.id,
+  );
+  check(
+    'a customer lists their notifications (200): with a pack in stock, the cancelled order among them, new and counted',
+    feed.status === 200 &&
+      Array.isArray(feed.body?.notifications) &&
+      (!packInStock || (cancelStep?.unread === true && feed.body.unread >= 1)),
+  );
+  const newest = feed.body?.notifications?.[0]?.at;
+  const markedSeen = await call('POST', '/v1/me/notifications/seen', {
+    token: ownerToken,
+    json: newest ? { upTo: newest } : {},
+  });
+  check(
+    'opening them marks them seen (200), none new after, and a time that is not one is refused (400)',
+    markedSeen.status === 200 &&
+      markedSeen.body?.unread === 0 &&
+      (
+        await call('GET', '/v1/me/notifications/unread', {
+          token: ownerToken,
+        })
+      ).body?.unread === 0 &&
+      (
+        await call('POST', '/v1/me/notifications/seen', {
+          token: ownerToken,
+          json: { upTo: 'yesterday' },
+        })
+      ).status === 400,
+  );
+  const strangerFeed = await call('GET', '/v1/me/notifications', {
+    token: strangerToken,
+  });
+  const notificationAnswers = [];
+  for (const [method, path, json] of [
+    ['GET', '/v1/me/notifications'],
+    ['GET', '/v1/me/notifications/unread'],
+    ['POST', '/v1/me/notifications/seen', {}],
+  ]) {
+    notificationAnswers.push((await call(method, path, { json })).status);
+  }
+  check(
+    "another customer sees none of someone else's notifications, and without a token no one reads or marks them (401)",
+    strangerFeed.status === 200 &&
+      !strangerFeed.body?.notifications?.some(
+        (item) => item.order?.id === placed?.body?.id,
+      ) &&
+      notificationAnswers.every((status) => status === 401),
+  );
+
   // Customers delete their own account (part 17B). A fresh account, with
   // no order, so it goes entirely: the smoke account has used up its 5
   // emails this hour, and could not sign up again before the next.
