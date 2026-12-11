@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { PrismaService } from '../prisma/prisma.service';
+import { answeredBefore } from '../support/ticket-rules';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -27,6 +28,9 @@ export interface PurgeResult {
   staffInvitations: number;
   unverifiedAccounts: number;
   idleCarts: number;
+  // Not deleted: support requests waiting on the customer for 7 days,
+  // resolved on their own (part 18A, ADR 0054).
+  idleTicketsResolved: number;
 }
 
 @Injectable()
@@ -81,6 +85,13 @@ export class RetentionService {
       where: { updatedAt: { lt: daysAgo(RETENTION.idleCartDays) } },
     });
 
+    // A customer replying at this very moment holds the request's row, and
+    // the status is checked again once it is free.
+    const idleTickets = await this.prisma.supportTicket.updateMany({
+      where: { status: 'ANSWERED', answeredAt: { lt: answeredBefore(now) } },
+      data: { status: 'RESOLVED', resolvedAt: now },
+    });
+
     const result: PurgeResult = {
       sessions: sessions.count,
       refreshTokens: refreshTokens.count,
@@ -89,6 +100,7 @@ export class RetentionService {
       staffInvitations: staffInvitations.count,
       unverifiedAccounts: unverifiedAccounts.count,
       idleCarts: idleCarts.count,
+      idleTicketsResolved: idleTickets.count,
     };
     // Counts only: nothing personal goes into the log.
     this.logger.info(result, 'Retention cleanup finished');

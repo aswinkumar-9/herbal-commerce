@@ -51,6 +51,9 @@ export const RATE_LIMITS = {
   returnPhotos: { points: 60, duration: HOUR },
   // Each return keeps up to 3 photos (part 16A).
   askReturn: { points: 30, duration: HOUR },
+  // Support requests (part 18A, ADR 0054): at most 5 open at once anyway.
+  openTicket: { points: 10, duration: HOUR },
+  ticketMessage: { points: 60, duration: HOUR },
   // Each search weighs every live product (ADR 0030). Apps search as the
   // customer types, after a pause.
   search: { points: 120, duration: MINUTE },

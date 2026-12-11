@@ -132,7 +132,7 @@ export function holdExpiresAt(now: Date): Date {
 
 // 32 letters and digits that can't be mistaken for each other: no I, O, 0
 // or 1.
-const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const REFERENCE_LENGTH = 10;
 
 // A new order reference, such as "7KQ2M9XDPA": random, so it says nothing

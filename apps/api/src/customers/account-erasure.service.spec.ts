@@ -54,6 +54,7 @@ function setup({ orders = 2 } = {}) {
       deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     address: { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) },
+    supportTicket: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
     user: {
       update: jest.fn().mockResolvedValue({}),
       delete: jest.fn().mockResolvedValue({}),
@@ -120,6 +121,7 @@ describe('AccountErasureService.erase', () => {
     expect(tx.passwordResetToken.deleteMany).toHaveBeenCalledWith(byUser);
     expect(tx.address.deleteMany).toHaveBeenCalledWith(byUser);
     expect(tx.cart.deleteMany).toHaveBeenCalledWith(byUser);
+    expect(tx.supportTicket.deleteMany).toHaveBeenCalledWith(byUser);
     expect(tx.user.update).toHaveBeenCalledWith({
       where: { id: USER_ID },
       data: {

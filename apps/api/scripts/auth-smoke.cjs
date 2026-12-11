@@ -1652,14 +1652,109 @@ async function main() {
     staffCustomerAnswers.every((status) => status === 401),
   );
 
-  // Customers delete their own account (part 17B). The smoke account placed
-  // no order, so it goes entirely, and its email may sign up again.
+  // Support requests (part 18A): a customer asks, and only they see it.
+  // Staff replies are tried by hand. Deleting the account below deletes it.
+  const askedHelp = await call('POST', '/v1/me/tickets', {
+    token: ownerToken,
+    json: {
+      topic: 'OTHER',
+      subject: 'Smoke question',
+      message: 'Do you deliver to Leh?',
+    },
+  });
+  const ticket = askedHelp.body;
+  check(
+    'a customer opens a support request (201): its S- reference, open, with their message',
+    askedHelp.status === 201 &&
+      /^S-[A-Z2-9]{8}$/.test(ticket?.reference ?? '') &&
+      ticket?.status === 'OPEN' &&
+      ticket?.messages?.length === 1 &&
+      ticket.messages[0].fromStaff === false,
+  );
+  const notTheirOrder = await call('POST', '/v1/me/tickets', {
+    token: ownerToken,
+    json: {
+      topic: 'ORDER',
+      orderId: anyId,
+      subject: 'Smoke question',
+      message: 'Where is it?',
+    },
+  });
+  check(
+    "a request about an order that is not the customer's is refused (400), as is a blank message",
+    notTheirOrder.status === 400 &&
+      (
+        await call('POST', `/v1/me/tickets/${ticket?.id}/messages`, {
+          token: ownerToken,
+          json: { message: '   ' },
+        })
+      ).status === 400,
+  );
+  const repliedHelp = await call(
+    'POST',
+    `/v1/me/tickets/${ticket?.id}/messages`,
+    { token: ownerToken, json: { message: 'It is for Leh, Ladakh.' } },
+  );
+  const ownTickets = await call('GET', '/v1/me/tickets', {
+    token: ownerToken,
+  });
+  check(
+    'the customer adds a message (201), and lists the request',
+    repliedHelp.status === 201 &&
+      repliedHelp.body?.messages?.length === 2 &&
+      ownTickets.body?.tickets?.[0]?.id === ticket?.id,
+  );
+  check(
+    "another customer gets 404 for someone else's request, and an empty list",
+    (
+      await call('GET', `/v1/me/tickets/${ticket?.id}`, {
+        token: strangerToken,
+      })
+    ).status === 404 &&
+      (
+        await call('POST', `/v1/me/tickets/${ticket?.id}/messages`, {
+          token: strangerToken,
+          json: { message: 'Hello' },
+        })
+      ).status === 404 &&
+      (await call('GET', '/v1/me/tickets', { token: strangerToken })).body
+        ?.tickets?.length === 0,
+  );
+  const staffTicketRoutes = [
+    ['GET', '/v1/staff/tickets?status=OPEN'],
+    ['GET', `/v1/staff/tickets/${anyId}`],
+    ['POST', `/v1/staff/tickets/${anyId}/messages`, { message: 'Hi' }],
+    ['POST', `/v1/staff/tickets/${anyId}/resolve`],
+  ];
+  const staffTicketAnswers = [];
+  for (const [method, path, json] of staffTicketRoutes) {
+    const withoutToken = await call(method, path, { json });
+    const asCustomer = await call(method, path, { json, token: ownerToken });
+    staffTicketAnswers.push(withoutToken.status, asCustomer.status);
+  }
+  check(
+    'without a token, or with a customer access token, no one reads, replies to or resolves support requests as staff (401)',
+    staffTicketAnswers.every((status) => status === 401),
+  );
+
+  // Customers delete their own account (part 17B). A fresh account, with
+  // no order, so it goes entirely: the smoke account has used up its 5
+  // emails this hour, and could not sign up again before the next.
+  const leavingEmail = `smoke.leaving.${Date.now()}@example.com`;
+  await call('POST', '/v1/auth/register', {
+    json: { email: leavingEmail, password, fullName: 'Smoke Leaving' },
+  });
+  await call('POST', '/v1/auth/verify-email', {
+    json: {
+      token: await emailedToken(leavingEmail, 'Verify your email address'),
+    },
+  });
   const leaving = await call('POST', '/v1/auth/login', {
-    json: { email, password: changedPassword },
+    json: { email: leavingEmail, password },
   });
   const leavingToken = leaving.body?.accessToken;
   const noTokenErase = await call('DELETE', '/v1/me', {
-    json: { password: changedPassword },
+    json: { password },
   });
   const wrongErase = await call('DELETE', '/v1/me', {
     json: { password: 'not-the-password-1' },
@@ -1672,7 +1767,7 @@ async function main() {
       (await call('GET', '/v1/me', { token: leavingToken })).status === 200,
   );
   const erased = await call('DELETE', '/v1/me', {
-    json: { password: changedPassword },
+    json: { password },
     token: leavingToken,
   });
   check(
@@ -1684,23 +1779,27 @@ async function main() {
     (await call('GET', '/v1/me', { token: leavingToken })).status === 401 &&
       (
         await call('POST', '/v1/auth/login', {
-          json: { email, password: changedPassword },
+          json: { email: leavingEmail, password },
         })
       ).status === 401,
   );
   check(
     'the customer is told by email that the account was deleted',
-    await waitForEmail(email, 'Your account was deleted'),
+    await waitForEmail(leavingEmail, 'Your account was deleted'),
   );
   const verifyEmails = (
-    (await mailSearch(email, 'Verify your email address')).messages ?? []
+    (await mailSearch(leavingEmail, 'Verify your email address')).messages ?? []
   ).length;
   await call('POST', '/v1/auth/register', {
-    json: { email, password, fullName: 'Smoke Again' },
+    json: { email: leavingEmail, password, fullName: 'Smoke Again' },
   });
   check(
     'the same email may sign up again: a new account is asked to verify it',
-    await waitForEmail(email, 'Verify your email address', verifyEmails + 1),
+    await waitForEmail(
+      leavingEmail,
+      'Verify your email address',
+      verifyEmails + 1,
+    ),
   );
   console.log(
     failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`,

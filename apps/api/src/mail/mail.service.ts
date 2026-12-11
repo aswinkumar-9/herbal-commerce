@@ -99,6 +99,28 @@ export class MailService {
     });
   }
 
+  // Staff replied to a support request (part 18A, ADR 0054). The reply
+  // itself is read on the website, after signing in.
+  async sendTicketReply(
+    to: string,
+    fullName: string,
+    reference: string,
+    ticketUrl: string,
+  ): Promise<void> {
+    await this.transport.send({
+      to,
+      subject: `We replied to your request ${reference}`,
+      text:
+        `Hello ${fullName},\n\n` +
+        `We replied to your support request ${reference}. Read the reply, and answer it if you need to, here:\n` +
+        `${ticketUrl}`,
+      html:
+        `<p>Hello ${escapeHtml(fullName)},</p>` +
+        `<p>We replied to your support request ${escapeHtml(reference)}. Read the reply, and answer it if you need to:</p>` +
+        `<p><a href="${escapeHtml(ticketUrl)}">${escapeHtml(ticketUrl)}</a></p>`,
+    });
+  }
+
   // The last email to a customer who deleted their account (ADR 0053), sent
   // once nothing of them is kept. No link: there is no account to open.
   async sendAccountErasedNotice(to: string, fullName: string): Promise<void> {
@@ -107,16 +129,16 @@ export class MailService {
       subject: 'Your account was deleted',
       text:
         `Hello ${fullName},\n\n` +
-        `Your account was deleted, as you asked. Your name, email address, password, saved addresses ` +
-        `and cart are erased, and you were signed out on all devices.\n\n` +
+        `Your account was deleted, as you asked. Your name, email address, password, saved addresses, ` +
+        `cart and support requests are erased, and you were signed out on all devices.\n\n` +
         `The law asks us to keep the records of your orders, their payments and returns, with the name, ` +
         `address and phone they were delivered to. They are no longer tied to any account.\n\n` +
         `You are welcome to sign up again with this email address at any time. If you did not ask ` +
         `for this, contact our support.`,
       html:
         `<p>Hello ${escapeHtml(fullName)},</p>` +
-        `<p>Your account was deleted, as you asked. Your name, email address, password, saved addresses ` +
-        `and cart are erased, and you were signed out on all devices.</p>` +
+        `<p>Your account was deleted, as you asked. Your name, email address, password, saved addresses, ` +
+        `cart and support requests are erased, and you were signed out on all devices.</p>` +
         `<p>The law asks us to keep the records of your orders, their payments and returns, with the name, ` +
         `address and phone they were delivered to. They are no longer tied to any account.</p>` +
         `<p>You are welcome to sign up again with this email address at any time. If you did not ask ` +

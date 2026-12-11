@@ -123,6 +123,8 @@ export class AccountErasureService {
       await tx.passwordResetToken.deleteMany({ where: { userId } });
       await tx.address.deleteMany({ where: { userId } });
       await tx.cart.deleteMany({ where: { userId } });
+      // And their support requests, with every message (part 18A).
+      await tx.supportTicket.deleteMany({ where: { userId } });
       const orders = await tx.order.count({ where: { userId } });
       if (orders === 0) {
         await tx.user.delete({ where: { id: userId } });

@@ -43,6 +43,8 @@ const KINDS = {
   // The website's policy pages (ADR 0040).
   policies: [{ action: { startsWith: 'policy.' } }],
   reports: [{ action: { startsWith: 'report.' } }],
+  // Replying to and resolving support requests (part 18A, ADR 0054).
+  support: [{ action: { startsWith: 'ticket.' } }],
 } satisfies Record<string, Prisma.AuditLogWhereInput[]>;
 export type AuditKind = keyof typeof KINDS;
 export const AUDIT_KINDS = Object.keys(KINDS) as [AuditKind, ...AuditKind[]];
