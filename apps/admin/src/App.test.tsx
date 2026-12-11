@@ -19,6 +19,7 @@ import { fetchProfile } from './auth/staff-api';
 import { ASHA, RAVI, fakeApi, json, offline, tokens } from './test/fake-api';
 import { ORDERS, TO_PACK, ordersOf } from './test/order-fixtures';
 import { TO_DECIDE, returnsOf } from './test/return-fixtures';
+import { WAITING, ticketsOf } from './test/ticket-fixtures';
 
 const REFRESH = 'POST /v1/staff/auth/refresh';
 const LOGIN = 'POST /v1/staff/auth/login';
@@ -123,6 +124,7 @@ describe('signing in', () => {
       [LOGIN]: session('t1'),
       [ME]: () => json(200, ASHA),
       [TO_PACK]: ordersOf([]),
+      [WAITING]: ticketsOf([]),
       [TO_DECIDE]: returnsOf([]),
       [ORDERS('?status=PAID&sort=oldest')]: ordersOf([]),
     });
@@ -353,6 +355,7 @@ describe('roles', () => {
       [REFRESH]: session(),
       [ME]: () => json(200, ASHA),
       [TO_PACK]: ordersOf([]),
+      [WAITING]: ticketsOf([]),
     });
     openConsole('/');
 
@@ -361,7 +364,14 @@ describe('roles', () => {
       within(menu)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Overview', 'Catalog', 'Stock', 'Orders', 'Customers']);
+    ).toEqual([
+      'Overview',
+      'Catalog',
+      'Stock',
+      'Orders',
+      'Customers',
+      'Support',
+    ]);
     expect(screen.getByText('Admin', { selector: 'span' })).toBeInTheDocument();
   });
 

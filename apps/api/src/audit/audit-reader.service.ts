@@ -43,6 +43,8 @@ const KINDS = {
   // The website's policy pages (ADR 0040).
   policies: [{ action: { startsWith: 'policy.' } }],
   reports: [{ action: { startsWith: 'report.' } }],
+  // Replying to and resolving support requests (part 18A, ADR 0054).
+  support: [{ action: { startsWith: 'ticket.' } }],
 } satisfies Record<string, Prisma.AuditLogWhereInput[]>;
 export type AuditKind = keyof typeof KINDS;
 export const AUDIT_KINDS = Object.keys(KINDS) as [AuditKind, ...AuditKind[]];
@@ -80,6 +82,9 @@ const NAMED = [
   'image',
   'batch',
   'order',
+  // A support request, by its reference (part 18A), until its customer's
+  // account is deleted, which deletes it.
+  'ticket',
 ];
 
 export interface AuditLogPage {
@@ -181,63 +186,77 @@ export class AuditReaderService {
     }
     const among = (type: string) => ({ id: { in: ids.get(type) ?? [] } });
     const asked = (type: string) => ids.has(type);
-    const [categories, brands, products, variants, images, batches, orders] =
-      await Promise.all([
-        asked('category')
-          ? this.prisma.category.findMany({
-              where: among('category'),
-              select: { id: true, name: true },
-            })
-          : [],
-        asked('brand')
-          ? this.prisma.brand.findMany({
-              where: among('brand'),
-              select: { id: true, name: true },
-            })
-          : [],
-        asked('product')
-          ? this.prisma.product.findMany({
-              where: among('product'),
-              select: { id: true, name: true },
-            })
-          : [],
-        asked('variant')
-          ? this.prisma.productVariant.findMany({
-              where: among('variant'),
-              select: {
-                id: true,
-                sku: true,
-                product: { select: { id: true, name: true } },
-              },
-            })
-          : [],
-        asked('image')
-          ? this.prisma.productImage.findMany({
-              where: among('image'),
-              select: {
-                id: true,
-                altText: true,
-                product: { select: { id: true, name: true } },
-              },
-            })
-          : [],
-        asked('batch')
-          ? this.prisma.stockBatch.findMany({
-              where: among('batch'),
-              select: {
-                id: true,
-                batchNumber: true,
-                variant: { select: { id: true, sku: true } },
-              },
-            })
-          : [],
-        asked('order')
-          ? this.prisma.order.findMany({
-              where: among('order'),
-              select: { id: true, reference: true },
-            })
-          : [],
-      ]);
+    const [
+      categories,
+      brands,
+      products,
+      variants,
+      images,
+      batches,
+      orders,
+      tickets,
+    ] = await Promise.all([
+      asked('category')
+        ? this.prisma.category.findMany({
+            where: among('category'),
+            select: { id: true, name: true },
+          })
+        : [],
+      asked('brand')
+        ? this.prisma.brand.findMany({
+            where: among('brand'),
+            select: { id: true, name: true },
+          })
+        : [],
+      asked('product')
+        ? this.prisma.product.findMany({
+            where: among('product'),
+            select: { id: true, name: true },
+          })
+        : [],
+      asked('variant')
+        ? this.prisma.productVariant.findMany({
+            where: among('variant'),
+            select: {
+              id: true,
+              sku: true,
+              product: { select: { id: true, name: true } },
+            },
+          })
+        : [],
+      asked('image')
+        ? this.prisma.productImage.findMany({
+            where: among('image'),
+            select: {
+              id: true,
+              altText: true,
+              product: { select: { id: true, name: true } },
+            },
+          })
+        : [],
+      asked('batch')
+        ? this.prisma.stockBatch.findMany({
+            where: among('batch'),
+            select: {
+              id: true,
+              batchNumber: true,
+              variant: { select: { id: true, sku: true } },
+            },
+          })
+        : [],
+      asked('order')
+        ? this.prisma.order.findMany({
+            where: among('order'),
+            select: { id: true, reference: true },
+          })
+        : [],
+      asked('ticket')
+        ? this.prisma.supportTicket.findMany({
+            where: among('ticket'),
+            select: { id: true, reference: true },
+          })
+        : [],
+    ]);
 
     const subjects = new Map<string, AuditSubject>();
     for (const { id, name } of categories) {
@@ -263,6 +282,9 @@ export class AuditReaderService {
     }
     for (const { id, reference } of orders) {
       subjects.set(`order:${id}`, { name: reference, parent: null });
+    }
+    for (const { id, reference } of tickets) {
+      subjects.set(`ticket:${id}`, { name: reference, parent: null });
     }
     return subjects;
   }

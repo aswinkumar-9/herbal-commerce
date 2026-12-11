@@ -92,12 +92,34 @@ describe('MailService', () => {
     expect(message.to).toBe('asha@example.com');
     expect(message.subject).toBe('Your account was deleted');
     expect(message.text).toContain('Hello Asha <Rao>,');
-    expect(message.text).toContain('saved addresses and cart are erased');
+    expect(message.text).toContain(
+      'saved addresses, cart and support requests are erased',
+    );
     expect(message.text).toContain('keep the records of your orders');
     expect(message.text).toContain('sign up again with this email address');
     expect(message.html).toContain('Hello Asha &lt;Rao&gt;,');
     expect(message.text).not.toContain('http');
     expect(message.html).not.toContain('href');
+  });
+
+  it('says staff replied to a support request, with its link but not the reply (ADR 0054)', async () => {
+    await service.sendTicketReply(
+      'asha@example.com',
+      'Asha <Rao>',
+      'S-7KQ2M9XD',
+      'https://shop.example.com/support/0b9c6a52-8e3d-4f71-a2c4-5d6e7f8a9b10',
+    );
+    const message = send.mock.calls[0][0];
+    expect(message.to).toBe('asha@example.com');
+    expect(message.subject).toBe('We replied to your request S-7KQ2M9XD');
+    expect(message.text).toContain('Hello Asha <Rao>,\n\n');
+    expect(message.text).toContain(
+      'https://shop.example.com/support/0b9c6a52-8e3d-4f71-a2c4-5d6e7f8a9b10',
+    );
+    expect(message.html).toContain('Hello Asha &lt;Rao&gt;,');
+    expect(message.html).toContain(
+      'href="https://shop.example.com/support/0b9c6a52-8e3d-4f71-a2c4-5d6e7f8a9b10"',
+    );
   });
 
   it('sends the Admin invitation with its link, valid for 72 hours', async () => {

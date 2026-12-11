@@ -62,6 +62,11 @@ model User {
   // The policy pages this Super User saved a draft of, or published (ADR 0040).
   policyDrafts            PolicyPage[]
   policyVersions          PolicyVersion[]
+  // A customer's support requests (part 18A, ADR 0054), and for staff the
+  // ones they resolved and the replies they wrote.
+  tickets                 SupportTicket[]  @relation("TicketCustomer")
+  ticketsResolved         SupportTicket[]  @relation("TicketResolvedBy")
+  ticketReplies           SupportMessage[]
 
   @@index([role])
   @@map("users")
@@ -585,6 +590,8 @@ model Order {
   // Its returns (part 16A, ADR 0050), and the photos uploaded for them.
   returns      OrderReturn[]
   returnPhotos OrderReturnPhoto[]
+  // The support requests about it (part 18A, ADR 0054).
+  tickets      SupportTicket[]
 
   @@unique([userId, idempotencyKey])
   @@index([userId, createdAt])
@@ -1077,4 +1084,84 @@ model SalesSummaryRefresh {
   refreshedAt DateTime
 
   @@map("sales_summary_refreshes")
+}
+
+// What a customer's support request is about (part 18A, ADR 0054).
+enum TicketTopic {
+  // An order: where it is, what came.
+  ORDER
+  // Paying, or money going back.
+  PAYMENT
+  // A product: what is in it, how to use it.
+  PRODUCT
+  // Their account.
+  ACCOUNT
+  OTHER
+}
+
+// Whose turn it is on a support request.
+enum TicketStatus {
+  // Waiting for staff: new, or the customer wrote last.
+  OPEN
+  // Staff replied, and it waits for the customer. Resolved on its own
+  // after 7 days.
+  ANSWERED
+  // Done. The customer may reply within 14 days to open it again.
+  RESOLVED
+}
+
+// A customer's support request (part 18A, ADR 0054): a topic, one of their
+// orders if it is about one, a subject, and the messages both ways. Text
+// only. Deleted with its customer's account (ADR 0053).
+model SupportTicket {
+  id            String       @id @default(uuid()) @db.Uuid
+  // Such as "S-7KQ2M9XD", for the customer to quote.
+  reference     String       @unique
+  userId        String       @db.Uuid
+  topic         TicketTopic
+  orderId       String?      @db.Uuid
+  subject       String
+  status        TicketStatus @default(OPEN)
+  // When the last message was written: the lists go by it.
+  lastMessageAt DateTime     @default(now())
+  // When staff last replied.
+  answeredAt    DateTime?
+  // When it was resolved, and by whom: no one when it resolved on its own,
+  // or once that staff member was removed.
+  resolvedAt    DateTime?
+  resolvedById  String?      @db.Uuid
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  user       User             @relation("TicketCustomer", fields: [userId], references: [id], onDelete: Cascade)
+  order      Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  resolvedBy User?            @relation("TicketResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+  messages   SupportMessage[]
+
+  // A customer's requests, and staff's lists by status, by their last
+  // message.
+  @@index([userId, lastMessageAt])
+  @@index([status, lastMessageAt])
+  @@index([orderId])
+  @@index([resolvedById])
+  @@map("support_tickets")
+}
+
+// A message of a support request, never changed once written.
+model SupportMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  ticketId  String   @db.Uuid
+  // Written by staff, or else by the request's customer.
+  fromStaff Boolean
+  // Who on the staff wrote it; no one once they were removed.
+  staffId   String?  @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  staff  User?         @relation(fields: [staffId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@index([staffId])
+  @@map("support_messages")
 }

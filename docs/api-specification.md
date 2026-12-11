@@ -80,6 +80,9 @@ The per-IP limits are checked before anything else, so a `429` can arrive even f
 | Confirming a payment (`POST me/orders/:id/payment/confirm`) | client IP | 60 per hour |
 | Uploading a photo for a return (`POST me/orders/:id/return-photos`) | client IP | 60 per hour |
 | Asking for a return (`POST me/orders/:id/returns`) | client IP | 30 per hour |
+| Deleting one's own account (`DELETE me`) | client IP | 10 per hour |
+| Opening a support request (`POST me/tickets`) | client IP | 10 per hour |
+| Writing in a support request (`POST me/tickets/:id/messages`) | client IP | 60 per hour |
 | `login` and `staff/auth/login` together, failed attempts | email + client IP | 5 per hour, then blocked for 15 minutes |
 | `login` and `staff/auth/login` together, failed attempts | email | 50 per hour, then blocked for 1 hour |
 | `login` and `staff/auth/login` together, failed attempts | client IP | 200 per hour, then blocked for 1 hour |
@@ -1288,6 +1291,81 @@ Errors:
 | `409` | `Start paying for this order first.` | Paying for this order was never started |
 | `429` | `code: "RATE_LIMITED"` | 60 per hour per IP, or the 600 per minute limit |
 | `503` | `code: "PAYMENTS_UNAVAILABLE"` | Razorpay can't be reached. Try again after `Retry-After` (30 seconds). |
+
+## Support requests
+
+A customer asks the shop a question and follows the answer (part 18A, ADR 0054), by the owner's choices on 2026-12-11. Every route needs a **customer** access token; the request is always the token's customer's, so another customer's request answers `404`. Text only: a damaged pack goes through "Returns" instead.
+
+- **Whose turn it is,** `status`: `OPEN` (waiting for staff: new, or the customer wrote last), `ANSWERED` (staff replied) or `RESOLVED`.
+- **Staff resolve a request.** One `ANSWERED` and not replied to for 7 days is resolved on its own, within the hour.
+- **The customer may reply to a resolved request for 14 days,** which opens it again (`replyUntil`). After that, they start a new one.
+- **At most 5 requests not yet resolved,** and 50 messages in one.
+- **When staff reply,** the customer is emailed `We replied to your request S-7KQ2M9XD`, with a link to the request on the website. The reply itself is not in the email.
+- **Deleting the account deletes its requests,** with every message (ADR 0053).
+
+A request as the customer sees it:
+```json
+{
+  "id": "0b9c6a52-8e3d-4f71-a2c4-5d6e7f8a9b10",
+  "reference": "S-7KQ2M9XD",
+  "topic": "ORDER",
+  "subject": "Where is my order?",
+  "status": "ANSWERED",
+  "order": { "id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "reference": "7KQ2M9XDPA" },
+  "createdAt": "2026-12-11T09:15:00.000Z",
+  "lastMessageAt": "2026-12-11T11:02:00.000Z",
+  "resolvedAt": null,
+  "replyUntil": null,
+  "messages": [
+    { "id": "…", "fromStaff": false, "body": "It was shipped a week ago.", "createdAt": "2026-12-11T09:15:00.000Z" },
+    { "id": "…", "fromStaff": true, "body": "It reaches you tomorrow.", "createdAt": "2026-12-11T11:02:00.000Z" }
+  ]
+}
+```
+- `reference` is `S-` and 8 letters and digits, for the customer to quote.
+- `topic` is `ORDER`, `PAYMENT` (paying, or money going back), `PRODUCT`, `ACCOUNT` or `OTHER`. `order` is `null` for a request about no order.
+- `messages` come the oldest first. A staff reply says `fromStaff: true` and never who wrote it.
+- `replyUntil` is set only while `RESOLVED`: the customer may reply until then.
+
+### GET `/v1/me/tickets`
+
+The customer's requests, the latest message first, as above without `messages`, **20 a page** (`limit` 1 to 50) and `after` the `nextAfter` of the previous page. Response `200`: `{ "tickets": [ … ], "nextAfter": null }`.
+
+### POST `/v1/me/tickets`
+
+Opens a request. Rate limited to 10 per hour.
+
+Request:
+```json
+{ "topic": "ORDER", "orderId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "subject": "Where is my order?", "message": "It was shipped a week ago." }
+```
+Rules: `topic` as above, else `Choose a topic: ORDER, PAYMENT, PRODUCT, ACCOUNT or OTHER`. `orderId` is optional, one of the customer's own orders, else `Choose one of your orders`. `subject` 1 to 120 characters and `message` 1 to 2,000, once spaces at the ends are dropped. Any other field is ignored.
+
+Response `201`: the request.
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `Validation failed` | A field breaks the rules, or the order is not the customer's (on `orderId`) |
+| `409` | `code: "TOO_MANY_OPEN_TICKETS"` | 5 requests are not yet resolved |
+| `429` | `code: "RATE_LIMITED"` | 10 per hour per IP, or the 600 per minute limit |
+
+### GET `/v1/me/tickets/:id`
+
+One request with its messages. Errors: `400` (the ID is not a UUID); `404 Support request not found`.
+
+### POST `/v1/me/tickets/:id/messages`
+
+Adds the customer's message: `{ "message": "Still not here." }`, 1 to 2,000 characters. Rate limited to 60 per hour. The request becomes `OPEN`; a resolved one opens again.
+
+Response `201`: the request.
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `Validation failed` | The message is blank or too long |
+| `404` | `Support request not found` | Not the customer's |
+| `409` | `code: "TICKET_CLOSED"` | Resolved 14 days ago or more: `This request was resolved more than 14 days ago. Start a new one.` |
+| `409` | `code: "TOO_MANY_MESSAGES"` | It has 50 messages already |
+| `429` | `code: "RATE_LIMITED"` | 60 per hour per IP, or the 600 per minute limit |
 
 ## Razorpay webhooks
 
@@ -3168,6 +3246,44 @@ Response `200`: the customer, as `GET /v1/staff/customers/:id` shows them.
 
 Errors: `400` (`Validation failed` for the body, or the ID is not a UUID); `401`; `403` (an Admin); `404 Customer not found`; `429` (the 600 per minute limit).
 
+## Support requests (staff)
+
+Staff read, reply to and resolve customers' requests (part 18A, ADR 0054; see "Support requests"). Every route needs a **staff** access token, an Admin's or a Super User's; a customer's token gets `401`. Reading is not audited; replying and resolving are, without the text.
+
+### GET `/v1/staff/tickets`
+
+Requests, one page at a time. **`?status=OPEN` lists those waiting for staff, the longest waiting first;** any other list comes the latest message first.
+
+Query parameters, all optional:
+
+| Parameter | Rules | Meaning |
+|---|---|---|
+| `limit` | Whole number, 1 to 100, default 50 | Requests per page |
+| `after` | UUID | The `nextAfter` of the previous page |
+| `status` | `OPEN`, `ANSWERED` or `RESOLVED`, else `Use OPEN, ANSWERED or RESOLVED` | Only requests in that status |
+| `q` | 2 to 100 characters, else `Search with 2 to 100 characters` | A request's reference, an order's or a return's, in any case; or a part of the subject, or of the customer's name or email |
+| `customer` | UUID | Only this customer's requests |
+
+Response `200`: `{ "tickets": [ … ], "nextAfter": null }`, each request as the customer sees it without `replyUntil` and `messages`, with `customer` (`id`, `fullName`, `email`), the order's `status` too, and `answeredAt`, when staff last replied. The console counts those waiting with `?status=OPEN&limit=100`.
+
+### GET `/v1/staff/tickets/:id`
+
+One request with its messages, the oldest first. Each staff reply names who wrote it, `staff: { id, fullName }`, or `null` once that staff member was removed; `resolvedBy` the same, also `null` when it resolved on its own. Errors: `400`; `401`; `404 Support request not found`.
+
+### POST `/v1/staff/tickets/:id/messages`
+
+A staff reply: `{ "message": "It reaches you tomorrow." }`, 1 to 2,000 characters. The request becomes `ANSWERED`, and the customer is emailed a link to it (see "Support requests"). The audit log records `ticket.replied`, with the status before and after and the reference.
+
+Response `201`: the request, as `GET /v1/staff/tickets/:id` shows it.
+
+Errors: `400`; `401`; `404 Support request not found`; `409` `code: "TICKET_RESOLVED"` (`This request is resolved. The customer opens it again by replying.`); `409` `code: "TOO_MANY_MESSAGES"`.
+
+### POST `/v1/staff/tickets/:id/resolve`
+
+Resolves a request, naming who. The audit log records `ticket.resolved`. One already resolved stays as it is, answers `200` too, and nothing is written to the audit log.
+
+Response `200`: the request. Errors: `400`; `401`; `404 Support request not found`.
+
 ## Audit log (Super Users only)
 
 ### GET `/v1/staff/audit-log`
@@ -3181,7 +3297,7 @@ Query parameters, all optional:
 | `limit` | Whole number, 1 to 100, default 50 | Entries per page |
 | `before` | UUID | The `nextBefore` of the previous page: continue just after it |
 | `action` | Like `thing.verb`, for example `admin.removed` | Only this action |
-| `kind` | `accounts`, `sign_ins`, `orders`, `catalog`, `stock`, `policies` or `reports`, else `Use accounts, sign_ins, orders, catalog, stock, policies or reports` | Only one kind of change (since part 12G, ADR 0038): `accounts` is every `admin.` action, `super_user.created`, `staff.mfa_set_up` and, since part 17A, every `customer.` action; `sign_ins` is `staff.signed_in`; `orders` every `order.` action; `catalog` every `category.`, `product.`, `variant.` and `image.` action; `stock` every `batch.` and `stock.` action; since part 14B, `policies` every `policy.` action; since part 15D, `reports` every `report.` action |
+| `kind` | `accounts`, `sign_ins`, `orders`, `catalog`, `stock`, `policies`, `reports` or `support`, else `Use accounts, sign_ins, orders, catalog, stock, policies, reports or support` | Only one kind of change (since part 12G, ADR 0038): `accounts` is every `admin.` action, `super_user.created`, `staff.mfa_set_up` and, since part 17A, every `customer.` action; `sign_ins` is `staff.signed_in`; `orders` every `order.` action; `catalog` every `category.`, `product.`, `variant.` and `image.` action; `stock` every `batch.` and `stock.` action; since part 14B, `policies` every `policy.` action; since part 15D, `reports` every `report.` action; since part 18A, `support` every `ticket.` action |
 | `actorId` | UUID | Only what this account did |
 | `targetId` | 1 to 100 characters | Only entries about this target, for example an Admin's, a category's, a product's, a pack's, an image's, a batch's or an order's ID |
 
@@ -3213,11 +3329,11 @@ Response `200`:
 - `actor`: the account that acted, or `null` for the developer commands or an account that no longer exists. `actorId` stays either way.
 - `target`: the account an entry is about, for user targets only. It is `null` for other targets, such as the session of a `staff.signed_in`, a category, a product, a pack, an image or a batch, and for removed accounts.
 - Since part 17B, the `email` and `fullName` of an `actor` or a `target` are `null` for a customer who erased their account (ADR 0053). A customer whose account was deleted entirely is `null`, like a removed account.
-- `subject` (since part 12G): what any other target is called now, `{ "name": …, "parent": { "id": …, "name": … } }`, so a client can say it in words. A category or a product by its name; a pack by its SKU, with its product as `parent`; an image by its description (`name` may be `null`), with its product; a batch by its batch number, with its pack (by SKU); an order by its reference. `null` when the thing no longer exists, or for any other target, such as an account or a session.
+- `subject` (since part 12G): what any other target is called now, `{ "name": …, "parent": { "id": …, "name": … } }`, so a client can say it in words. A category or a product by its name; a pack by its SKU, with its product as `parent`; an image by its description (`name` may be `null`), with its product; a batch by its batch number, with its pack (by SKU); an order by its reference; since part 18A, a support request by its reference. `null` when the thing no longer exists, or for any other target, such as an account or a session.
 - `before` and `after`: the relevant fields before and after the change, never a password, secret or token.
 - `nextBefore`: send it as `?before=` to get the next, older page. It is `null` on the last page.
 
-Actions today: `super_user.created`, `staff.mfa_set_up`, `staff.signed_in`, `admin.invited`, `admin.invite_accepted`, `admin.invitation_resent`, `admin.disabled`, `admin.enabled`, `admin.removed`, since part 4A `category.created`, `category.updated` (with only the fields that changed) and `category.deleted` (with what was deleted), since part 4B `product.created`, `product.updated` and `product.deleted`, which work the same way, since part 4C `variant.created`, `variant.updated` and `variant.deleted` for pack sizes, since part 4D `image.created`, `image.updated` and `image.deleted` for product images, since part 5 `batch.received`, `batch.updated` and `stock.changed` for stock (with the quantity before and after, the change, the reason and the note), and since part 9 `order.packed`, `order.shipped` (with the courier and tracking number), `order.delivered`, `order.shipment_corrected` (with only the fields that changed) and `order.cancelled` (with the status before, and the refund's ID for a paid order) for orders, and since part 12G `admin.authenticator_reset` (with when the new link ends) and `order.refund_given_back` (on the order, with the refund's ID, the amount, the time and the note), and since part 14B `policy.draft_saved`, `policy.draft_discarded` and `policy.published` (see "Policy pages (Super Users only)"), since part 15A `brand.created`, `brand.updated` and `brand.deleted`, since part 15D `report.sales_exported` (see "Reports (Super Users only)"), since part 17A `customer.disabled` and `customer.enabled` (with the status before and after, and the reason), and since part 17B `customer.erased` (written by the customer, with `ordersKept`, the number of orders kept). Since part 15A, a category entry also keeps `parentId`, the top category it sits in, and a product entry `otherCategoryIds`, the other categories it is also shown in; a product moved within one of those is a `product.updated` with `otherCategoryPosition` (the category and its place) before and after. Since part 12G, an Admin who sets up their app from an emailed link writes `staff.mfa_set_up` as the actor. A price change is a `variant.updated` with the old and new price. A `product.deleted` entry also keeps the product's packs and images, in `before.variants` and `before.images`. A development database may also hold `dev.append_only_check`, the entry that tested the append-only triggers in part 3B-1.
+Actions today: `super_user.created`, `staff.mfa_set_up`, `staff.signed_in`, `admin.invited`, `admin.invite_accepted`, `admin.invitation_resent`, `admin.disabled`, `admin.enabled`, `admin.removed`, since part 4A `category.created`, `category.updated` (with only the fields that changed) and `category.deleted` (with what was deleted), since part 4B `product.created`, `product.updated` and `product.deleted`, which work the same way, since part 4C `variant.created`, `variant.updated` and `variant.deleted` for pack sizes, since part 4D `image.created`, `image.updated` and `image.deleted` for product images, since part 5 `batch.received`, `batch.updated` and `stock.changed` for stock (with the quantity before and after, the change, the reason and the note), and since part 9 `order.packed`, `order.shipped` (with the courier and tracking number), `order.delivered`, `order.shipment_corrected` (with only the fields that changed) and `order.cancelled` (with the status before, and the refund's ID for a paid order) for orders, and since part 12G `admin.authenticator_reset` (with when the new link ends) and `order.refund_given_back` (on the order, with the refund's ID, the amount, the time and the note), and since part 14B `policy.draft_saved`, `policy.draft_discarded` and `policy.published` (see "Policy pages (Super Users only)"), since part 15A `brand.created`, `brand.updated` and `brand.deleted`, since part 15D `report.sales_exported` (see "Reports (Super Users only)"), since part 17A `customer.disabled` and `customer.enabled` (with the status before and after, and the reason), since part 17B `customer.erased` (written by the customer, with `ordersKept`, the number of orders kept), and since part 18A `ticket.replied` and `ticket.resolved` (with the status before and after and the request's reference, never the text; see "Support requests (staff)"). Since part 15A, a category entry also keeps `parentId`, the top category it sits in, and a product entry `otherCategoryIds`, the other categories it is also shown in; a product moved within one of those is a `product.updated` with `otherCategoryPosition` (the category and its place) before and after. Since part 12G, an Admin who sets up their app from an emailed link writes `staff.mfa_set_up` as the actor. A price change is a `variant.updated` with the old and new price. A `product.deleted` entry also keeps the product's packs and images, in `before.variants` and `before.images`. A development database may also hold `dev.append_only_check`, the entry that tested the append-only triggers in part 3B-1.
 
 Errors: `400 Validation failed` (a bad parameter, named in `errors`); `401` and `403` (as for the Admin endpoints); `429` (the 600 per minute limit).
 
@@ -3621,4 +3737,4 @@ Every PDF of a report download (since part 15F) is made by the API, so it looks 
 
 ## Not yet implemented
 
-Changing the email address, a verified phone number, deleting an account, a list of active sessions, and staff password changes. Of orders: GST invoices, emails about them and their payments, returns and their refunds, and a courier integration. Of stock: a list of batches near their expiry. Image files from object storage behind a CDN, before production. See `docs/requirements.md`, ADR 0007, ADR 0014 to ADR 0028 and `docs/security.md`.
+Changing the email address, a verified phone number, a list of active sessions, and staff password changes. Of orders: GST invoices, emails about them and their payments, returns and their refunds, and a courier integration. Of stock: a list of batches near their expiry. Image files from object storage behind a CDN, before production. See `docs/requirements.md`, ADR 0007, ADR 0014 to ADR 0028 and `docs/security.md`.

@@ -27,6 +27,7 @@ export const KIND_NAMES: Record<AuditKind, string> = {
   stock: 'Stock',
   policies: 'Policy pages',
   reports: 'Reports downloaded',
+  support: 'Support requests',
 };
 
 // The thing an entry is about, and its page.
@@ -106,6 +107,8 @@ function pageOf(entry: AuditEntry): string | null {
       return subject.parent ? `/catalog/products/${subject.parent.id}` : null;
     case 'batch':
       return subject.parent ? `/stock/${subject.parent.id}` : null;
+    case 'ticket':
+      return `/support/${targetId}`;
     default:
       return null;
   }
@@ -178,6 +181,10 @@ export function tell(entry: AuditEntry): Told {
       entry,
       text(entry.after, 'return') ?? text(entry.before, 'return') ?? 'a return',
     );
+  // A support request, by its reference, leading to its page while it
+  // exists (a deleted account's requests are deleted).
+  const request = () =>
+    thing(entry, nameOf(entry, 'reference', 'a support request'));
   switch (entry.action) {
     case 'super_user.created':
       return {
@@ -223,6 +230,12 @@ export function tell(entry: AuditEntry): Told {
         ],
       };
     }
+    // Part 18A: staff reply to and resolve customers' help requests. The
+    // entry keeps the reference, never the text.
+    case 'ticket.replied':
+      return { who, words: ['replied to support request', request()] };
+    case 'ticket.resolved':
+      return { who, words: ['resolved support request', request()] };
     case 'staff.mfa_set_up':
       return entry.actorId !== null && entry.actorId === entry.targetId
         ? { who, words: ['set up their authenticator app'] }

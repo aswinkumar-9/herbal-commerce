@@ -16,6 +16,8 @@ import { ProductsPage } from './catalog/products/ProductsPage';
 import { CrashScreen, ErrorBoundary } from './components/ErrorBoundary';
 import { CustomerPage } from './customers/CustomerPage';
 import { CustomersPage } from './customers/CustomersPage';
+import { SupportPage } from './support/SupportPage';
+import { SupportTicketPage } from './support/SupportTicketPage';
 import { AppShell } from './layout/AppShell';
 import { NAV_ITEMS } from './layout/nav-items';
 import type { NavItem } from './layout/nav-items';
@@ -98,6 +100,8 @@ export const routes = createRoutesFromElements(
         <Route path="orders/returns/:id" element={<ReturnPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerPage />} />
+        <Route path="support" element={<SupportPage />} />
+        <Route path="support/:id" element={<SupportTicketPage />} />
         {forEveryone.map(comingSoon)}
         <Route element={<RequireRole only="SUPER_USER" />}>
           <Route path="sales" element={<SalesPage tab="overview" />} />

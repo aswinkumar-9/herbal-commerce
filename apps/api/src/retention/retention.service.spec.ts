@@ -16,6 +16,7 @@ function setup() {
     staffInvitation: { deleteMany: deleted(4) },
     user: { deleteMany: deleted(1) },
     cart: { deleteMany: deleted(6) },
+    supportTicket: { updateMany: deleted(2) },
   };
   const logger = { info: jest.fn() };
   const service = new RetentionService(
@@ -92,6 +93,16 @@ describe('RetentionService.purge', () => {
     });
   });
 
+  it('resolves support requests waiting on the customer for 7 days, and only those', async () => {
+    const { service, prisma } = setup();
+    await service.purge(NOW);
+
+    expect(prisma.supportTicket.updateMany).toHaveBeenCalledWith({
+      where: { status: 'ANSWERED', answeredAt: { lt: daysBefore(7) } },
+      data: { status: 'RESOLVED', resolvedAt: NOW },
+    });
+  });
+
   it('reports and logs how many rows it deleted, and nothing else', async () => {
     const { service, logger } = setup();
 
@@ -103,6 +114,7 @@ describe('RetentionService.purge', () => {
       staffInvitations: 4,
       unverifiedAccounts: 1,
       idleCarts: 6,
+      idleTicketsResolved: 2,
     };
     await expect(service.purge(NOW)).resolves.toEqual(counts);
     expect(logger.info).toHaveBeenCalledWith(counts, 'Retention cleanup finished');

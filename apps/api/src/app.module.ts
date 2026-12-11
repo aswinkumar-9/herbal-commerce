@@ -25,6 +25,7 @@ import { RateLimitModule } from './rate-limit/rate-limit.module';
 import { ReportsModule } from './reports/reports.module';
 import { RetentionModule } from './retention/retention.module';
 import { StaffModule } from './staff/staff.module';
+import { SupportModule } from './support/support.module';
 import { ValkeyModule } from './valkey/valkey.module';
 
 @Module({
@@ -49,6 +50,7 @@ import { ValkeyModule } from './valkey/valkey.module';
     AuthModule,
     StaffModule,
     CustomersModule,
+    SupportModule,
     AddressesModule,
     MediaModule,
     CatalogModule,
