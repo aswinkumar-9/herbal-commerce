@@ -336,6 +336,7 @@ Open **Customers** in the menu, as an Admin or a Super User (ADR 0052).
 - **A customer's page** shows their account, their saved addresses, with the phone to call, and their orders, each opening its page. A disabled account says when and why.
 - **Disable the account,** for Super Users only, when an account is misused. It asks why: staff see the reason on the page and in the audit log, and the customer never does. The customer is signed out everywhere at once, and signing in says "This account is disabled." Their orders go on. **Enable the account** asks why too, and lets them sign in again.
 - **History,** for Super Users, opens the audit log of that customer.
+- **A customer who deleted their account** (ADR 0053) is no longer listed. Their orders stay in Orders: under Delivery, an order's page says "Account erased on" the day, where it otherwise links to "The customer's account". The audit log says "A customer deleted their account", with how many orders were kept, and Top customers on the Sales page shows "Erased account".
 
 ### Manage Admins in the console
 
@@ -487,6 +488,7 @@ The website shows the shop to anyone, without signing in (ADR 0039). Its pages a
   - **Create an account** with a name, an email address and a password of 10 characters or more. The email to confirm it arrives in Mailpit, at http://localhost:8025; open its link and press "Confirm my email address". Then sign in;
   - **Your account** (`/account`): the name, the delivery addresses (add, change, make one the default, remove), a new password, and "Sign out" or "Sign out everywhere". A new password signs out every device, this one too;
   - **Forgot your password?** on the sign-in page sends a link to Mailpit too;
+  - **Delete your account** (ADR 0053), at the foot of `/account`: it says what is erased and what is kept for the tax records, and asks for the password. While an order, a return or a refund is still open, it lists each by its reference and deletes nothing. Otherwise the account is gone at once: you are signed out, the sign-in page says so, and "Your account was deleted" arrives in Mailpit. The same email can then sign up again;
   - signed in, you stay so for 30 days in that browser.
 - **The cart** (ADR 0042), from "Cart" in the menu, which shows the number of packs: one pack more or fewer, "Remove", what it comes to, and "Go to checkout" once every line can be bought.
 - **Checkout** (`/checkout`): one of your addresses, the default chosen, or "Add an address", which comes back here with it chosen; the order as the API prices it, with delivery and GST; and "Place order", which holds the packs for 15 minutes. Pressing it twice places one order.
