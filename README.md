@@ -216,7 +216,7 @@ Remove-Variable secure, code, body, login
 
 ## Open the admin console
 
-The admin console is a web app for staff (ADR 0031). Since part 12B its Catalog area has the categories and products (ADR 0032), since part 12C each product's pack sizes and images (ADR 0033), since part 12D its Stock area (ADR 0034), since part 12E its look, glass and clay (ADR 0035), since part 12F its Orders area (ADR 0037), since part 12G its Admins and Audit log, for Super Users (ADR 0038), since part 14B its Policy pages, for Super Users (ADR 0040), and since part 15D its Sales page, for Super Users (ADR 0047), with tabs since part 15E (ADR 0048) and downloads of each since part 15F (ADR 0049): see "Manage the catalog in the console", "Manage pack sizes and images in the console", "Manage stock in the console", "Handle orders in the console", "Manage Admins in the console", "Read the audit log in the console", "Write the policy pages in the console" and "See the sales in the console" below.
+The admin console is a web app for staff (ADR 0031). Since part 12B its Catalog area has the categories and products (ADR 0032), since part 12C each product's pack sizes and images (ADR 0033), since part 12D its Stock area (ADR 0034), since part 12E its look, glass and clay (ADR 0035), since part 12F its Orders area (ADR 0037), since part 12G its Admins and Audit log, for Super Users (ADR 0038), since part 14B its Policy pages, for Super Users (ADR 0040), since part 15D its Sales page, for Super Users (ADR 0047), with tabs since part 15E (ADR 0048) and downloads of each since part 15F (ADR 0049), and since part 18A its Support page (ADR 0054): see "Manage the catalog in the console", "Manage pack sizes and images in the console", "Manage stock in the console", "Handle orders in the console", "Manage Admins in the console", "Read the audit log in the console", "Write the policy pages in the console", "See the sales in the console" and "Answer help requests in the console" below.
 
 1. Start the API (`pnpm api:dev`), then, in a second terminal:
    ```powershell
@@ -337,6 +337,16 @@ Open **Customers** in the menu, as an Admin or a Super User (ADR 0052).
 - **Disable the account,** for Super Users only, when an account is misused. It asks why: staff see the reason on the page and in the audit log, and the customer never does. The customer is signed out everywhere at once, and signing in says "This account is disabled." Their orders go on. **Enable the account** asks why too, and lets them sign in again.
 - **History,** for Super Users, opens the audit log of that customer.
 - **A customer who deleted their account** (ADR 0053) is no longer listed. Their orders stay in Orders: under Delivery, an order's page says "Account erased on" the day, where it otherwise links to "The customer's account". The audit log says "A customer deleted their account", with how many orders were kept, and Top customers on the Sales page shows "Erased account".
+
+### Answer help requests in the console
+
+Open **Support** in the menu, as an Admin or a Super User (ADR 0054). Beside it, a number says how many requests wait for a reply.
+
+- **The list** opens on "Waiting for us", the longest waiting first. "Answered", "Resolved" and "All" show the others. **Find a request** by its reference, an order's, a part of the subject, or the customer's name or email. Both stay in the page's address.
+- **A request's page** shows the messages, the oldest first, each staff reply naming who wrote it, the customer and the order it is about, each opening its page, and whose turn it is.
+- **Send reply:** the request becomes "Answered", and the customer is emailed a link to it, never the text (see it in Mailpit, at http://localhost:8025). The customer never sees your name. If they don't reply within 7 days, it resolves on its own.
+- **Mark resolved** when it is settled. The customer may reply within 14 days to open it again; staff can't reply to a resolved request.
+- **History,** for Super Users, opens the audit log of that request.
 
 ### Manage Admins in the console
 
@@ -496,6 +506,7 @@ The website shows the shop to anyone, without signing in (ADR 0039). Its pages a
 - **An order's page** (`/orders/…`): its reference, where it stands, its history step by step with dates and times, what was ordered and where it goes, and any money going back. Once you mark it shipped in the console, it shows the courier and the tracking number, with "Copy".
 - **Cancelling:** "Cancel order", at the foot of an order's page until it ships, asks once more first; "Yes, cancel it" puts the packs back on sale, and a paid order's money goes back in full, in Razorpay's Test Mode on a laptop. The cancelled email arrives in Mailpit.
 - **Returns** (ADR 0050): once you mark an order delivered in the console, "Return packs" on its page, for 7 days, asks for packs back: how many of each, why (damaged, wrong item or past its date), a note and 1 to 3 photos, JPEG, PNG or WebP, at most 10 MB each, of any size. The order's page then follows it step by step (ADR 0051): accepted, or refused with the reason; the courier collecting it; how many packs arrived, with the shop's note; and the money coming back. Each step's email arrives in Mailpit.
+- **Help requests** (ADR 0054), from "Help" on the account page or "Help with this order" on an order's page: `/support` lists yours, and "Ask for help" (`/support/new`) asks what it is about, which of your orders if any, a subject and the message. Each request's page (`/support/…`) shows the messages, yours and "Herbal Commerce"'s, and a box to reply. A reply from the console arrives in Mailpit with a link to it. A resolved request may be answered for 14 days, which opens it again; at most 5 requests wait at once;
 - **Paying:** "Pay ₹…" opens Razorpay's own page, in Test Mode on a laptop (the keys in `.env`). Pay with one of the test options it shows, for example Netbanking, any bank, then "Success": you come back to the order, paid, and the paid email arrives in Mailpit. "Cancel Payment" brings you back to pay later. Razorpay's Test Mode shows no UPI (ADR 0042). Only the built website (`pnpm web:start`) checks the form against its full security policy.
 
 **As it runs in production:** `pnpm web:build`, then `pnpm web:start`. Only the built website has its full security policy: in development, Vite needs inline code.
