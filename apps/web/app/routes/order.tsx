@@ -360,6 +360,22 @@ export default function OrderPage({
           {text.checkout.address.phone(phoneShown(delivery.phone))}
         </address>
       </section>
+      <section
+        aria-labelledby="help-heading"
+        className="flex flex-col items-start gap-3 rounded-3xl bg-surface p-6"
+      >
+        <h2 id="help-heading" className="title-1 text-ink">
+          {words.help.title}
+        </h2>
+        <p className="body-6 text-pretty text-ink-muted">{words.help.intro}</p>
+        <Link
+          prefetch="intent"
+          to={`/support/new?order=${order.id}`}
+          className={OUTLINE_PILL}
+        >
+          {words.help.ask}
+        </Link>
+      </section>
       {canCancel && !confirming ? <CancelSection order={order} /> : null}
     </div>
   );

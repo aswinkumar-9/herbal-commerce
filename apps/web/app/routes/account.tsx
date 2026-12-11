@@ -236,6 +236,17 @@ export default function Account({
         </Link>
       </Section>
 
+      <Section id="support" title={words.support.title}>
+        <p className="body-6 text-ink-muted">{words.support.intro}</p>
+        <Link
+          prefetch="intent"
+          to="/support"
+          className={`${OUTLINE_PILL} self-start`}
+        >
+          {words.support.see}
+        </Link>
+      </Section>
+
       <Section id="details" title={words.details.title}>
         <Form method="post" replace className="flex flex-col gap-6">
           <input type="hidden" name="intent" value="name" />

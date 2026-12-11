@@ -60,7 +60,7 @@ function openAccount({
 const region = (name: string) => screen.getByRole('region', { name });
 
 describe('the account page', () => {
-  it('has the way to the orders, the customer’s details, addresses, password and signing out, each under its heading', async () => {
+  it('has the way to the orders and to help, the customer’s details, addresses, password and signing out, each under its heading', async () => {
     openAccount();
     expect(
       await screen.findByRole('heading', { name: 'Your account', level: 1 }),
@@ -69,6 +69,7 @@ describe('the account page', () => {
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
     ).toEqual([
       'Your orders',
+      'Help',
       'Your details',
       'Delivery addresses',
       'Password',
@@ -237,7 +238,7 @@ describe('the account page', () => {
       name: 'Delete your account',
     });
     expect(deleting).toHaveTextContent(
-      'We erase your name, email, password, saved addresses and cart. Your orders are kept for the tax records.',
+      'We erase your name, email, password, saved addresses, cart and help requests. Your orders are kept for the tax records.',
     );
     expect(
       within(deleting).getByRole('link', { name: 'Delete my account' }),
@@ -273,6 +274,7 @@ describe('the delete account page', () => {
     ).toEqual([
       'Your name, email address and password',
       'Your saved addresses and your cart',
+      'Your help requests and their messages',
       'Your sign in on every device',
     ]);
     expect(

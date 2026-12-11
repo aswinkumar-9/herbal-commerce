@@ -406,6 +406,12 @@ export const text = {
     },
     items: 'What you ordered',
     deliverTo: 'Delivering to',
+    // Asking about this order (part 18A, ADR 0054).
+    help: {
+      title: 'Help with this order',
+      intro: 'Ask us, and follow the answer in your help requests.',
+      ask: 'Ask about this order',
+    },
     // Its history, step by step (part 14D), and the courier once shipped.
     history: {
       heading: 'History',
@@ -793,6 +799,13 @@ export const text = {
       intro: 'See where each order stands, and pay for one waiting.',
       see: 'See your orders',
     },
+    // The way to the customer's help requests (part 18A, ADR 0054).
+    support: {
+      title: 'Help',
+      intro:
+        'Ask us about an order, a payment, a product or your account, and follow the answers here.',
+      see: 'Your help requests',
+    },
     details: {
       title: 'Your details',
       name: 'Your name',
@@ -831,7 +844,7 @@ export const text = {
     deleting: {
       title: 'Delete your account',
       intro:
-        'We erase your name, email, password, saved addresses and cart. Your orders are kept for the tax records.',
+        'We erase your name, email, password, saved addresses, cart and help requests. Your orders are kept for the tax records.',
       delete: 'Delete my account',
     },
     // What was just done, said at the top of the page.
@@ -930,6 +943,7 @@ export const text = {
       items: [
         'Your name, email address and password',
         'Your saved addresses and your cart',
+        'Your help requests and their messages',
         'Your sign in on every device',
       ],
     },
@@ -957,6 +971,112 @@ export const text = {
       passwordWrong: 'The password is not right.',
       resting:
         'We could not delete your account just now. Please try again in a minute.',
+    },
+  },
+  // Help requests (part 18A, ADR 0054): the customer asks, the shop answers
+  // on the page and says so by email. Text only.
+  support: {
+    title: 'Your help requests',
+    description: 'Your questions to Herbal Commerce, and our answers.',
+    intro:
+      'Ask about an order, a payment, a product or your account. We answer here, and email you when we do.',
+    ask: 'Ask for help',
+    empty: 'No help requests yet',
+    emptyHint:
+      'Ask us about an order, a payment, a product or your account, and follow the answer here.',
+    noMore: 'No more help requests',
+    more: 'Show more requests',
+    start: 'Back to the latest',
+    reference: (reference: string) => `Request ${reference}`,
+    // Read out after the subject, so the link says which request it is.
+    which: (reference: string) => `, request ${reference}`,
+    lastMessage: (day: string) => `Last message on ${day}`,
+    status: {
+      OPEN: 'Waiting for us',
+      ANSWERED: 'We answered',
+      RESOLVED: 'Resolved',
+    },
+    topics: {
+      ORDER: { label: 'An order', hint: 'Where it is, or what arrived' },
+      PAYMENT: {
+        label: 'A payment or a refund',
+        hint: 'Paying, or money coming back',
+      },
+      PRODUCT: {
+        label: 'A product',
+        hint: 'What is in it, or how to use it',
+      },
+      ACCOUNT: { label: 'Your account', hint: 'Signing in, or your details' },
+      OTHER: { label: 'Something else', hint: 'Anything we have not listed' },
+    },
+    // Asking: the form.
+    new: {
+      title: 'Ask for help',
+      description: 'Ask Herbal Commerce a question.',
+      intro:
+        'We answer as soon as we can, on the page of your request, and email you when we do.',
+      topic: 'What is it about?',
+      order: 'Which order',
+      orderHint: 'Choose one if it helps us find it.',
+      orderNone: 'No order',
+      orderOption: (reference: string, day: string) =>
+        `Order ${reference}, ${day}`,
+      subject: 'Subject',
+      subjectHint: 'A few words, such as where is my order.',
+      message: 'Your message',
+      messageHint:
+        'At most 2000 characters. Never write a card number or a password.',
+      submit: 'Send request',
+      submitting: 'Sending',
+      back: 'Back to your help requests',
+      problems: {
+        topic: 'Choose what it is about.',
+        order: 'Choose one of your orders, or no order.',
+        subject: 'Write a subject.',
+        subjectLong: 'A subject has at most 120 characters.',
+        message: 'Write your message.',
+        messageLong: 'A message has at most 2000 characters.',
+        tooMany:
+          'You have 5 open requests. Once one is resolved, you can ask again.',
+        resting:
+          'We could not send your request just now. Please try again in a minute.',
+      },
+    },
+    // One request: its messages, and the reply.
+    request: {
+      description: 'Your help request to Herbal Commerce.',
+      about: 'About',
+      orderLink: (reference: string) => `Order ${reference}`,
+      you: 'You',
+      shop: 'Herbal Commerce',
+      messages: 'Messages',
+      standing: {
+        OPEN: 'Waiting for our answer. We email you when we reply.',
+        ANSWERED: 'We answered. Reply below if you need more help.',
+        RESOLVED: (until: string) =>
+          `Resolved. If you need more help, reply by ${until} to open it again.`,
+        CLOSED: 'Resolved. To ask about it again, send a new request.',
+      },
+      reply: 'Your reply',
+      replyHint:
+        'At most 2000 characters. Never write a card number or a password.',
+      send: 'Send reply',
+      sending: 'Sending',
+      askAgain: 'Ask for help again',
+      back: 'All your help requests',
+      done: {
+        opened: 'Your request is sent. We email you when we answer.',
+        sent: 'Your reply is sent.',
+      },
+      problems: {
+        message: 'Write your reply.',
+        messageLong: 'A reply has at most 2000 characters.',
+        closed:
+          'This request was resolved more than 14 days ago. Please send a new request.',
+        tooMany: 'This request has 50 messages. Please send a new request.',
+        resting:
+          'We could not send your reply just now. Please try again in a minute.',
+      },
     },
   },
   // The policy pages (part 14B, ADR 0040). Their words are the Super
