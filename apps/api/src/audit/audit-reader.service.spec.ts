@@ -20,7 +20,8 @@ type NamedModel =
   | 'productVariant'
   | 'productImage'
   | 'stockBatch'
-  | 'order';
+  | 'order'
+  | 'supportTicket';
 const NAMED_MODELS: NamedModel[] = [
   'category',
   'brand',
@@ -29,6 +30,7 @@ const NAMED_MODELS: NamedModel[] = [
   'productImage',
   'stockBatch',
   'order',
+  'supportTicket',
 ];
 const ID = (n: number) => `a${n}a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1`;
 const REMOVED_ID = '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
@@ -69,6 +71,7 @@ function setup(
     productImage: lookup('productImage'),
     stockBatch: lookup('stockBatch'),
     order: lookup('order'),
+    supportTicket: lookup('supportTicket'),
   };
   const service = new AuditReaderService(prisma as unknown as PrismaService);
   return { service, prisma };
@@ -261,6 +264,7 @@ describe('AuditReaderService.list', () => {
         entry(6, { targetType: 'category', targetId: ID(6) }),
         entry(7, { targetType: 'order', targetId: ID(7) }),
         entry(8, { targetType: 'brand', targetId: ID(8) }),
+        entry(9, { targetType: 'ticket', targetId: ID(9) }),
       ],
       [],
       {
@@ -277,6 +281,7 @@ describe('AuditReaderService.list', () => {
         ],
         category: [{ id: ID(6), name: 'Hair Care' }],
         brand: [{ id: ID(8), name: 'Himalaya' }],
+        supportTicket: [{ id: ID(9), reference: 'S-7KQ2M9XD' }],
       },
     );
 
@@ -292,6 +297,7 @@ describe('AuditReaderService.list', () => {
       // Gone since: nothing to call it.
       null,
       { name: 'Himalaya', parent: null },
+      { name: 'S-7KQ2M9XD', parent: null },
     ]);
     expect(prisma.order.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.order.findMany).toHaveBeenCalledWith({

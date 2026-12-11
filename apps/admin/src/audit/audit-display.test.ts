@@ -281,6 +281,31 @@ describe('the audit log in sentences', () => {
     ]);
   });
 
+  it('tells a reply to a support request and its resolving, linking to it while it exists (part 18A)', () => {
+    const ticket = {
+      targetType: 'ticket',
+      targetId: '0b9c6a52-8e3d-4f71-a2c4-5d6e7f8a9b10',
+      before: { status: 'OPEN' },
+      after: { status: 'ANSWERED', reference: 'S-7KQ2M9XD' },
+      subject: { name: 'S-7KQ2M9XD', parent: null },
+    };
+    expect(said({ ...ticket, action: 'ticket.replied' })).toBe(
+      'Asha Verma replied to support request S-7KQ2M9XD',
+    );
+    expect(said({ ...ticket, action: 'ticket.resolved' })).toBe(
+      'Asha Verma resolved support request S-7KQ2M9XD',
+    );
+    expect(linkOf({ ...ticket, action: 'ticket.replied' })).toEqual({
+      text: 'S-7KQ2M9XD',
+      to: '/support/0b9c6a52-8e3d-4f71-a2c4-5d6e7f8a9b10',
+    });
+    // Its customer deleted their account, which deleted it.
+    expect(
+      linkOf({ ...ticket, action: 'ticket.resolved', subject: null }),
+    ).toEqual({ text: 'S-7KQ2M9XD', to: null });
+    expect(KIND_NAMES.support).toBe('Support requests');
+  });
+
   it('tells each step of an order, linking to it', () => {
     expect(said({ action: 'order.packed' })).toBe(
       'Asha Verma packed order 7KQ2M9XDPA',

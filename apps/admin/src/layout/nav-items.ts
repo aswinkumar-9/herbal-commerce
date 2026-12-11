@@ -3,6 +3,7 @@ import {
   ChartColumn,
   FileText,
   LayoutDashboard,
+  LifeBuoy,
   Package,
   ScrollText,
   ShoppingBag,
@@ -12,6 +13,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { ComponentType } from 'react';
 import { ToPackCount } from '../orders/OrderTags';
+import { WaitingCount } from '../support/SupportPage';
 import type { StaffRole } from '../auth/staff-api';
 
 export interface NavItem {
@@ -58,6 +60,13 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Customers',
     icon: UserRound,
     summary: 'Finding a customer, their account, orders and saved addresses.',
+  },
+  {
+    to: '/support',
+    label: 'Support',
+    icon: LifeBuoy,
+    badge: WaitingCount,
+    summary: 'Customers’ help requests: replying and resolving.',
   },
   {
     to: '/sales',
