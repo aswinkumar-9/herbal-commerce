@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AuditService } from '../audit/audit.service';
+import { live } from '../auth/live-account';
 import { SecretBox } from '../common/secret-box';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -28,10 +29,12 @@ export class StaffMfaService {
   async beginSetup(
     email: string,
   ): Promise<{ userId: string; secret: string; uri: string }> {
-    const staff = await this.prisma.user.findUnique({
-      where: { email },
-      select: { id: true, email: true, role: true },
-    });
+    const staff = live(
+      await this.prisma.user.findUnique({
+        where: { email },
+        select: { id: true, email: true, role: true },
+      }),
+    );
     if (!staff || staff.role === 'CUSTOMER') {
       throw new Error('No staff account has this email address.');
     }

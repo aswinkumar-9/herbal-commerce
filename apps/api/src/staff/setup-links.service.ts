@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { live } from '../auth/live-account';
 import { hashToken } from '../auth/token.util';
 import { Env } from '../config/env';
 import type { StaffLinkPurpose } from '../generated/prisma/client';
@@ -137,7 +138,8 @@ export class SetupLinksService {
     if (!link) {
       throw this.refused(answerAs, 'unknown_token');
     }
-    const { userId, user } = link;
+    const { userId } = link;
+    const user = live(link.user);
     if (purpose !== null && link.purpose !== purpose) {
       throw this.refused(answerAs, 'wrong_purpose', userId);
     }

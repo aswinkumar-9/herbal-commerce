@@ -6,6 +6,7 @@ import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import type { RegisterInput, UpdateProfileInput } from './auth.schemas';
+import { live } from './live-account';
 import { PasswordService } from './password.service';
 import { isUniqueViolation } from '../prisma/prisma-errors';
 import { generateToken, hashToken } from './token.util';
@@ -116,10 +117,12 @@ export class AuthService {
   async resendVerification(email: string): Promise<{ message: string }> {
     // Counted for every address, known or not, so a 429 reveals nothing.
     await this.limits.consume('emailsToAddress', email);
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      select: { id: true, fullName: true, emailVerifiedAt: true },
-    });
+    const user = live(
+      await this.prisma.user.findUnique({
+        where: { email },
+        select: { id: true, fullName: true, emailVerifiedAt: true },
+      }),
+    );
 
     if (user && !user.emailVerifiedAt) {
       const recent = await this.prisma.emailVerificationToken.findFirst({

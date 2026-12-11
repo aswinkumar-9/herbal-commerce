@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import type { Address } from '../address.ts';
 import { renderPage } from '../test/render.tsx';
+import DeletePage from './account-delete.tsx';
 import PasswordPage from './account-password.tsx';
 import AccountPage from './account.tsx';
 import EditAddressPage from './address-edit.tsx';
@@ -72,6 +73,7 @@ describe('the account page', () => {
       'Delivery addresses',
       'Password',
       'Signing out',
+      'Delete your account',
     ]);
     const details = region('Your details');
     expect(within(details).getByLabelText('Your name')).toHaveValue(
@@ -227,6 +229,102 @@ describe('the account page', () => {
         { name: 'Change password' },
       ),
     ).toHaveAttribute('href', '/account/password');
+  });
+
+  it('leads to deleting the account, saying what is erased and what is kept', async () => {
+    openAccount();
+    const deleting = await screen.findByRole('region', {
+      name: 'Delete your account',
+    });
+    expect(deleting).toHaveTextContent(
+      'We erase your name, email, password, saved addresses and cart. Your orders are kept for the tax records.',
+    );
+    expect(
+      within(deleting).getByRole('link', { name: 'Delete my account' }),
+    ).toHaveAttribute('href', '/account/delete');
+  });
+});
+
+describe('the delete account page', () => {
+  function openDelete(answer: unknown = null) {
+    renderPage({
+      path: '/account/delete',
+      Component: DeletePage as never,
+      loader: () => ({ email: 'asha@example.com', origin: ORIGIN }),
+      action: () => answer,
+    });
+    return userEvent.setup();
+  }
+
+  it('says what is erased and what is kept, then asks for the password', async () => {
+    openDelete();
+    expect(
+      await screen.findByRole('heading', { name: 'Delete your account' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'This cannot be undone. Enter your password to delete your account.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: 'What we erase' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Your name, email address and password',
+      'Your saved addresses and your cart',
+      'Your sign in on every device',
+    ]);
+    expect(
+      screen.getByRole('region', { name: 'What we keep' }),
+    ).toHaveTextContent(
+      'You can sign up again with the same email at any time.',
+    );
+    const password = screen.getByLabelText('Password');
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveAttribute('autocomplete', 'current-password');
+    expect(document.querySelector('input[autocomplete=username]')).toHaveValue(
+      'asha@example.com',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Delete my account' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Back to your account' }),
+    ).toHaveAttribute('href', '/account');
+  });
+
+  it('says what is still on its way, and the keyboard goes to it', async () => {
+    const user = openDelete({
+      problems: {},
+      open: {
+        orders: ['7KQ2M9XDPA'],
+        returns: ['B3HW8N2QZT-R1', 'B3HW8N2QZT-R2'],
+        refunds: [],
+      },
+    });
+    await user.type(await screen.findByLabelText('Password'), 'my password');
+    await user.click(screen.getByRole('button', { name: 'Delete my account' }));
+
+    const alert = await screen.findByRole('alert');
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(
+      within(alert).getByRole('heading', {
+        name: 'Your account is not deleted yet',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(alert)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Orders not yet delivered: 7KQ2M9XDPA',
+      'Returns being handled: B3HW8N2QZT-R1, B3HW8N2QZT-R2',
+    ]);
+    expect(
+      within(alert).getByRole('link', { name: 'See your orders' }),
+    ).toHaveAttribute('href', '/orders');
+    expect(screen.getByLabelText('Password')).toHaveValue('');
   });
 });
 

@@ -386,9 +386,9 @@ describe('PaymentsService', () => {
       const payment = { razorpayOrderId: 'order_RB58MiP5SPFYyM', refunds: [] };
       prisma.payment.findUnique.mockResolvedValueOnce(payment);
 
-      await expect(service.staffPaymentFor(ORDER.orderId)).resolves.toBe(
-        payment,
-      );
+      await expect(
+        service.staffPaymentFor(ORDER.orderId),
+      ).resolves.toStrictEqual(payment);
       expect(prisma.payment.findUnique).toHaveBeenCalledWith({
         where: { orderId: ORDER.orderId },
         select: {

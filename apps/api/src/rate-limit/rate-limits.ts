@@ -31,6 +31,8 @@ export const RATE_LIMITS = {
   // Changing the password while signed in: the current one is checked
   // (argon2), and every wrong one also counts against the failed-login limits.
   changePassword: { points: 10, duration: HOUR },
+  // Deleting one's own account checks the password the same way.
+  eraseAccount: { points: 10, duration: HOUR },
   // Each invitation creates an account and sends an email.
   staffInvites: { points: 20, duration: HOUR },
   acceptInvite: { points: 20, duration: HOUR },

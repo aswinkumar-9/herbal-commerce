@@ -330,6 +330,52 @@ Response `204 No Content`. Every refresh and access token of the account stops w
 
 Errors: `401` (see "Authentication errors on protected endpoints"); `429` (the 600 per minute limit).
 
+### DELETE `/v1/me`
+
+Deletes the signed-in customer's own account (part 17B, ADR 0053), as the DPDP Act lets them. The password is required, so a stolen access token alone cannot delete it.
+
+Request:
+```json
+{ "password": "a-long-password-1" }
+```
+Rules: 1 to 128 characters (only the length is checked, as at login).
+
+Response `204 No Content`. What deleting does, at once and in one transaction:
+- **the person is erased:** the name, email and password, every session (all tokens stop working), any waiting verification or reset link, the saved addresses and the cart;
+- **orders, payments and returns are kept** for the tax records, with the delivery name, address and phone copied on them. They stay tied to an account that keeps only its ID, with the status `ERASED`. An account with no orders is deleted entirely;
+- an email that was waiting to be sent about one of its orders is never sent;
+- the audit log records `customer.erased`, with the number of orders kept and nothing of the person, not even the IP address;
+- a last email, "Your account was deleted", goes to the address the account had.
+
+The same email may sign up again, as a new account. Staff never see an erased account in their customers list.
+
+Errors:
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `Validation failed` | No password, or one longer than 128 characters |
+| `400` | `The password is wrong.` | The password does not match. It counts as a failed login. |
+| `401` | see "Authentication errors on protected endpoints" | No valid customer access token |
+| `409` | `code: "ACCOUNT_STILL_OPEN"` and `open` | Something is still open: nothing was deleted (below) |
+| `429` | `code: "RATE_LIMITED"` | 10 tries per hour from this IP, or the failed-login limits for this account (shared with the login) |
+| `503` | `code: "SERVER_BUSY"` | Too many password checks at once; try again after `Retry-After` |
+
+The account cannot be deleted while an order is placed and not yet delivered (waiting for payment, paid, packed or shipped), a return is still being handled (asked for, accepted, its pickup booked or its packs received), or money is on its way back or owed (a refund asked for or pending, or one that failed and was not given back by hand yet). The `409` names each by the reference the customer sees:
+```json
+{
+  "message": "Your account cannot be deleted yet: an order, a return or a refund is still open.",
+  "code": "ACCOUNT_STILL_OPEN",
+  "open": {
+    "orders": ["7KQ2M9XDPA"],
+    "returns": ["B3HW8N2QZT-R1"],
+    "refunds": ["C4JX9P3RAU"]
+  },
+  "statusCode": 409,
+  "requestId": "…"
+}
+```
+`refunds` lists the orders whose refund is open.
+
 ## Delivery addresses
 
 The signed-in customer's own delivery addresses (ADR 0019). They need a **customer** access token. The customer always comes from the token: a `userId` in a body is ignored, and **another customer's address answers `404`**, exactly like one that does not exist.
@@ -2624,6 +2670,7 @@ An order, as these endpoints return it to a Super User:
     "state": "Karnataka",
     "pincode": "560038"
   },
+  "customer": { "id": "3c8e1f20-5a6b-4c7d-8e9f-0a1b2c3d4e5f", "erasedAt": null },
   "payment": {
     "razorpayOrderId": "order_RB58MiP5SPFYyM",
     "razorpayPaymentId": "pay_G3P9vcIhRs3NV4",
@@ -2641,7 +2688,8 @@ An order, as these endpoints return it to a Super User:
 | `packedAt`, `shippedAt`, `deliveredAt` | When staff took each step, or `null` until then. A packed order that was cancelled keeps its `packedAt`. |
 | `courierName`, `trackingNumber` | Set when the order ships, or `null` until then |
 | `items` | As the customer sees them, with each product's `hsnCode` |
-| `delivery` | Where it goes: the name, phone and address the customer chose. The customer's email and account are not shown. |
+| `delivery` | Where it goes: the name, phone and address the customer chose. The customer's email is not shown. |
+| `customer` | Since part 17B: the account that placed it, by its `id` only, for `GET /v1/staff/customers/:id`. `erasedAt` is when its customer erased the account (ADR 0053), or `null`: an erased account is not shown to staff, and its orders keep only the delivery copy. |
 | `payment` | **Super Users only:** an Admin's answer has no `payment` field. `null` before paying starts. Otherwise Razorpay's order ID, the ID of the payment that paid it (`null` until paid), the amount, when it was paid, when paying started, and every refund, the oldest first, as `GET /v1/staff/refunds` shows them but without `orderId` and `orderReference`. |
 
 ### GET `/v1/staff/orders`
@@ -3017,7 +3065,7 @@ A **Super User's** token only: an Admin's answers `403`. No body. Response `200`
 
 ## Customers (staff)
 
-Staff find a customer and see their account (part 17A, ADR 0052), by the owner's choices on 2026-12-03. Every route needs a **staff** access token, an Admin's or a Super User's, but **only a Super User disables or enables an account** (`403` for an Admin). A customer's token gets `401`. Reading is not audited, and every change is written to the audit log.
+Staff find a customer and see their account (part 17A, ADR 0052), by the owner's choices on 2026-12-03. Every route needs a **staff** access token, an Admin's or a Super User's, but **only a Super User disables or enables an account** (`403` for an Admin). A customer's token gets `401`. Reading is not audited, and every change is written to the audit log. **An account its customer erased (part 17B, ADR 0053) is never shown:** it is not listed, and its ID answers `404` on every route here, so it can never be enabled again.
 
 ### GET `/v1/staff/customers`
 
@@ -3164,11 +3212,12 @@ Response `200`:
 ```
 - `actor`: the account that acted, or `null` for the developer commands or an account that no longer exists. `actorId` stays either way.
 - `target`: the account an entry is about, for user targets only. It is `null` for other targets, such as the session of a `staff.signed_in`, a category, a product, a pack, an image or a batch, and for removed accounts.
+- Since part 17B, the `email` and `fullName` of an `actor` or a `target` are `null` for a customer who erased their account (ADR 0053). A customer whose account was deleted entirely is `null`, like a removed account.
 - `subject` (since part 12G): what any other target is called now, `{ "name": …, "parent": { "id": …, "name": … } }`, so a client can say it in words. A category or a product by its name; a pack by its SKU, with its product as `parent`; an image by its description (`name` may be `null`), with its product; a batch by its batch number, with its pack (by SKU); an order by its reference. `null` when the thing no longer exists, or for any other target, such as an account or a session.
 - `before` and `after`: the relevant fields before and after the change, never a password, secret or token.
 - `nextBefore`: send it as `?before=` to get the next, older page. It is `null` on the last page.
 
-Actions today: `super_user.created`, `staff.mfa_set_up`, `staff.signed_in`, `admin.invited`, `admin.invite_accepted`, `admin.invitation_resent`, `admin.disabled`, `admin.enabled`, `admin.removed`, since part 4A `category.created`, `category.updated` (with only the fields that changed) and `category.deleted` (with what was deleted), since part 4B `product.created`, `product.updated` and `product.deleted`, which work the same way, since part 4C `variant.created`, `variant.updated` and `variant.deleted` for pack sizes, since part 4D `image.created`, `image.updated` and `image.deleted` for product images, since part 5 `batch.received`, `batch.updated` and `stock.changed` for stock (with the quantity before and after, the change, the reason and the note), and since part 9 `order.packed`, `order.shipped` (with the courier and tracking number), `order.delivered`, `order.shipment_corrected` (with only the fields that changed) and `order.cancelled` (with the status before, and the refund's ID for a paid order) for orders, and since part 12G `admin.authenticator_reset` (with when the new link ends) and `order.refund_given_back` (on the order, with the refund's ID, the amount, the time and the note), and since part 14B `policy.draft_saved`, `policy.draft_discarded` and `policy.published` (see "Policy pages (Super Users only)"), since part 15A `brand.created`, `brand.updated` and `brand.deleted`, and since part 15D `report.sales_exported` (see "Reports (Super Users only)"). Since part 15A, a category entry also keeps `parentId`, the top category it sits in, and a product entry `otherCategoryIds`, the other categories it is also shown in; a product moved within one of those is a `product.updated` with `otherCategoryPosition` (the category and its place) before and after. Since part 12G, an Admin who sets up their app from an emailed link writes `staff.mfa_set_up` as the actor. A price change is a `variant.updated` with the old and new price. A `product.deleted` entry also keeps the product's packs and images, in `before.variants` and `before.images`. A development database may also hold `dev.append_only_check`, the entry that tested the append-only triggers in part 3B-1.
+Actions today: `super_user.created`, `staff.mfa_set_up`, `staff.signed_in`, `admin.invited`, `admin.invite_accepted`, `admin.invitation_resent`, `admin.disabled`, `admin.enabled`, `admin.removed`, since part 4A `category.created`, `category.updated` (with only the fields that changed) and `category.deleted` (with what was deleted), since part 4B `product.created`, `product.updated` and `product.deleted`, which work the same way, since part 4C `variant.created`, `variant.updated` and `variant.deleted` for pack sizes, since part 4D `image.created`, `image.updated` and `image.deleted` for product images, since part 5 `batch.received`, `batch.updated` and `stock.changed` for stock (with the quantity before and after, the change, the reason and the note), and since part 9 `order.packed`, `order.shipped` (with the courier and tracking number), `order.delivered`, `order.shipment_corrected` (with only the fields that changed) and `order.cancelled` (with the status before, and the refund's ID for a paid order) for orders, and since part 12G `admin.authenticator_reset` (with when the new link ends) and `order.refund_given_back` (on the order, with the refund's ID, the amount, the time and the note), and since part 14B `policy.draft_saved`, `policy.draft_discarded` and `policy.published` (see "Policy pages (Super Users only)"), since part 15A `brand.created`, `brand.updated` and `brand.deleted`, since part 15D `report.sales_exported` (see "Reports (Super Users only)"), since part 17A `customer.disabled` and `customer.enabled` (with the status before and after, and the reason), and since part 17B `customer.erased` (written by the customer, with `ordersKept`, the number of orders kept). Since part 15A, a category entry also keeps `parentId`, the top category it sits in, and a product entry `otherCategoryIds`, the other categories it is also shown in; a product moved within one of those is a `product.updated` with `otherCategoryPosition` (the category and its place) before and after. Since part 12G, an Admin who sets up their app from an emailed link writes `staff.mfa_set_up` as the actor. A price change is a `variant.updated` with the old and new price. A `product.deleted` entry also keeps the product's packs and images, in `before.variants` and `before.images`. A development database may also hold `dev.append_only_check`, the entry that tested the append-only triggers in part 3B-1.
 
 Errors: `400 Validation failed` (a bad parameter, named in `errors`); `401` and `403` (as for the Admin endpoints); `429` (the 600 per minute limit).
 
@@ -3436,7 +3485,7 @@ Response `200`:
 }
 ```
 - `filters` and `series` are as in `GET /v1/staff/reports/sales`: every bar of the period, a customer counted once in each bar it paid in, new in the bar of its first payment ever, and `previous` the same days of the period before.
-- `topCustomers`: the best 10 by what their products came to, without GST, less refunds, as the sales summaries count it, up to `refreshedAt`; narrowed, only the lines and orders the filter keeps. `orders` are those paid in the period. Equal ones by name. None before the summaries were first made. Customers' names and emails are shown on the page only, never in a download (the owner's choice, 2026-11-27).
+- `topCustomers`: the best 10 by what their products came to, without GST, less refunds, as the sales summaries count it, up to `refreshedAt`; narrowed, only the lines and orders the filter keeps. `orders` are those paid in the period. Equal ones by name. None before the summaries were first made. Customers' names and emails are shown on the page only, never in a download (the owner's choice, 2026-11-27). Since part 17B, `name` and `email` are `null` for a customer who erased their account: what they bought still counts.
 
 ### GET `/v1/staff/reports/orders`
 

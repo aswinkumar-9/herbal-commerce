@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AuditContext } from '../audit/audit-context';
 import { AuditService } from '../audit/audit.service';
+import { live } from '../auth/live-account';
 import type { Prisma, UserStatus } from '../generated/prisma/client';
 import { ORDER_REFERENCE } from '../orders/order-rules';
 import { PrismaService } from '../prisma/prisma.service';
@@ -97,7 +98,8 @@ export class StaffCustomersService {
       // A filter left out is undefined, and Prisma ignores it.
       where: {
         role: 'CUSTOMER',
-        status: query.status,
+        // An erased account (ADR 0053) is never listed.
+        status: query.status ?? { not: 'ERASED' },
         OR: query.q === undefined ? undefined : searchFor(query.q),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -119,7 +121,7 @@ export class StaffCustomersService {
   // One customer, or 404, with their saved addresses, the default first.
   async view(id: string): Promise<StaffCustomerView> {
     const row = await this.prisma.user.findFirst({
-      where: { id, role: 'CUSTOMER' },
+      where: { id, role: 'CUSTOMER', status: { not: 'ERASED' } },
       select: {
         ...SUMMARY_FIELDS,
         addresses: {
@@ -156,7 +158,7 @@ export class StaffCustomersService {
       // Only customers: a staff account's ID is answered like an unknown
       // one.
       const update = await tx.user.updateMany({
-        where: { id, role: 'CUSTOMER', status: { not: status } },
+        where: { id, role: 'CUSTOMER', status: { notIn: [status, 'ERASED'] } },
         data: { status },
       });
       if (update.count === 0) {
@@ -209,7 +211,7 @@ export class StaffCustomersService {
 }
 
 function toSummary({ _count, ...row }: SummaryRow): StaffCustomerSummary {
-  return { ...row, orderCount: _count.orders };
+  return { ...live(row), orderCount: _count.orders };
 }
 
 // Who a search finds: a part of the name or the email, in any case; a

@@ -101,6 +101,25 @@ describe("an order's page", () => {
     expect(
       within(address).getByRole('link', { name: '9845012345' }),
     ).toHaveAttribute('href', 'tel:+919845012345');
+    expect(
+      within(address).getByRole('link', { name: 'The customer’s account' }),
+    ).toHaveAttribute('href', `/customers/${PAID.customer.id}`);
+  });
+
+  it('says when its customer erased their account, with no way to it (ADR 0053)', async () => {
+    const erased = {
+      ...PAID,
+      status: 'DELIVERED',
+      customer: { ...PAID.customer, erasedAt: '2026-12-03T06:30:00.000Z' },
+    };
+    await openOrder(erased);
+
+    const address = card('Deliver to');
+    expect(address).toHaveTextContent('Account erased on 3 Dec 2026');
+    expect(address).toHaveTextContent('Asha K');
+    expect(
+      within(address).queryByRole('link', { name: 'The customer’s account' }),
+    ).toBeNull();
   });
 
   it('shows an Admin no payment and no way to cancel', async () => {

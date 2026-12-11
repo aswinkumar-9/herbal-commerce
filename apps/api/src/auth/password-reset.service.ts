@@ -6,6 +6,7 @@ import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RateLimitService } from '../rate-limit/rate-limit.service';
 import type { ResetPasswordInput } from './auth.schemas';
+import { live } from './live-account';
 import { emailAndIpKey } from './login-limits';
 import { PasswordService } from './password.service';
 import { generateToken, hashToken } from './token.util';
@@ -80,7 +81,7 @@ export class PasswordResetService {
     if (record.expiresAt <= new Date()) {
       throw this.resetFailure('expired', record.userId);
     }
-    const { user } = record;
+    const user = live(record.user);
     if (user.role !== 'CUSTOMER' || user.status !== 'ACTIVE') {
       throw this.resetFailure('not_allowed', record.userId);
     }
@@ -136,10 +137,12 @@ export class PasswordResetService {
   // Runs in the background, so it must never throw.
   private async sendResetLink(email: string): Promise<void> {
     try {
-      const user = await this.prisma.user.findUnique({
-        where: { email },
-        select: { id: true, fullName: true, role: true, status: true },
-      });
+      const user = live(
+        await this.prisma.user.findUnique({
+          where: { email },
+          select: { id: true, fullName: true, role: true, status: true },
+        }),
+      );
       // Staff reset through their own path; a disabled account cannot sign in.
       if (!user || user.role !== 'CUSTOMER' || user.status !== 'ACTIVE') {
         this.logger.info(

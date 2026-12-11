@@ -8,6 +8,7 @@ import {
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AuditContext } from '../audit/audit-context';
 import { AuditService } from '../audit/audit.service';
+import { live } from '../auth/live-account';
 import { PasswordService } from '../auth/password.service';
 import { generateToken } from '../auth/token.util';
 import { MailService } from '../mail/mail.service';
@@ -84,16 +85,18 @@ export class AdminInvitationService {
     let admin: { id: string; email: string; fullName: string };
     try {
       admin = await this.prisma.$transaction(async (tx) => {
-        const user = await tx.user.create({
-          data: {
-            email: input.email,
-            fullName: input.fullName,
-            passwordHash,
-            role: 'ADMIN',
-            staffInvitations: { create: { tokenHash, expiresAt } },
-          },
-          select: { id: true, email: true, fullName: true },
-        });
+        const user = live(
+          await tx.user.create({
+            data: {
+              email: input.email,
+              fullName: input.fullName,
+              passwordHash,
+              role: 'ADMIN',
+              staffInvitations: { create: { tokenHash, expiresAt } },
+            },
+            select: { id: true, email: true, fullName: true },
+          }),
+        );
         // In the same transaction: no Admin without its audit entry.
         await this.audit.record(tx, {
           ...context,
@@ -239,10 +242,12 @@ export class AdminInvitationService {
           found.emailVerifiedAt ? ALREADY_ACCEPTED : ENABLE_FIRST,
         );
       }
-      const pendingAdmin = await tx.user.findUniqueOrThrow({
-        where: { id },
-        select: { id: true, email: true, fullName: true },
-      });
+      const pendingAdmin = live(
+        await tx.user.findUniqueOrThrow({
+          where: { id },
+          select: { id: true, email: true, fullName: true },
+        }),
+      );
       // Every email to one address counts, as for customers (ADR 0009).
       // Over the limit, the 429 undoes this transaction too.
       await this.limits.consume('emailsToAddress', pendingAdmin.email);

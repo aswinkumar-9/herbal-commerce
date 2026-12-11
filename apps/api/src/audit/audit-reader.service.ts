@@ -50,8 +50,9 @@ export const AUDIT_KINDS = Object.keys(KINDS) as [AuditKind, ...AuditKind[]];
 // The account an ID in an entry belongs to, if it still exists.
 export interface AuditPerson {
   id: string;
-  email: string;
-  fullName: string;
+  // Empty for a customer who erased their account (ADR 0053).
+  email: string | null;
+  fullName: string | null;
   role: UserRole;
 }
 

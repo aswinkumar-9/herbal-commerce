@@ -19,6 +19,7 @@ import { useSession } from '../auth/session-context';
 import { EmptyList, ListLoading, LoadFailed } from '../catalog/list-states';
 import { packName, rupees } from '../catalog/products/pack-size-form';
 import { Button, buttonClass } from '../components/Button';
+import { indiaDayName } from '../customers/customer-display';
 import { useToasts } from '../components/toast-context';
 import { useListSearch } from '../list-search';
 import { usePageTitle } from '../page-title';
@@ -400,7 +401,7 @@ function Items({ order }: { order: Order }) {
   );
 }
 
-function Delivery({ order: { delivery } }: { order: Order }) {
+function Delivery({ order: { delivery, customer } }: { order: Order }) {
   return (
     <Card title="Deliver to">
       <address className="mt-2 text-sm leading-relaxed not-italic">
@@ -419,6 +420,21 @@ function Delivery({ order: { delivery } }: { order: Order }) {
           {delivery.phone}
         </a>
       </address>
+      {/* Whose account placed it; an erased one has no page (ADR 0053). */}
+      <p className="mt-3 text-sm">
+        {customer.erasedAt ? (
+          <span className="text-ink-muted">
+            Account erased on {indiaDayName(customer.erasedAt)}
+          </span>
+        ) : (
+          <Link
+            to={`/customers/${customer.id}`}
+            className="font-medium text-primary hover:underline"
+          >
+            The customer’s account
+          </Link>
+        )}
+      </p>
     </Card>
   );
 }

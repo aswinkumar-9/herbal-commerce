@@ -265,22 +265,17 @@ describe('sending a form to the API, or asking for a signed-in customer', () => 
     ).resolves.toEqual({ ok: true, data: undefined });
   });
 
-  it('gives back a refusal for the page to explain: status, code, message, fields and wait', async () => {
-    fetchMock.mockResolvedValue(
-      answer(
-        400,
-        {
-          message: 'Validation failed',
-          code: 'SOME_CODE',
-          errors: [
-            { field: 'email', message: 'Invalid email' },
-            { field: 'email', message: 'A second one' },
-            { field: '__proto__', message: 'Odd' },
-          ],
-        },
-        { 'retry-after': '30' },
-      ),
-    );
+  it('gives back a refusal for the page to explain: status, code, message, fields, wait, and all it said', async () => {
+    const refusal = {
+      message: 'Validation failed',
+      code: 'SOME_CODE',
+      errors: [
+        { field: 'email', message: 'Invalid email' },
+        { field: 'email', message: 'A second one' },
+        { field: '__proto__', message: 'Odd' },
+      ],
+    };
+    fetchMock.mockResolvedValue(answer(400, refusal, { 'retry-after': '30' }));
 
     const result = await apiSend(
       pageRequest(),
@@ -295,6 +290,8 @@ describe('sending a form to the API, or asking for a signed-in customer', () => 
       message: 'Validation failed',
       fields: { email: 'Invalid email', ['__proto__']: 'Odd' },
       retryAfter: 30,
+      // Unchecked, for a page that expects more (part 17B).
+      body: refusal,
     });
     expect(Object.getPrototypeOf((result as { fields: object }).fields)).toBe(
       Object.prototype,

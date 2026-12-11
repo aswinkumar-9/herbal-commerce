@@ -226,8 +226,10 @@ const customersSchema = z.object({
   topCustomers: z.array(
     z.object({
       userId: z.string(),
-      name: z.string(),
-      email: z.string(),
+      // Empty for a customer who erased their account (part 17B): what
+      // they bought still counts.
+      name: z.string().nullable(),
+      email: z.string().nullable(),
       orders: count,
       salesRupees: rupees,
     }),

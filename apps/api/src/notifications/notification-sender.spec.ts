@@ -101,7 +101,7 @@ function setup() {
     },
   };
   const mail = { send: jest.fn().mockResolvedValue(undefined) };
-  const logger = { warn: jest.fn(), error: jest.fn() };
+  const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
   const sender = new NotificationSender(
     prisma as unknown as PrismaService,
     mail as unknown as MailService,
@@ -406,6 +406,29 @@ describe('NotificationSender.sendDue', () => {
       'An email could not be sent, and is not tried again',
     );
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('never writes to a customer who erased their account, nor tries again (ADR 0053)', async () => {
+    const { sender, prisma, mail, logger } = setup();
+    prisma.notification.findUniqueOrThrow.mockResolvedValueOnce(
+      row({ order: { ...order, user: { email: null, fullName: null } } }),
+    );
+
+    await expect(sender.sendDue(NOW)).resolves.toEqual({
+      sent: 0,
+      retried: 0,
+      failed: 1,
+    });
+
+    expect(mail.send).not.toHaveBeenCalled();
+    expect(prisma.notification.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { id: ID, status: 'WAITING' },
+      data: { status: 'FAILED' },
+    });
+    expect(logger.info).toHaveBeenCalledWith(
+      { notificationId: ID, kind: 'ORDER_PAID' },
+      'An email was not sent: its customer erased their account',
+    );
   });
 
   it('tries again later when an email cannot be written: no Super User, or no shipment or refund to tell of', async () => {

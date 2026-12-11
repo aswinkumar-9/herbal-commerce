@@ -6,6 +6,7 @@ import {
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AuditContext } from '../audit/audit-context';
 import { AuditService } from '../audit/audit.service';
+import { live } from '../auth/live-account';
 import type {
   Prisma,
   StaffLinkPurpose,
@@ -95,7 +96,7 @@ export class AdminsService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: ADMIN_FIELDS,
     });
-    return { admins: admins.map(toSummary) };
+    return { admins: admins.map((admin) => toSummary(live(admin))) };
   }
 
   // Disables or enables an Admin. Asking for the status the Admin already
@@ -148,7 +149,7 @@ export class AdminsService {
         'Admin status changed',
       );
     }
-    return toSummary(admin);
+    return toSummary(live(admin));
   }
 
   // Deletes an Admin with their sessions and invitations. The audit log

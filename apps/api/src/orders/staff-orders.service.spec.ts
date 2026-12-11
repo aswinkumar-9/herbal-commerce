@@ -8,6 +8,7 @@ import type { OrdersService } from './orders.service';
 import { StaffOrdersService } from './staff-orders.service';
 
 const ORDER_ID = '4f7c2a9e-3b1d-4e8a-9c6f-2d5b8e1a7c30';
+const CUSTOMER_ID = '3c8e1f20-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 const AFTER = '5a8d3b0f-4c2e-4f9b-8d7a-3e6c9f2b8d41';
 const NOW = new Date('2026-11-09T06:00:00.000Z');
 
@@ -47,6 +48,7 @@ const ROW = {
   deliveryCity: 'Bengaluru',
   deliveryState: 'Karnataka',
   deliveryPincode: '560038',
+  user: { id: CUSTOMER_ID, erasedAt: null },
   items: [LINE],
 };
 
@@ -253,6 +255,7 @@ describe('StaffOrdersService.view', () => {
         state: 'Karnataka',
         pincode: '560038',
       },
+      customer: { id: CUSTOMER_ID, erasedAt: null },
     });
     expect(view).not.toHaveProperty('payment');
     expect(payments.staffPaymentFor).not.toHaveBeenCalled();
@@ -274,9 +277,27 @@ describe('StaffOrdersService.view', () => {
         hsnCode: true,
       },
     });
-    // What staff never see: whose account it is, and the idempotency key.
+    // The account only by its ID, for the customer's page (part 17B), and
+    // never the idempotency key.
+    expect(query.select.user).toEqual({
+      select: { id: true, erasedAt: true },
+    });
     expect(query.select).not.toHaveProperty('userId');
     expect(query.select).not.toHaveProperty('idempotencyKey');
+  });
+
+  it('says when its customer erased their account (ADR 0053)', async () => {
+    const { service, prisma } = setup();
+    const erasedAt = new Date('2026-12-03T06:30:00Z');
+    prisma.order.findUnique.mockResolvedValueOnce({
+      ...ROW,
+      user: { id: CUSTOMER_ID, erasedAt },
+    });
+
+    const view = await service.view(ORDER_ID, { withPayment: false });
+
+    expect(view.customer).toEqual({ id: CUSTOMER_ID, erasedAt });
+    expect(view.delivery.fullName).toBe('Asha K');
   });
 
   it('adds the payment for a Super User', async () => {

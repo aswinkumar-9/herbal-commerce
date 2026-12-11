@@ -58,7 +58,8 @@ function count(fields: AuditFields, key: string): number | null {
 // came from a developer command.
 export function whoActed(entry: AuditEntry): string {
   if (entry.actor) {
-    return entry.actor.fullName;
+    // Nothing is kept of a customer who erased their account (ADR 0053).
+    return entry.actor.fullName ?? 'A customer who deleted their account';
   }
   return entry.actorId
     ? 'Someone whose account is gone'
@@ -83,7 +84,8 @@ function pageOf(entry: AuditEntry): string | null {
   }
   if (targetType === 'user') {
     if (target?.role === 'CUSTOMER') {
-      return `/customers/${targetId}`;
+      // An erased account has no page (part 17B, ADR 0053).
+      return target.fullName === null ? null : `/customers/${targetId}`;
     }
     return target?.role === 'ADMIN' ? '/admins' : null;
   }
@@ -125,6 +127,9 @@ function thing(entry: AuditEntry, name: string): Thing {
 
 // The person an account entry is about.
 function personIn(entry: AuditEntry): Thing {
+  if (entry.target && entry.target.fullName === null) {
+    return thing(entry, 'a customer who later deleted their account');
+  }
   const name =
     entry.target?.fullName ??
     text(entry.after, 'fullName') ??
@@ -204,6 +209,20 @@ export function tell(entry: AuditEntry): Told {
       return { who, words: ['disabled the account of', personIn(entry)] };
     case 'customer.enabled':
       return { who, words: ['enabled the account of', personIn(entry)] };
+    // Part 17B: a customer deleted their own account (ADR 0053), and
+    // nothing of them is kept to name them by.
+    case 'customer.erased': {
+      const kept = count(entry.after, 'ordersKept') ?? 0;
+      return {
+        who: 'A customer',
+        words: [
+          'deleted their account',
+          kept === 0
+            ? ''
+            : `(${kept === 1 ? '1 order' : `${kept} orders`} kept for the tax records)`,
+        ],
+      };
+    }
     case 'staff.mfa_set_up':
       return entry.actorId !== null && entry.actorId === entry.targetId
         ? { who, words: ['set up their authenticator app'] }

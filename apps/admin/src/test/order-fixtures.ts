@@ -67,6 +67,10 @@ export const PAID = {
     state: 'Karnataka',
     pincode: '560038',
   },
+  customer: {
+    id: '3c8e1f20-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+    erasedAt: null as string | null,
+  },
   payment: payment(929) as ReturnType<typeof payment> | null,
 };
 

@@ -55,8 +55,10 @@ export interface CustomersReport {
   // 2026-11-27).
   topCustomers: {
     userId: string;
-    name: string;
-    email: string;
+    // Empty for a customer who erased their account (ADR 0053): their
+    // orders still count.
+    name: string | null;
+    email: string | null;
     orders: number;
     salesRupees: number;
   }[];

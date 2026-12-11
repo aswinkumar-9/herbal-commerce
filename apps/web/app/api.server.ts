@@ -205,6 +205,9 @@ export type ApiAnswer<T> =
       fields: Record<string, string>;
       // From Retry-After, in seconds, when the API says how long to wait.
       retryAfter: number | undefined;
+      // The refusal as the API sent it, for one that says more, such as
+      // what keeps an account from being deleted (part 17B). Unchecked.
+      body?: unknown;
     };
 
 const refusalSchema = z.object({
@@ -310,9 +313,8 @@ export async function apiSend<T>(
   if (response.status >= 500) {
     console.error(`The API answered ${what} with ${response.status}`);
   }
-  const refusal = refusalSchema.safeParse(
-    await response.json().catch(() => undefined),
-  );
+  const refused: unknown = await response.json().catch(() => undefined);
+  const refusal = refusalSchema.safeParse(refused);
   const said = refusal.success ? refusal.data : {};
   const fields: Record<string, string> = {};
   for (const { field, message } of said.errors ?? []) {
@@ -331,6 +333,7 @@ export async function apiSend<T>(
     message: Array.isArray(said.message) ? said.message[0] : said.message,
     fields,
     retryAfter: wait && /^\d{1,5}$/.test(wait) ? Number(wait) : undefined,
+    body: refused,
   };
 }
 

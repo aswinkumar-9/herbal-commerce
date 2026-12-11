@@ -21,6 +21,7 @@ export default [
     route('reset-password', 'routes/reset-password.tsx'),
     route('account', 'routes/account.tsx'),
     route('account/password', 'routes/account-password.tsx'),
+    route('account/delete', 'routes/account-delete.tsx'),
     route('account/addresses/new', 'routes/address-new.tsx'),
     route('account/addresses/:id', 'routes/address-edit.tsx'),
     // The cart and checkout (ADR 0042).

@@ -6,6 +6,12 @@ export const MAX_REASON_LENGTH = 1000;
 
 const SEARCH = 'Search with 2 to 100 characters';
 
+// What staff see and set. An erased account (ADR 0053) is never shown.
+const STATUS = z.enum(
+  [UserStatus.ACTIVE, UserStatus.DISABLED],
+  'Use ACTIVE or DISABLED',
+);
+
 // A page of customers for staff (part 17A, ADR 0052), the newest first:
 // those found by ?q=, by a part of their name or email, their phone, or an
 // order's reference, and those disabled or not. Pages continue after the
@@ -15,7 +21,7 @@ export const staffCustomerListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   after: z.uuid().optional(),
   q: z.string().trim().min(2, SEARCH).max(100, SEARCH).optional(),
-  status: z.enum(UserStatus, 'Use ACTIVE or DISABLED').optional(),
+  status: STATUS.optional(),
 });
 export type StaffCustomerListQuery = z.infer<
   typeof staffCustomerListQuerySchema
@@ -27,7 +33,7 @@ const WHY = `Say why, in at most ${MAX_REASON_LENGTH} characters`;
 // into the audit log, and staff see it on the customer's page while the
 // account is disabled.
 export const customerStatusSchema = z.object({
-  status: z.enum(UserStatus, 'Use ACTIVE or DISABLED'),
+  status: STATUS,
   reason: z.string(WHY).trim().min(1, WHY).max(MAX_REASON_LENGTH, WHY),
 });
 export type CustomerStatusInput = z.infer<typeof customerStatusSchema>;

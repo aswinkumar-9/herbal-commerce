@@ -86,6 +86,20 @@ describe('MailService', () => {
     expect(message.html).not.toContain('href');
   });
 
+  it('sends the account-erased notice to the address it had, saying what is kept, without any link (ADR 0053)', async () => {
+    await service.sendAccountErasedNotice('asha@example.com', 'Asha <Rao>');
+    const message = send.mock.calls[0][0];
+    expect(message.to).toBe('asha@example.com');
+    expect(message.subject).toBe('Your account was deleted');
+    expect(message.text).toContain('Hello Asha <Rao>,');
+    expect(message.text).toContain('saved addresses and cart are erased');
+    expect(message.text).toContain('keep the records of your orders');
+    expect(message.text).toContain('sign up again with this email address');
+    expect(message.html).toContain('Hello Asha &lt;Rao&gt;,');
+    expect(message.text).not.toContain('http');
+    expect(message.html).not.toContain('href');
+  });
+
   it('sends the Admin invitation with its link, valid for 72 hours', async () => {
     await service.sendAdminInvitation(
       'dev.admin1@example.com',

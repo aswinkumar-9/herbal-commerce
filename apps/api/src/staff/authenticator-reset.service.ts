@@ -7,6 +7,7 @@ import {
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AuditContext } from '../audit/audit-context';
 import { AuditService } from '../audit/audit.service';
+import { live } from '../auth/live-account';
 import { LoginAttemptsService } from '../auth/login-attempts.service';
 import { PasswordService } from '../auth/password.service';
 import { generateToken } from '../auth/token.util';
@@ -100,10 +101,12 @@ export class AuthenticatorResetService {
         where: { userId: id, revokedAt: null },
         data: { revokedAt: now },
       });
-      const resetAdmin = await tx.user.findUniqueOrThrow({
-        where: { id },
-        select: { id: true, email: true, fullName: true },
-      });
+      const resetAdmin = live(
+        await tx.user.findUniqueOrThrow({
+          where: { id },
+          select: { id: true, email: true, fullName: true },
+        }),
+      );
       // Every email to one address counts (ADR 0009). Over the limit, the
       // 429 undoes this transaction too.
       await this.limits.consume('emailsToAddress', resetAdmin.email);
@@ -147,10 +150,12 @@ export class AuthenticatorResetService {
     }
     const ip = context.ip ?? 'unknown';
     await this.attempts.check(email, ip);
-    const stored = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { passwordHash: true },
-    });
+    const stored = live(
+      await this.prisma.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: { passwordHash: true },
+      }),
+    );
     const now = new Date();
     const isRight = await this.passwords.verify(
       stored.passwordHash,
