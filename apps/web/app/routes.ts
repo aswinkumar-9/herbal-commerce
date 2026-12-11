@@ -40,6 +40,9 @@ export default [
     route('support', 'routes/support.tsx'),
     route('support/new', 'routes/support-new.tsx'),
     route('support/:id', 'routes/support-ticket.tsx'),
+    // What is new with the customer's orders, returns and help requests,
+    // behind the bell in the menu (part 18B, ADR 0055).
+    route('notifications', 'routes/notifications.tsx'),
     // The policy pages (ADR 0040): /privacy, /terms, /refunds, /shipping and
     // /contact. Any other single word is "not found", from the loader.
     route(':page', 'routes/policy.tsx'),

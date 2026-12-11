@@ -1079,6 +1079,48 @@ export const text = {
       },
     },
   },
+  // The bell and the customer's notifications (part 18B, ADR 0055). Each
+  // says what its email said.
+  notifications: {
+    title: 'Notifications',
+    description:
+      'News of your orders, your returns and your help requests at Herbal Commerce.',
+    intro:
+      'Each step of your orders and returns, and our replies to your help requests. The latest 20 show here.',
+    empty: 'Nothing here yet',
+    emptyHint:
+      'When an order moves on, a return is handled or we answer a help request, you see it here.',
+    new: 'New',
+    // The bell in the menu, read out with how many are new.
+    bell: 'Notifications',
+    bellHolding: (count: number) => `Notifications, ${count} new`,
+    kinds: {
+      ORDER_PAID: (order: string) => `Your order ${order} is confirmed`,
+      ORDER_PACKED: (order: string) => `Your order ${order} is packed`,
+      ORDER_SHIPPED: (order: string) => `Your order ${order} is on its way`,
+      SHIPMENT_CORRECTED: (order: string) =>
+        `New tracking details for your order ${order}`,
+      ORDER_DELIVERED: (order: string) => `Your order ${order} is delivered`,
+      ORDER_CANCELLED: (order: string) => `Your order ${order} is cancelled`,
+      REFUND_PROCESSED: (order: string) =>
+        `Your refund for order ${order} is complete`,
+      RETURN_ACCEPTED: (orderReturn: string) =>
+        `Your return ${orderReturn} is accepted`,
+      RETURN_REFUSED: (orderReturn: string) =>
+        `Your return ${orderReturn} is not accepted`,
+      RETURN_PICKUP_BOOKED: (orderReturn: string) =>
+        `A courier will pick up your return ${orderReturn}`,
+      RETURN_PICKUP_CORRECTED: (orderReturn: string) =>
+        `New pickup details for your return ${orderReturn}`,
+      RETURN_RECEIVED: (orderReturn: string) =>
+        `Your return ${orderReturn} has arrived`,
+      TICKET_REPLIED: (request: string) =>
+        `We replied to your request ${request}`,
+    },
+    // Money given back, with how much.
+    refunded: (amount: string, order: string) =>
+      `Your refund of ${amount} for order ${order} is complete`,
+  },
   // The policy pages (part 14B, ADR 0040). Their words are the Super
   // User's, from the console; these are only the names and the frame.
   policies: {

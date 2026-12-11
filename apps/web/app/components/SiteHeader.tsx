@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, useRouteLoaderData } from 'react-router';
+import { Bell } from '@phosphor-icons/react';
 import { SHOP_MOTION } from '@herbal/design';
+import { BELL_MOST } from '../notifications.ts';
 import { text } from '../text/en.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 
@@ -56,6 +58,43 @@ function LinkWords({ link }: { link: SiteLink }) {
       </span>
       <span className="sr-only">{text.nav.cartHolding(link.count)}</span>
     </>
+  );
+}
+
+// The bell, once signed in, on every screen: the way to the customer's
+// notifications, with how many are new on a gold badge (part 18B). Read
+// out as "Notifications, 3 new". No badge while none are, or the API
+// can't say.
+function NotificationsBell() {
+  const root = useRouteLoaderData<{
+    signedIn: boolean;
+    unread?: number | null;
+  }>('root');
+  if (!root?.signedIn) {
+    return null;
+  }
+  const unread = root.unread ?? 0;
+  return (
+    <NavLink
+      prefetch="intent"
+      to="/notifications"
+      aria-label={
+        unread > 0
+          ? text.notifications.bellHolding(unread)
+          : text.notifications.bell
+      }
+      className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-primary-soft hover:text-primary active:scale-95 aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary"
+    >
+      <Bell aria-hidden="true" weight="regular" className="size-5" />
+      {unread > 0 ? (
+        <span
+          aria-hidden="true"
+          className="caption-3 absolute -top-1 -right-1 min-w-5 rounded-full bg-gold px-1 py-0.5 text-center text-on-gold"
+        >
+          {unread > BELL_MOST ? `${BELL_MOST}+` : unread}
+        </span>
+      ) : null}
+    </NavLink>
   );
 }
 
@@ -178,6 +217,7 @@ export function SiteHeader({
               </li>
             ))}
           </ul>
+          <NotificationsBell />
           <ThemeSwitch name="theme-bar" place="bar" />
           {/* Its two lines turn into a cross as the menu opens. */}
           <button

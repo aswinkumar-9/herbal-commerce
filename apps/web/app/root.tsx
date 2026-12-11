@@ -7,6 +7,7 @@ import type { Route } from './+types/root';
 import styles from './app.css?url';
 import { cartPacks } from './cart.server.ts';
 import { NonceContext } from './nonce.ts';
+import { unreadCount } from './notifications.server.ts';
 import { sessionMiddleware, sessionOf } from './session.server.ts';
 import { SiteFrame } from './components/SiteFrame.tsx';
 import { ErrorPage } from './components/StatusPages.tsx';
@@ -15,12 +16,18 @@ import { ErrorPage } from './components/StatusPages.tsx';
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware];
 
 // What every page needs to know, for the menu: whether a customer is
-// signed in, and how many packs their cart holds (part 14C). Nothing else
-// of the session ever reaches the browser.
+// signed in, how many packs their cart holds (part 14C) and how many of
+// their notifications are new (part 18B). Nothing else of the session ever
+// reaches the browser.
 export async function loader({ request, context }: Route.LoaderArgs) {
+  const [packs, unread] = await Promise.all([
+    cartPacks(request, context),
+    unreadCount(request, context),
+  ]);
   return {
     signedIn: sessionOf(context).current !== null,
-    cartPacks: await cartPacks(request, context),
+    cartPacks: packs,
+    unread,
   };
 }
 
