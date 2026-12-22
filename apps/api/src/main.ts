@@ -31,8 +31,11 @@ async function bootstrap() {
   app.useBodyParser('json', { limit: '100kb', inflate: false });
   app.setGlobalPrefix('v1', { exclude: ['health', 'health/ready'] });
   app.enableShutdownHooks();
-  // Listen on localhost only while developing.
-  await app.listen(config.get('API_PORT', { infer: true }), '127.0.0.1');
+  // On a laptop, this computer only (API_HOST is 127.0.0.1 unless set).
+  await app.listen(
+    config.get('API_PORT', { infer: true }),
+    config.get('API_HOST', { infer: true }),
+  );
 }
 
 void bootstrap();

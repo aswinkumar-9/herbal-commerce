@@ -2,7 +2,8 @@
 # (part 19, ADR 0056): lint, types, unit tests, formatting and the
 # production builds of the API, the admin console, the website and the
 # design system. Each check runs even when one before it fails, so a single
-# run shows everything there is to fix.
+# run shows everything there is to fix. After a merge, the Docker images are
+# built too (part 20, ADR 0057).
 name: Checks
 
 on:
@@ -243,3 +244,44 @@ jobs:
       - name: The API's log, when something failed
         if: ${{ failure() }}
         run: tail -n 100 "$RUNNER_TEMP/api.log" || true
+
+  # The three Docker images (part 20, ADR 0057), built after each merge and
+  # by hand from the Actions tab, never for a pull request, to save minutes.
+  # Nothing is pushed anywhere.
+  images:
+    name: Docker images
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the API's image
+        run: docker build --file apps/api/Dockerfile --tag herbal-api:checks .
+
+      - name: Build the website's image
+        if: ${{ !cancelled() }}
+        run: docker build --file apps/web/Dockerfile --tag herbal-web:checks .
+
+      - name: Build the admin console's image
+        if: ${{ !cancelled() }}
+        run: >-
+          docker build --file apps/admin/Dockerfile
+          --build-arg ADMIN_MEDIA_BASE_URL=https://api.example.com/media
+          --tag herbal-admin:checks .
+
+      - name: None of them runs as root
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for image in herbal-api herbal-web herbal-admin; do
+            user=$(docker image inspect --format '{{.Config.User}}' "$image:checks") || { status=1; continue; }
+            case "$user" in
+              ''|root|0|0:*) echo "$image runs as root"; status=1 ;;
+              *) echo "$image runs as $user" ;;
+            esac
+          done
+          exit $status
