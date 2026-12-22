@@ -14,7 +14,8 @@
     "lint": "oxlint app/ server/",
     "test": "vitest run",
     "art": "node scripts/make-art.ts",
-    "format": "prettier --write \"app/**/*.{ts,tsx,css}\" \"server/**/*.ts\" \"*.ts\""
+    "format": "prettier --write \"app/**/*.{ts,tsx,css}\" \"server/**/*.ts\" \"*.ts\"",
+    "format:check": "prettier --check \"app/**/*.{ts,tsx,css}\" \"server/**/*.ts\" \"*.ts\""
   },
   "dependencies": {
     "@herbal/design": "workspace:*",

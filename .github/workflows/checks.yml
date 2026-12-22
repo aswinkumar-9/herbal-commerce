@@ -1,0 +1,111 @@
+# The checks GitHub runs on every pull request and every push to main
+# (part 19, ADR 0056): lint, types, unit tests, formatting and the
+# production builds of the API, the admin console, the website and the
+# design system. Each check runs even when one before it fails, so a single
+# run shows everything there is to fix.
+name: Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same pull request or branch stops the older run, so
+# its minutes aren't spent twice.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+# Reading the code is all the checks need.
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      # Prisma's config asks for a database address. Making the client
+      # never connects to it.
+      DATABASE_URL: postgresql://checks:checks@127.0.0.1:5432/checks
+    steps:
+      # Each action is pinned to the commit of its release, never a tag
+      # that could be moved.
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.14.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install packages, exactly as locked
+        run: pnpm install --frozen-lockfile
+
+      - name: Make the API's database client
+        id: ready
+        run: pnpm --filter api exec prisma generate --config prisma7.config.ts
+
+      # The API
+      - name: API lint
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm api:lint
+      - name: API types
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm api:typecheck
+      - name: API tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm api:test
+      - name: API formatting
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm --filter api format:check
+
+      # The admin console
+      - name: Console lint
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm admin:lint
+      - name: Console tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm admin:test
+      - name: Console formatting
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm --filter admin format:check
+      - name: Console build, with its types and security policy
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm admin:build
+
+      # The website
+      - name: Website lint
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm web:lint
+      - name: Website tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm web:test
+      - name: Website formatting
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm --filter web format:check
+      - name: Website build, with its types, started under a stand-in API
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm web:build
+
+      # The design system
+      - name: Design system types
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm design:typecheck
+      - name: Design system tests
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm design:test
+      - name: Design system preview build, with its security policy
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: pnpm design:preview:build
