@@ -61,12 +61,16 @@ const toggle = () => screen.getByRole('button', { name: 'Menu' });
 const panel = () => document.getElementById('menu') as HTMLElement;
 
 // A page under the root, whose loader says whether someone is signed in.
-function openAs(signedIn: boolean, cartPacks: number | null = null) {
+function openAs(
+  signedIn: boolean,
+  cartPacks: number | null = null,
+  unread: number | null = null,
+) {
   const Stub = createRoutesStub([
     {
       id: 'root',
       path: '/',
-      loader: () => ({ signedIn, cartPacks }),
+      loader: () => ({ signedIn, cartPacks, unread }),
       Component: Page,
     },
   ]);
@@ -107,7 +111,7 @@ describe('the customer’s place in the menu', () => {
       '/orders',
     );
     expect(
-      within(bar)
+      within(within(bar).getByRole('list'))
         .getAllByRole('link')
         .map((link) => link.textContent)
         .slice(-2),
@@ -162,6 +166,48 @@ describe('the cart in the menu', () => {
     await screen.findByRole('navigation', { name: 'Main' });
     expect(
       screen.queryByRole('link', { name: /^Cart/, hidden: true }),
+    ).toBeNull();
+  });
+});
+
+describe('the bell in the menu', () => {
+  it('is in the bar once signed in, on every screen, with how many are new, read out', async () => {
+    openAs(true, null, 3);
+    const bar = await screen.findByRole('navigation', { name: 'Main' });
+    const bell = within(bar).getByRole('link', {
+      name: 'Notifications, 3 new',
+    });
+    expect(bell).toHaveAttribute('href', '/notifications');
+    expect(bell).toHaveTextContent(/^3$/);
+    // Not in the list the phone menu hides: the bar keeps it.
+    expect(
+      within(within(bar).getByRole('list')).queryByRole('link', {
+        name: /^Notifications/,
+        hidden: true,
+      }),
+    ).toBeNull();
+  });
+
+  it('stops counting at 99, and shows no number while none are new, or the API can’t say', async () => {
+    openAs(true, null, 120);
+    expect(
+      await screen.findByRole('link', { name: 'Notifications, 120 new' }),
+    ).toHaveTextContent(/^99\+$/);
+    cleanup();
+    for (const unread of [0, null]) {
+      openAs(true, null, unread);
+      expect(
+        await screen.findByRole('link', { name: 'Notifications' }),
+      ).toHaveTextContent(/^$/);
+      cleanup();
+    }
+  });
+
+  it('is not there for a visitor', async () => {
+    openAs(false);
+    await screen.findByRole('navigation', { name: 'Main' });
+    expect(
+      screen.queryByRole('link', { name: /^Notifications/, hidden: true }),
     ).toBeNull();
   });
 });

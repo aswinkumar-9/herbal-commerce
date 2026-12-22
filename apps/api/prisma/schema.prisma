@@ -67,6 +67,8 @@ model User {
   tickets                 SupportTicket[]  @relation("TicketCustomer")
   ticketsResolved         SupportTicket[]  @relation("TicketResolvedBy")
   ticketReplies           SupportMessage[]
+  // When a customer last opened their notifications (part 18B, ADR 0055).
+  notificationsSeen       NotificationsSeen?
 
   @@index([role])
   @@map("users")
@@ -971,7 +973,24 @@ model Notification {
   @@unique([returnId, kind], map: "notifications_once_per_return", where: { kind: { not: "RETURN_PICKUP_CORRECTED" } })
   // For the sender: the waiting ones, the most due first.
   @@index([status, nextAttemptAt])
+  // For a customer's notifications on the website (part 18B): each of
+  // their orders' steps, the newest first.
+  @@index([orderId, createdAt])
   @@map("notifications")
+}
+
+// When a customer last opened their notifications on the website (part
+// 18B, ADR 0055). The notifications themselves are what is already kept:
+// each order step told by email, and the shop's replies to their support
+// requests. Those since seenAt are new; with no row, all are. A trigger
+// lets only a customer have one, and seenAt only move on.
+model NotificationsSeen {
+  userId String   @id @db.Uuid
+  seenAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications_seen")
 }
 
 // The website's policy pages (ADR 0040). The list is fixed: a new page is a

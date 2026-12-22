@@ -30,54 +30,83 @@ describe('what every page knows', () => {
     fetchMock.mockReset();
   });
 
-  it('is only whether a customer is signed in, and how many packs their cart holds: never their session', async () => {
-    fetchMock.mockResolvedValue(
-      answer(200, {
-        items: [
-          {
-            product: { name: 'Tulsi Tea', slug: 'tulsi-tea', imageUrl: null },
-            sku: 'TUL-TEA-100',
-            quantity: 100,
-            unit: 'G',
-            mrpRupees: 250,
-            priceRupees: 220,
+  it('is only whether a customer is signed in, how many packs their cart holds and how many notifications are new: never their session', async () => {
+    fetchMock.mockImplementation(async (url) =>
+      String(url).endsWith('/unread')
+        ? answer(200, { unread: 2 })
+        : answer(200, {
+            items: [
+              {
+                product: {
+                  name: 'Tulsi Tea',
+                  slug: 'tulsi-tea',
+                  imageUrl: null,
+                },
+                sku: 'TUL-TEA-100',
+                quantity: 100,
+                unit: 'G',
+                mrpRupees: 250,
+                priceRupees: 220,
+                packs: 2,
+                lineTotalRupees: 440,
+                status: 'AVAILABLE',
+              },
+              {
+                product: {
+                  name: 'Neem Soap',
+                  slug: 'neem-soap',
+                  imageUrl: null,
+                },
+                sku: 'NEM-SOP-1',
+                quantity: 1,
+                unit: 'PIECES',
+                mrpRupees: 90,
+                priceRupees: 90,
+                packs: 1,
+                lineTotalRupees: 90,
+                status: 'OUT_OF_STOCK',
+              },
+            ],
             packs: 2,
-            lineTotalRupees: 440,
-            status: 'AVAILABLE',
-          },
-          {
-            product: { name: 'Neem Soap', slug: 'neem-soap', imageUrl: null },
-            sku: 'NEM-SOP-1',
-            quantity: 1,
-            unit: 'PIECES',
-            mrpRupees: 90,
-            priceRupees: 90,
-            packs: 1,
-            lineTotalRupees: 90,
-            status: 'OUT_OF_STOCK',
-          },
-        ],
-        packs: 2,
-        subtotalRupees: 440,
-        mrpTotalRupees: 500,
-      }),
+            subtotalRupees: 440,
+            mrpTotalRupees: 500,
+          }),
     );
-    expect(await asked(true)).toEqual({ signedIn: true, cartPacks: 3 });
-    const [url, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
-    expect(String(url)).toBe('http://127.0.0.1:3000/v1/me/cart');
-    expect(new Headers(init.headers).get('authorization')).toBe(
-      'Bearer access.jwt.one',
-    );
+    expect(await asked(true)).toEqual({
+      signedIn: true,
+      cartPacks: 3,
+      unread: 2,
+    });
+    const calls = fetchMock.mock.calls as [URL, RequestInit][];
+    expect(calls.map(([url]) => String(url)).sort()).toEqual([
+      'http://127.0.0.1:3000/v1/me/cart',
+      'http://127.0.0.1:3000/v1/me/notifications/unread',
+    ]);
+    for (const [, init] of calls) {
+      expect(new Headers(init.headers).get('authorization')).toBe(
+        'Bearer access.jwt.one',
+      );
+    }
   });
 
   it('asks nothing for a visitor', async () => {
-    expect(await asked(false)).toEqual({ signedIn: false, cartPacks: null });
+    expect(await asked(false)).toEqual({
+      signedIn: false,
+      cartPacks: null,
+      unread: null,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('never turns a page away when the cart can’t be read', async () => {
-    fetchMock.mockResolvedValue(answer(503, { message: 'Server busy' }));
-    expect(await asked(true)).toEqual({ signedIn: true, cartPacks: null });
+  it('never turns a page away when the cart or the notifications can’t be read', async () => {
+    fetchMock.mockImplementation(async () =>
+      answer(503, { message: 'Server busy' }),
+    );
+    expect(await asked(true)).toEqual({
+      signedIn: true,
+      cartPacks: null,
+      unread: null,
+    });
   });
 });
 
