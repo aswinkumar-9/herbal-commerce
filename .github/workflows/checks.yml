@@ -109,3 +109,56 @@ jobs:
       - name: Design system preview build, with its security policy
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm design:preview:build
+
+  # Every migration applied in order to an empty database, as production
+  # will be, then the tables compared with schema.prisma. Prisma doesn't
+  # model the triggers and checks written by hand in the migrations; each
+  # part checks those on a throwaway database.
+  database:
+    name: Database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        # The same PostgreSQL as docker-compose.yml, made for this run only.
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: checks
+          POSTGRES_PASSWORD: checks
+          POSTGRES_DB: checks
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U checks -d checks"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://checks:checks@127.0.0.1:5432/checks
+    steps:
+      - name: Get the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.14.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install packages, exactly as locked
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply every migration to an empty database
+        working-directory: apps/api
+        run: pnpm exec prisma migrate deploy --config prisma7.config.ts
+
+      - name: The database matches the schema
+        working-directory: apps/api
+        run: pnpm exec prisma migrate diff --config prisma7.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code
