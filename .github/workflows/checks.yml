@@ -113,11 +113,12 @@ jobs:
   # Every migration applied in order to an empty database, as production
   # will be, then the tables compared with schema.prisma. Prisma doesn't
   # model the triggers and checks written by hand in the migrations; each
-  # part checks those on a throwaway database.
+  # part checks those on a throwaway database. Then the smoke test, against
+  # the API built and started on that database with a small shop.
   database:
-    name: Database
+    name: Database and smoke test
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     services:
       postgres:
         # The same PostgreSQL as docker-compose.yml, made for this run only.
@@ -133,8 +134,36 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      # The same Valkey and Mailpit as docker-compose.yml. A service can't
+      # be given a password on GitHub, so this Valkey has none; it is only
+      # reachable from this run.
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      mailpit:
+        image: axllent/mailpit:v1.30
+        ports:
+          - 1025:1025
+          - 8025:8025
     env:
       DATABASE_URL: postgresql://checks:checks@127.0.0.1:5432/checks
+      # The API and the smoke test, as on a laptop (README), but every
+      # setting from here: there is no .env.
+      NODE_ENV: development
+      LOG_LEVEL: warn
+      API_PORT: 3000
+      VALKEY_URL: redis://127.0.0.1:6379
+      MEDIA_BASE_URL: http://127.0.0.1:3000/media
+      API_URL: http://127.0.0.1:3000
+      MAILPIT_URL: http://127.0.0.1:8025
+      # No payment keys are kept on GitHub, so Razorpay is never called.
+      SMOKE_WITHOUT_RAZORPAY: '1'
     steps:
       - name: Get the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,3 +191,55 @@ jobs:
       - name: The database matches the schema
         working-directory: apps/api
         run: pnpm exec prisma migrate diff --config prisma7.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+      # Secrets made for this run alone and hidden from its log. The
+      # Razorpay key is only well formed: nothing calls Razorpay.
+      - name: Make this run's secrets and folders
+        run: |
+          secret() { openssl rand -base64 48 | tr '+/' '-_' | tr -d '=' | tr -d '[:space:]'; }
+          for name in JWT_ACCESS_SECRET MFA_ENCRYPTION_KEY RAZORPAY_WEBHOOK_SECRET; do
+            value="$(secret)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+          value="$(openssl rand -hex 16)"
+          echo "::add-mask::$value"
+          echo "RAZORPAY_KEY_SECRET=$value" >> "$GITHUB_ENV"
+          echo "RAZORPAY_KEY_ID=rzp_test_checks$(openssl rand -hex 4)" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/media" "$RUNNER_TEMP/private"
+          echo "MEDIA_DIR=$RUNNER_TEMP/media" >> "$GITHUB_ENV"
+          echo "PRIVATE_MEDIA_DIR=$RUNNER_TEMP/private" >> "$GITHUB_ENV"
+
+      - name: Fill a small shop to buy from
+        working-directory: apps/api
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/checks-shop.sql
+          node scripts/checks-shop-images.cjs
+
+      - name: Build the API
+        working-directory: apps/api
+        run: |
+          pnpm exec prisma generate --config prisma7.config.ts
+          pnpm build
+
+      - name: Start the API
+        working-directory: apps/api
+        run: |
+          nohup node dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:3000/health/ready > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "The API did not start."
+          exit 1
+
+      - name: Smoke test
+        run: pnpm api:smoke
+
+      # The API's log hides tokens and cookies, and never holds request
+      # bodies (docs/security.md).
+      - name: The API's log, when something failed
+        if: ${{ failure() }}
+        run: tail -n 100 "$RUNNER_TEMP/api.log" || true
