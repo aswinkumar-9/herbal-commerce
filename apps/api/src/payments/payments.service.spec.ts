@@ -496,7 +496,10 @@ describe('PaymentsService', () => {
       expect(page.nextAfter).toBeNull();
       expect(page.refunds).toHaveLength(1);
       const query = prisma.refund.findMany.mock.calls[0][0];
-      expect(query.where).toEqual({ status: undefined, givenBackAt: undefined });
+      expect(query.where).toEqual({
+        status: undefined,
+        givenBackAt: undefined,
+      });
       expect(query.take).toBe(2);
       expect(query).not.toHaveProperty('cursor');
       expect(query).not.toHaveProperty('skip');
@@ -505,7 +508,11 @@ describe('PaymentsService', () => {
     it('lists only the failed refunds not given back by hand yet, or only those given back, when asked', async () => {
       const { service, prisma } = setup();
 
-      await service.listRefunds({ limit: 50, status: 'FAILED', givenBack: false });
+      await service.listRefunds({
+        limit: 50,
+        status: 'FAILED',
+        givenBack: false,
+      });
       await service.listRefunds({ limit: 50, givenBack: true });
 
       expect(prisma.refund.findMany.mock.calls.map(([q]) => q.where)).toEqual([
@@ -518,7 +525,11 @@ describe('PaymentsService', () => {
   describe('giveBackByHand (ADR 0038)', () => {
     const SUPER_USER_ID = 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c301';
     const NOTE = 'Bank transfer, UTR 412345678901';
-    const CONTEXT = { actorId: SUPER_USER_ID, ip: '203.0.113.9', requestId: 'req-7' };
+    const CONTEXT = {
+      actorId: SUPER_USER_ID,
+      ip: '203.0.113.9',
+      requestId: 'req-7',
+    };
     const givenBack = {
       id: REFUND_ID,
       razorpayPaymentId: 'pay_Late00000001',
@@ -531,7 +542,10 @@ describe('PaymentsService', () => {
       givenBackAt: NOW,
       givenBackNote: NOTE,
       givenBackBy: { id: SUPER_USER_ID, fullName: 'Ravi Kumar' },
-      payment: { orderId: ORDER.orderId, order: { reference: ORDER.reference } },
+      payment: {
+        orderId: ORDER.orderId,
+        order: { reference: ORDER.reference },
+      },
     };
 
     it('marks a failed refund given back, with the note and who, audits it on its order, and answers it naming the order', async () => {
@@ -548,13 +562,21 @@ describe('PaymentsService', () => {
 
       expect(prisma.refund.updateMany).toHaveBeenCalledWith({
         where: { id: REFUND_ID, status: 'FAILED', givenBackAt: null },
-        data: { givenBackAt: NOW, givenBackNote: NOTE, givenBackById: SUPER_USER_ID },
+        data: {
+          givenBackAt: NOW,
+          givenBackNote: NOTE,
+          givenBackById: SUPER_USER_ID,
+        },
       });
-      expect(prisma.refund.findUniqueOrThrow.mock.calls[0][0].select).toMatchObject({
+      expect(
+        prisma.refund.findUniqueOrThrow.mock.calls[0][0].select,
+      ).toMatchObject({
         givenBackAt: true,
         givenBackNote: true,
         givenBackBy: { select: { id: true, fullName: true } },
-        payment: { select: { orderId: true, order: { select: { reference: true } } } },
+        payment: {
+          select: { orderId: true, order: { select: { reference: true } } },
+        },
       });
       expect(audit.record).toHaveBeenCalledWith(prisma, {
         ...CONTEXT,
@@ -562,7 +584,12 @@ describe('PaymentsService', () => {
         targetType: 'order',
         targetId: ORDER.orderId,
         before: { refundId: REFUND_ID, givenBackAt: null, givenBackNote: null },
-        after: { refundId: REFUND_ID, amountRupees: 498, givenBackAt: NOW, givenBackNote: NOTE },
+        after: {
+          refundId: REFUND_ID,
+          amountRupees: 498,
+          givenBackAt: NOW,
+          givenBackNote: NOTE,
+        },
       });
       const { payment: _payment, ...fields } = givenBack;
       expect(refund).toEqual({
@@ -576,7 +603,13 @@ describe('PaymentsService', () => {
       const { service, prisma, notifications, razorpay } = setup();
       prisma.refund.findUniqueOrThrow.mockResolvedValueOnce(givenBack);
 
-      await service.giveBackByHand(REFUND_ID, { note: NOTE }, SUPER_USER_ID, CONTEXT, NOW);
+      await service.giveBackByHand(
+        REFUND_ID,
+        { note: NOTE },
+        SUPER_USER_ID,
+        CONTEXT,
+        NOW,
+      );
 
       expect(notifications.queue).not.toHaveBeenCalled();
       expect(notifications.wake).not.toHaveBeenCalled();
@@ -585,31 +618,56 @@ describe('PaymentsService', () => {
 
     it.each([
       ['an unknown refund', null, NotFoundException, REFUND_NOT_FOUND],
-      ['one already given back', { givenBackAt: NOW }, ConflictException, ALREADY_GIVEN_BACK],
-      ['one Razorpay has not refused', { givenBackAt: null }, ConflictException, NOT_FAILED],
-    ])('refuses %s, and audits nothing', async (_name, found, Refusal, message) => {
-      const { service, prisma, audit, logger } = setup();
-      prisma.refund.updateMany.mockResolvedValueOnce({ count: 0 });
-      prisma.refund.findUnique.mockResolvedValueOnce(found);
+      [
+        'one already given back',
+        { givenBackAt: NOW },
+        ConflictException,
+        ALREADY_GIVEN_BACK,
+      ],
+      [
+        'one Razorpay has not refused',
+        { givenBackAt: null },
+        ConflictException,
+        NOT_FAILED,
+      ],
+    ])(
+      'refuses %s, and audits nothing',
+      async (_name, found, Refusal, message) => {
+        const { service, prisma, audit, logger } = setup();
+        prisma.refund.updateMany.mockResolvedValueOnce({ count: 0 });
+        prisma.refund.findUnique.mockResolvedValueOnce(found);
 
-      const attempt = service.giveBackByHand(REFUND_ID, { note: NOTE }, SUPER_USER_ID, CONTEXT, NOW);
+        const attempt = service.giveBackByHand(
+          REFUND_ID,
+          { note: NOTE },
+          SUPER_USER_ID,
+          CONTEXT,
+          NOW,
+        );
 
-      await expect(attempt).rejects.toThrow(Refusal);
-      await expect(attempt).rejects.toThrow(message);
-      expect(prisma.refund.findUnique).toHaveBeenCalledWith({
-        where: { id: REFUND_ID },
-        select: { givenBackAt: true },
-      });
-      expect(prisma.refund.findUniqueOrThrow).not.toHaveBeenCalled();
-      expect(audit.record).not.toHaveBeenCalled();
-      expect(logger.info).not.toHaveBeenCalled();
-    });
+        await expect(attempt).rejects.toThrow(Refusal);
+        await expect(attempt).rejects.toThrow(message);
+        expect(prisma.refund.findUnique).toHaveBeenCalledWith({
+          where: { id: REFUND_ID },
+          select: { givenBackAt: true },
+        });
+        expect(prisma.refund.findUniqueOrThrow).not.toHaveBeenCalled();
+        expect(audit.record).not.toHaveBeenCalled();
+        expect(logger.info).not.toHaveBeenCalled();
+      },
+    );
 
     it('logs the refund, its order and who, never the note', async () => {
       const { service, prisma, logger } = setup();
       prisma.refund.findUniqueOrThrow.mockResolvedValueOnce(givenBack);
 
-      await service.giveBackByHand(REFUND_ID, { note: NOTE }, SUPER_USER_ID, CONTEXT, NOW);
+      await service.giveBackByHand(
+        REFUND_ID,
+        { note: NOTE },
+        SUPER_USER_ID,
+        CONTEXT,
+        NOW,
+      );
 
       expect(logger.info).toHaveBeenCalledWith(
         { refundId: REFUND_ID, orderId: ORDER.orderId, actorId: SUPER_USER_ID },

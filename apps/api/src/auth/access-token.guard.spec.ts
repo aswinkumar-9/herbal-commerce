@@ -41,7 +41,11 @@ class MixedRoutes {
 type Controller = { prototype: object };
 
 // The guard with the real Reflector, so the decorators above really count.
-function setup(controller: Controller, handler: string, authorization?: string) {
+function setup(
+  controller: Controller,
+  handler: string,
+  authorization?: string,
+) {
   const accessTokens = { verify: jest.fn().mockResolvedValue(USER) };
   const sessions = {
     liveSessionRole: jest.fn().mockResolvedValue('CUSTOMER'),
@@ -82,8 +86,18 @@ describe('AccessTokenGuard', () => {
   });
 
   it('rejects requests without a bearer token', async () => {
-    for (const header of [undefined, '', 'Basic dXNlcjpwYXNz', 'Bearer', 'Bearer a b']) {
-      const { guard, context, accessTokens } = setup(CustomerRoutes, 'me', header);
+    for (const header of [
+      undefined,
+      '',
+      'Basic dXNlcjpwYXNz',
+      'Bearer',
+      'Bearer a b',
+    ]) {
+      const { guard, context, accessTokens } = setup(
+        CustomerRoutes,
+        'me',
+        header,
+      );
 
       await expect(guard.canActivate(context)).rejects.toBeInstanceOf(
         UnauthorizedException,
@@ -121,8 +135,11 @@ describe('AccessTokenGuard', () => {
   });
 
   it('lets a live session through, sets the caller and turns off caching', async () => {
-    const { guard, context, accessTokens, sessions, request, response } =
-      setup(CustomerRoutes, 'me', 'bearer good.token');
+    const { guard, context, accessTokens, sessions, request, response } = setup(
+      CustomerRoutes,
+      'me',
+      'bearer good.token',
+    );
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(accessTokens.verify).toHaveBeenCalledWith('good.token', 'customer');
@@ -132,7 +149,10 @@ describe('AccessTokenGuard', () => {
       'customer',
     );
     expect(request.user).toEqual({ ...USER, role: 'CUSTOMER' });
-    expect(response.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    expect(response.setHeader).toHaveBeenCalledWith(
+      'Cache-Control',
+      'no-store',
+    );
   });
 
   // New in Part 3B-3: staff routes.

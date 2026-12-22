@@ -30,7 +30,8 @@ const admin = {
 };
 const REFUSED = { status: 400, message: 'Invalid or expired link' };
 // What the limiter throws once a limit is used up.
-const tooMany = () => Object.assign(new Error('Too many requests'), { status: 429 });
+const tooMany = () =>
+  Object.assign(new Error('Too many requests'), { status: 429 });
 
 function setup() {
   const tx = {
@@ -73,7 +74,9 @@ function setup() {
   };
   const mfa = {
     check: jest.fn().mockReturnValue(59_000_001),
-    seal: jest.fn((secret: string, boundTo: string) => `sealed:${boundTo}:${secret}`),
+    seal: jest.fn(
+      (secret: string, boundTo: string) => `sealed:${boundTo}:${secret}`,
+    ),
   };
   const passwords = { verify: jest.fn().mockResolvedValue(true) };
   const attempts = {
@@ -82,7 +85,9 @@ function setup() {
     succeeded: jest.fn().mockResolvedValue(undefined),
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
-  const mail = { sendAuthenticatorReset: jest.fn().mockResolvedValue(undefined) };
+  const mail = {
+    sendAuthenticatorReset: jest.fn().mockResolvedValue(undefined),
+  };
   const limits = { consume: jest.fn().mockResolvedValue(undefined) };
   const logger = { info: jest.fn(), warn: jest.fn() };
   const service = new AuthenticatorResetService(
@@ -96,11 +101,25 @@ function setup() {
     limits as unknown as RateLimitService,
     logger as unknown as PinoLogger,
   );
-  return { service, prisma, tx, links, mfa, passwords, attempts, audit, mail, limits, logger };
+  return {
+    service,
+    prisma,
+    tx,
+    links,
+    mfa,
+    passwords,
+    attempts,
+    audit,
+    mail,
+    limits,
+    logger,
+  };
 }
 
 const emailedToken = (mail: ReturnType<typeof setup>['mail']) =>
-  new URL(mail.sendAuthenticatorReset.mock.calls[0][2] as string).searchParams.get('token') ?? '';
+  new URL(
+    mail.sendAuthenticatorReset.mock.calls[0][2] as string,
+  ).searchParams.get('token') ?? '';
 
 describe('AuthenticatorResetService.reset (ADR 0038)', () => {
   it('stops the old key at once for an active Admin who accepted, and ends every session', async () => {
@@ -135,7 +154,14 @@ describe('AuthenticatorResetService.reset (ADR 0038)', () => {
       where: { userId: 'admin-1', usedAt: null },
     });
     const [{ data }] = tx.staffInvitation.create.mock.calls[0] as [
-      { data: { userId: string; purpose: string; tokenHash: string; expiresAt: Date } },
+      {
+        data: {
+          userId: string;
+          purpose: string;
+          tokenHash: string;
+          expiresAt: Date;
+        };
+      },
     ];
     expect(data.purpose).toBe('AUTHENTICATOR_RESET');
     expect(data.tokenHash).toBe(hashToken(emailedToken(mail)));
@@ -145,7 +171,9 @@ describe('AuthenticatorResetService.reset (ADR 0038)', () => {
     expect(mail.sendAuthenticatorReset).toHaveBeenCalledWith(
       admin.email,
       admin.fullName,
-      expect.stringMatching(/^http:\/\/localhost:5173\/reset-authenticator\?token=[\w-]{43}$/),
+      expect.stringMatching(
+        /^http:\/\/localhost:5173\/reset-authenticator\?token=[\w-]{43}$/,
+      ),
     );
     expect(result).toEqual({
       ...admin,
@@ -208,7 +236,10 @@ describe('AuthenticatorResetService.reset (ADR 0038)', () => {
     const result = await service.reset('admin-1', context);
 
     expect(result.emailSent).toBe(false);
-    const logged = JSON.stringify([logger.info.mock.calls, logger.warn.mock.calls]);
+    const logged = JSON.stringify([
+      logger.info.mock.calls,
+      logger.warn.mock.calls,
+    ]);
     expect(logged).toContain('admin-1');
     expect(logged).not.toContain(admin.email);
     expect(logged).not.toContain(emailedToken(mail));
@@ -230,11 +261,21 @@ describe('AuthenticatorResetService.complete (ADR 0038)', () => {
       message: 'Your authenticator app is set. Sign in with it.',
     });
 
-    expect(links.usable).toHaveBeenCalledWith(input.token, 'AUTHENTICATOR_RESET');
-    expect(passwords.verify).toHaveBeenCalledWith('$argon2id$theirs', input.password);
+    expect(links.usable).toHaveBeenCalledWith(
+      input.token,
+      'AUTHENTICATOR_RESET',
+    );
+    expect(passwords.verify).toHaveBeenCalledWith(
+      '$argon2id$theirs',
+      input.password,
+    );
     expect(mfa.check).toHaveBeenCalledWith(KEY, '287082', expect.any(Number));
     expect(tx.staffInvitation.updateMany).toHaveBeenCalledWith({
-      where: { id: 'link-1', usedAt: null, expiresAt: { gt: expect.any(Date) } },
+      where: {
+        id: 'link-1',
+        usedAt: null,
+        expiresAt: { gt: expect.any(Date) },
+      },
       data: { usedAt: expect.any(Date) },
     });
     expect(tx.user.update).toHaveBeenCalledWith({
@@ -258,7 +299,10 @@ describe('AuthenticatorResetService.complete (ADR 0038)', () => {
       after: { mfaEnabled: true },
     });
     expect(attempts.check).toHaveBeenCalledWith(admin.email, '198.51.100.4');
-    expect(attempts.succeeded).toHaveBeenCalledWith(admin.email, '198.51.100.4');
+    expect(attempts.succeeded).toHaveBeenCalledWith(
+      admin.email,
+      '198.51.100.4',
+    );
   });
 
   it('gives one answer for a wrong password or a wrong code, and counts each as a failed sign-in', async () => {
@@ -270,11 +314,17 @@ describe('AuthenticatorResetService.complete (ADR 0038)', () => {
         mfa.check.mockReturnValue(null);
       }
 
-      await expect(service.complete(input, publicContext)).rejects.toMatchObject({
+      await expect(
+        service.complete(input, publicContext),
+      ).rejects.toMatchObject({
         status: 401,
         message: WRONG_PASSWORD_OR_CODE,
       });
-      expect(attempts.failed).toHaveBeenCalledWith(admin.email, '198.51.100.4', 'admin-1');
+      expect(attempts.failed).toHaveBeenCalledWith(
+        admin.email,
+        '198.51.100.4',
+        'admin-1',
+      );
       expect(prisma.$transaction).not.toHaveBeenCalled();
       if (wrong === 'password') {
         // A wrong password never tells whether the code was right.
@@ -304,8 +354,12 @@ describe('AuthenticatorResetService.complete (ADR 0038)', () => {
       response: { errors: [{ field: 'code', message: NO_KEY_YET }] },
     });
 
-    links.usable.mockRejectedValueOnce(Object.assign(new Error(REFUSED.message), REFUSED));
-    await expect(service.complete(input, publicContext)).rejects.toMatchObject(REFUSED);
+    links.usable.mockRejectedValueOnce(
+      Object.assign(new Error(REFUSED.message), REFUSED),
+    );
+    await expect(service.complete(input, publicContext)).rejects.toMatchObject(
+      REFUSED,
+    );
     expect(passwords.verify).not.toHaveBeenCalled();
   });
 
@@ -313,10 +367,16 @@ describe('AuthenticatorResetService.complete (ADR 0038)', () => {
     const { service, tx, audit, attempts, links } = setup();
     tx.staffInvitation.updateMany.mockResolvedValue({ count: 0 });
 
-    await expect(service.complete(input, publicContext)).rejects.toMatchObject(REFUSED);
+    await expect(service.complete(input, publicContext)).rejects.toMatchObject(
+      REFUSED,
+    );
     expect(tx.user.update).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
     expect(attempts.succeeded).not.toHaveBeenCalled();
-    expect(links.refused).toHaveBeenCalledWith('AUTHENTICATOR_RESET', 'lost_race', 'admin-1');
+    expect(links.refused).toHaveBeenCalledWith(
+      'AUTHENTICATOR_RESET',
+      'lost_race',
+      'admin-1',
+    );
   });
 });

@@ -301,7 +301,6 @@ export class AdminInvitationService {
       return false;
     }
   }
-
 }
 
 // A code refused at its field, as the validation pipe answers

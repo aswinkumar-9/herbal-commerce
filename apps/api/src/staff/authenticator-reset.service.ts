@@ -161,7 +161,9 @@ export class AuthenticatorResetService {
       stored.passwordHash,
       input.password,
     );
-    const step = isRight ? this.mfa.check(secret, input.code, now.getTime()) : null;
+    const step = isRight
+      ? this.mfa.check(secret, input.code, now.getTime())
+      : null;
     if (step === null) {
       await this.attempts.failed(email, ip, userId);
       throw new UnauthorizedException(WRONG_PASSWORD_OR_CODE);

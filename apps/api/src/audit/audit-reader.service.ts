@@ -93,8 +93,7 @@ export interface AuditLogPage {
   nextBefore: string | null;
 }
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Reads the audit log for Super Users (ADR 0017). Writing stays with
 // AuditService, inside the transaction of each change.

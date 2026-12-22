@@ -148,7 +148,8 @@ describe('SessionService.login', () => {
       expiresIn: 900,
       refreshToken: expect.any(String),
     });
-    const { data } = prisma.session.create.mock.calls[0][0] as SessionCreateArgs;
+    const { data } = prisma.session.create.mock
+      .calls[0][0] as SessionCreateArgs;
     expect(data.userId).toBe('user-1');
     const lifetime = lifetimeOf(prisma.session.create);
     expect(lifetime).toBeGreaterThan(THIRTY_DAYS_MS - 60_000);
@@ -312,7 +313,8 @@ describe('SessionService.start', () => {
     const lifetime = lifetimeOf(prisma.session.create);
     expect(lifetime).toBeGreaterThan(TWELVE_HOURS_MS - 60_000);
     expect(lifetime).toBeLessThanOrEqual(TWELVE_HOURS_MS);
-    const { data } = prisma.session.create.mock.calls[0][0] as SessionCreateArgs;
+    const { data } = prisma.session.create.mock
+      .calls[0][0] as SessionCreateArgs;
     expect(data.refreshTokens.create.tokenHash).toBe(
       hashToken(tokens.refreshToken),
     );
@@ -432,7 +434,10 @@ describe('SessionService.refresh', () => {
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: 'token_reused', sessionId: 'session-1' }),
+      expect.objectContaining({
+        reason: 'token_reused',
+        sessionId: 'session-1',
+      }),
       expect.any(String),
     );
   });
@@ -592,7 +597,9 @@ describe('SessionService.liveSessionRole', () => {
   });
 
   it('for staff, accepts only an active Admin or Super User with MFA set up', async () => {
-    const { service, findFirst } = withSession({ user: { role: 'SUPER_USER' } });
+    const { service, findFirst } = withSession({
+      user: { role: 'SUPER_USER' },
+    });
 
     await expect(
       service.liveSessionRole('user-1', 'session-1', 'staff'),

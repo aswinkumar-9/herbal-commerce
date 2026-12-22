@@ -17,9 +17,10 @@ export class RolesGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     // On the handler or on its whole controller.
-    const superUserOnly = this.reflector.getAllAndOverride<
-      boolean | undefined
-    >(SUPER_USER_ONLY, [context.getHandler(), context.getClass()]);
+    const superUserOnly = this.reflector.getAllAndOverride<boolean | undefined>(
+      SUPER_USER_ONLY,
+      [context.getHandler(), context.getClass()],
+    );
     if (!superUserOnly) {
       return true;
     }

@@ -49,7 +49,8 @@ export class StaffProductsController {
   // one page. Reading is not audited.
   @Get()
   list(
-    @Query(new ZodValidationPipe(productListQuerySchema)) query: ProductListQuery,
+    @Query(new ZodValidationPipe(productListQuerySchema))
+    query: ProductListQuery,
   ) {
     return this.products.list(query);
   }

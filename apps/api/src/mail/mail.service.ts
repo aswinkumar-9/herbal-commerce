@@ -148,7 +148,11 @@ export class MailService {
 
   // An invitation for a new Admin (ADR 0015). The link lets them choose their
   // own password, so nobody else ever knows it.
-  async sendAdminInvitation(to: string, fullName: string, invitationUrl: string): Promise<void> {
+  async sendAdminInvitation(
+    to: string,
+    fullName: string,
+    invitationUrl: string,
+  ): Promise<void> {
     await this.transport.send({
       to,
       subject: 'You are invited to Herbal Commerce as an Admin',
@@ -171,7 +175,11 @@ export class MailService {
 
   // A Super User reset the Admin's authenticator app (ADR 0038): the link
   // sets it up again, with the Admin's own password.
-  async sendAuthenticatorReset(to: string, fullName: string, setupUrl: string): Promise<void> {
+  async sendAuthenticatorReset(
+    to: string,
+    fullName: string,
+    setupUrl: string,
+  ): Promise<void> {
     await this.transport.send({
       to,
       subject: 'Set up your authenticator app again for Herbal Commerce',

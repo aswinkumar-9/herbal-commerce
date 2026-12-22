@@ -30,7 +30,10 @@ const optionalText = (max: number) =>
     .nullable()
     .transform((value) => value || null);
 const type = z
-  .enum(ProductType, 'Choose AYURVEDIC_MEDICINE, FOOD_OR_SUPPLEMENT or COSMETIC')
+  .enum(
+    ProductType,
+    'Choose AYURVEDIC_MEDICINE, FOOD_OR_SUPPLEMENT or COSMETIC',
+  )
   .nullable();
 // As printed, with spaces dropped and letters made capitals, so a licence
 // has one form: " 25d / 123 / 2015 " is stored as "25D/123/2015".

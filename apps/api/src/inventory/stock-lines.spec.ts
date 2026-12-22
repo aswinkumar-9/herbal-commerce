@@ -52,11 +52,15 @@ describe('summarise', () => {
 
   it('warns of a batch that holds packs and stops selling soon, not of an empty one', () => {
     // Stops selling on 6 December 2026, in 30 days.
-    expect(summarise([batch('2027-06-05', 8), batch('2028-09-30', 50)], 10, NOW)).toMatchObject({
+    expect(
+      summarise([batch('2027-06-05', 8), batch('2028-09-30', 50)], 10, NOW),
+    ).toMatchObject({
       stopsSellingOn: '2026-12-06',
       expiringSoon: true,
     });
-    expect(summarise([batch('2027-06-05', 0), batch('2028-09-30', 50)], 10, NOW)).toMatchObject({
+    expect(
+      summarise([batch('2027-06-05', 0), batch('2028-09-30', 50)], 10, NOW),
+    ).toMatchObject({
       stopsSellingOn: '2028-04-01',
       expiringSoon: false,
     });
@@ -76,7 +80,9 @@ describe('summarise', () => {
 });
 
 describe('holdsOf', () => {
-  function reader(answers: { batchId: string; _sum: { change: number | null } }[][]) {
+  function reader(
+    answers: { batchId: string; _sum: { change: number | null } }[][],
+  ) {
     const groupBy = jest.fn();
     for (const answer of answers) {
       groupBy.mockResolvedValueOnce(answer);
@@ -124,7 +130,10 @@ describe('holdsOf', () => {
   });
 
   it('never holds less than nothing', async () => {
-    const { db } = reader([[{ batchId: 'b-1', _sum: { change: 2 } }], [{ batchId: 'b-2', _sum: { change: null } }]]);
+    const { db } = reader([
+      [{ batchId: 'b-1', _sum: { change: 2 } }],
+      [{ batchId: 'b-2', _sum: { change: null } }],
+    ]);
 
     await expect(holdsOf(db as never, ['b-1', 'b-2'])).resolves.toEqual(
       new Map([

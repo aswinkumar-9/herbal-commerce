@@ -24,7 +24,10 @@ function refusedFields(input: object): string[] {
 describe('priceIssues', () => {
   it('refuses a price above the MRP, and allows one up to it', () => {
     expect(priceIssues({ mrpRupees: 500, priceRupees: 501 })).toEqual([
-      { field: 'priceRupees', message: 'The price may not be more than the MRP' },
+      {
+        field: 'priceRupees',
+        message: 'The price may not be more than the MRP',
+      },
     ]);
     expect(priceIssues({ mrpRupees: 500, priceRupees: 500 })).toEqual([]);
     expect(priceIssues({ mrpRupees: 500, priceRupees: 1 })).toEqual([]);
@@ -34,7 +37,11 @@ describe('priceIssues', () => {
 describe('variantSchema', () => {
   it('takes a pack size, writes the SKU in capitals, and drops unknown fields', () => {
     expect(
-      variantSchema.parse({ ...pack, sku: ' ash-cap-60 ', productId: 'chosen' }),
+      variantSchema.parse({
+        ...pack,
+        sku: ' ash-cap-60 ',
+        productId: 'chosen',
+      }),
     ).toEqual(pack);
     expect(
       variantSchema.parse({ ...pack, isActive: false, position: 2 }),
@@ -42,14 +49,23 @@ describe('variantSchema', () => {
   });
 
   it('refuses a price above the MRP, on the price', () => {
-    expect(refusedFields({ ...pack, priceRupees: 501 })).toEqual(['priceRupees']);
-    expect(
-      variantSchema.parse({ ...pack, priceRupees: 500 }).priceRupees,
-    ).toBe(500);
+    expect(refusedFields({ ...pack, priceRupees: 501 })).toEqual([
+      'priceRupees',
+    ]);
+    expect(variantSchema.parse({ ...pack, priceRupees: 500 }).priceRupees).toBe(
+      500,
+    );
   });
 
   it('wants an SKU of letters, digits and single hyphens', () => {
-    const wrong = ['AB', 'ASH_CAP', 'ASH--CAP', '-ASH', 'ASH CAP', 'X'.repeat(41)];
+    const wrong = [
+      'AB',
+      'ASH_CAP',
+      'ASH--CAP',
+      '-ASH',
+      'ASH CAP',
+      'X'.repeat(41),
+    ];
     for (const sku of wrong) {
       expect([sku, refusedFields({ ...pack, sku })]).toEqual([sku, ['sku']]);
     }
@@ -63,7 +79,10 @@ describe('variantSchema', () => {
       ]);
     }
     for (const unit of ['GRAMS', 'g', 'capsules']) {
-      expect([unit, refusedFields({ ...pack, unit })]).toEqual([unit, ['unit']]);
+      expect([unit, refusedFields({ ...pack, unit })]).toEqual([
+        unit,
+        ['unit'],
+      ]);
     }
   });
 
@@ -82,7 +101,9 @@ describe('variantSchema', () => {
   it('takes when its stock counts as low: a whole number of packs, 0 for never', () => {
     expect(variantSchema.parse(pack)).not.toHaveProperty('lowStockAt');
     for (const lowStockAt of [0, 10, 1_000_000]) {
-      expect(variantSchema.parse({ ...pack, lowStockAt }).lowStockAt).toBe(lowStockAt);
+      expect(variantSchema.parse({ ...pack, lowStockAt }).lowStockAt).toBe(
+        lowStockAt,
+      );
     }
     for (const lowStockAt of [-1, 2.5, '10', null, 1_000_001]) {
       expect([lowStockAt, refusedFields({ ...pack, lowStockAt })]).toEqual([
@@ -98,17 +119,25 @@ describe('variantUpdateSchema', () => {
     expect(variantUpdateSchema.parse({ priceRupees: 600 })).toEqual({
       priceRupees: 600,
     });
-    expect(variantUpdateSchema.parse({ sku: 'ash-cap-90', isActive: false })).toEqual({
+    expect(
+      variantUpdateSchema.parse({ sku: 'ash-cap-90', isActive: false }),
+    ).toEqual({
       sku: 'ASH-CAP-90',
       isActive: false,
     });
-    expect(variantUpdateSchema.parse({ lowStockAt: 0 })).toEqual({ lowStockAt: 0 });
-    expect(variantUpdateSchema.safeParse({ lowStockAt: -1 }).success).toBe(false);
+    expect(variantUpdateSchema.parse({ lowStockAt: 0 })).toEqual({
+      lowStockAt: 0,
+    });
+    expect(variantUpdateSchema.safeParse({ lowStockAt: -1 }).success).toBe(
+      false,
+    );
   });
 
   it('refuses a change with nothing in it', () => {
     expect(variantUpdateSchema.safeParse({}).success).toBe(false);
-    expect(variantUpdateSchema.safeParse({ productId: 'x' }).success).toBe(false);
+    expect(variantUpdateSchema.safeParse({ productId: 'x' }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -119,7 +148,10 @@ describe('variantOrderSchema', () => {
     const result = variantOrderSchema.safeParse(input);
     return result.success
       ? []
-      : result.error.issues.map((issue) => [issue.path.join('.'), issue.message]);
+      : result.error.issues.map((issue) => [
+          issue.path.join('.'),
+          issue.message,
+        ]);
   };
   const ids = (count: number) =>
     Array.from(
@@ -128,15 +160,23 @@ describe('variantOrderSchema', () => {
     );
 
   it('takes every pack size, first to last, and drops unknown fields', () => {
-    expect(variantOrderSchema.parse({ ids: [B, A], productId: A })).toEqual({ ids: [B, A] });
+    expect(variantOrderSchema.parse({ ids: [B, A], productId: A })).toEqual({
+      ids: [B, A],
+    });
     expect(refused({ ids: ids(100) })).toEqual([]);
   });
 
   it('refuses an empty list, a pack size twice, a bad ID and more than 100', () => {
     expect(refused({ ids: [] })).toEqual([['ids', 'List the pack sizes']]);
-    expect(refused({ ids: [A, B, A] })).toEqual([['ids', 'List each pack size once']]);
-    expect(refused({ ids: ['ASH-CAP-60'] })).toEqual([['ids.0', 'Each pack size by its ID']]);
-    expect(refused({ ids: ids(101) })).toEqual([['ids', 'At most 100 pack sizes']]);
+    expect(refused({ ids: [A, B, A] })).toEqual([
+      ['ids', 'List each pack size once'],
+    ]);
+    expect(refused({ ids: ['ASH-CAP-60'] })).toEqual([
+      ['ids.0', 'Each pack size by its ID'],
+    ]);
+    expect(refused({ ids: ids(101) })).toEqual([
+      ['ids', 'At most 100 pack sizes'],
+    ]);
     expect(refused({})).toEqual([['ids', expect.any(String)]]);
   });
 });

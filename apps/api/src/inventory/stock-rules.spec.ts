@@ -136,14 +136,24 @@ describe('stopsSellingOn', () => {
 
   it('agrees with isSellable on every day, for expiry dates over four years', () => {
     const DAY = 86_400_000;
-    for (let expiry = day('2027-01-01').getTime(); expiry < day('2031-01-01').getTime(); expiry += DAY) {
+    for (
+      let expiry = day('2027-01-01').getTime();
+      expiry < day('2031-01-01').getTime();
+      expiry += DAY
+    ) {
       const expiresOn = new Date(expiry);
       const stops = stopsSellingOn(expiresOn);
       // The day before, at noon in India, it still sells; that day, it no
       // longer does.
       const noon = (date: Date) => new Date(date.getTime() + 6.5 * 3_600_000);
-      expect([expiresOn, isSellable(expiresOn, noon(new Date(stops.getTime() - DAY)))]).toEqual([expiresOn, true]);
-      expect([expiresOn, isSellable(expiresOn, noon(stops))]).toEqual([expiresOn, false]);
+      expect([
+        expiresOn,
+        isSellable(expiresOn, noon(new Date(stops.getTime() - DAY))),
+      ]).toEqual([expiresOn, true]);
+      expect([expiresOn, isSellable(expiresOn, noon(stops))]).toEqual([
+        expiresOn,
+        false,
+      ]);
     }
   });
 });

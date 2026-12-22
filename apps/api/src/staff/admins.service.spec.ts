@@ -330,4 +330,3 @@ describe('AdminsService.remove', () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 });
-

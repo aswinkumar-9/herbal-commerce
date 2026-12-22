@@ -46,7 +46,9 @@ describe('serveMedia', () => {
     expect(response.headers['cache-control']).toBe(
       'public, max-age=31536000, immutable',
     );
-    expect(response.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(response.headers['cross-origin-resource-policy']).toBe(
+      'cross-origin',
+    );
     expect(response.headers['x-content-type-options']).toBe('nosniff');
   });
 

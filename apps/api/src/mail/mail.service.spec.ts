@@ -61,8 +61,12 @@ describe('MailService', () => {
     const message = send.mock.calls[0][0];
     expect(message.to).toBe('a@example.com');
     expect(message.subject).toBe('Reset your password');
-    expect(message.text).toContain('http://localhost:3001/reset-password?token=abc');
-    expect(message.html).toContain('href="http://localhost:3001/reset-password?token=abc"');
+    expect(message.text).toContain(
+      'http://localhost:3001/reset-password?token=abc',
+    );
+    expect(message.html).toContain(
+      'href="http://localhost:3001/reset-password?token=abc"',
+    );
     expect(message.text).toContain('30 minutes');
   });
 
@@ -130,7 +134,9 @@ describe('MailService', () => {
     );
     const message = send.mock.calls[0][0];
     expect(message.to).toBe('dev.admin1@example.com');
-    expect(message.subject).toBe('You are invited to Herbal Commerce as an Admin');
+    expect(message.subject).toBe(
+      'You are invited to Herbal Commerce as an Admin',
+    );
     expect(message.text).toContain(
       'http://localhost:5173/accept-invite?token=abc',
     );

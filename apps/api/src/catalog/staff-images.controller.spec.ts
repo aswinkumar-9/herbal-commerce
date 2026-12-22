@@ -91,10 +91,11 @@ describe('StaffImagesController', () => {
 
   it('checks the product ID and the order before the service sees them', async () => {
     const args = Object.values(
-      Reflect.getMetadata(ROUTE_ARGS_METADATA, StaffImagesController, 'reorder') as Record<
-        string,
-        { index: number; pipes: PipeTransform[] }
-      >,
+      Reflect.getMetadata(
+        ROUTE_ARGS_METADATA,
+        StaffImagesController,
+        'reorder',
+      ) as Record<string, { index: number; pipes: PipeTransform[] }>,
     );
     const pipe = (index: number) =>
       args.find((arg) => arg.index === index)?.pipes[0] as PipeTransform;
@@ -104,12 +105,14 @@ describe('StaffImagesController', () => {
     await expect(pipe(0).transform('../x', param)).rejects.toThrow(
       BadRequestException,
     );
-    expect(pipe(1).transform({ ids: [ID], position: 1 }, { type: 'body' })).toEqual({
+    expect(
+      pipe(1).transform({ ids: [ID], position: 1 }, { type: 'body' }),
+    ).toEqual({
       ids: [ID],
     });
-    expect(() => pipe(1).transform({ ids: [ID, ID] }, { type: 'body' })).toThrow(
-      BadRequestException,
-    );
+    expect(() =>
+      pipe(1).transform({ ids: [ID, ID] }, { type: 'body' }),
+    ).toThrow(BadRequestException);
   });
 
   it('deletes an image by its ID, recording who did it', async () => {

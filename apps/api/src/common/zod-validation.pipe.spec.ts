@@ -21,6 +21,8 @@ describe('ZodValidationPipe', () => {
       caught = error;
     }
     expect(caught).toBeInstanceOf(BadRequestException);
-    expect(JSON.stringify((caught as BadRequestException).getResponse())).not.toContain('secret');
+    expect(
+      JSON.stringify((caught as BadRequestException).getResponse()),
+    ).not.toContain('secret');
   });
 });

@@ -22,10 +22,19 @@ describe('categorySchema', () => {
   });
 
   it('refuses a slug that is not lowercase letters, digits and single hyphens', () => {
-    const wrong = ['Hair-Care', 'hair care', 'hair--care', '-hair', 'hair_care', ''];
+    const wrong = [
+      'Hair-Care',
+      'hair care',
+      'hair--care',
+      '-hair',
+      'hair_care',
+      '',
+    ];
     for (const slug of wrong) {
-      expect([slug, categorySchema.safeParse({ name: 'Hair', slug }).success])
-        .toEqual([slug, false]);
+      expect([
+        slug,
+        categorySchema.safeParse({ name: 'Hair', slug }).success,
+      ]).toEqual([slug, false]);
     }
   });
 
@@ -124,7 +133,10 @@ describe('categoryOrderSchema', () => {
     const result = categoryOrderSchema.safeParse(input);
     return result.success
       ? []
-      : result.error.issues.map((issue) => [issue.path.join('.'), issue.message]);
+      : result.error.issues.map((issue) => [
+          issue.path.join('.'),
+          issue.message,
+        ]);
   };
 
   it('takes every top category, first to last', () => {
@@ -146,8 +158,12 @@ describe('categoryOrderSchema', () => {
 
   it('refuses an empty list, a category twice, a bad ID and more than 500', () => {
     expect(refused({ ids: [] })).toEqual([['ids', 'List the categories']]);
-    expect(refused({ ids: [A, B, A] })).toEqual([['ids', 'List each category once']]);
-    expect(refused({ ids: ['hair-care'] })).toEqual([['ids.0', 'Each category by its ID']]);
+    expect(refused({ ids: [A, B, A] })).toEqual([
+      ['ids', 'List each category once'],
+    ]);
+    expect(refused({ ids: ['hair-care'] })).toEqual([
+      ['ids.0', 'Each category by its ID'],
+    ]);
     const many = Array.from(
       { length: 501 },
       (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,

@@ -274,7 +274,9 @@ export class StockService {
         }
         const updated = await tx.stockBatch.update({
           where: { id },
-          data: Object.fromEntries(fields.map((field) => [field, merged[field]])),
+          data: Object.fromEntries(
+            fields.map((field) => [field, merged[field]]),
+          ),
           select: BATCH_FIELDS,
         });
         await this.audit.record(tx, {

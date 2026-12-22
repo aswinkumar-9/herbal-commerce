@@ -192,7 +192,12 @@ describe('ProductsService.list', () => {
     ]);
 
     await expect(
-      service.list({ limit: 2, after: ID, categoryId: CATEGORY, isActive: true }),
+      service.list({
+        limit: 2,
+        after: ID,
+        categoryId: CATEGORY,
+        isActive: true,
+      }),
     ).resolves.toEqual({
       products: [stored({ id: 'a' }), stored({ id: 'b' })],
       nextAfter: 'b',
@@ -212,7 +217,11 @@ describe('ProductsService.create', () => {
   it('saves the product last in its category, and records everything staff set, in the same transaction', async () => {
     const { service, tx, audit, logger } = setup();
     tx.$queryRaw.mockResolvedValue([{ id: CATEGORY, position: 3 }]);
-    const input = { categoryId: CATEGORY, name: 'Ashwagandha Capsules', slug: 'ashwagandha-capsules' };
+    const input = {
+      categoryId: CATEGORY,
+      name: 'Ashwagandha Capsules',
+      slug: 'ashwagandha-capsules',
+    };
 
     await expect(service.create(input, context)).resolves.toEqual(stored());
 
@@ -353,7 +362,9 @@ describe('ProductsService.update', () => {
     await service.update(ID, { name: 'Renamed' }, context);
 
     const [sql, id] = tx.$queryRaw.mock.calls[0] as [string[], string];
-    expect(sql.join('?')).toMatch(/FROM products WHERE id = \?::uuid FOR UPDATE/);
+    expect(sql.join('?')).toMatch(
+      /FROM products WHERE id = \?::uuid FOR UPDATE/,
+    );
     expect(id).toBe(ID);
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       tx.product.findUniqueOrThrow.mock.invocationCallOrder[0],
@@ -364,7 +375,11 @@ describe('ProductsService.update', () => {
     const { service, tx, audit, logger } = setup();
 
     await expect(
-      service.update(ID, { name: 'Renamed', position: 0, summary: 'Calm' }, context),
+      service.update(
+        ID,
+        { name: 'Renamed', position: 0, summary: 'Calm' },
+        context,
+      ),
     ).resolves.toEqual(stored({ name: 'Renamed' }));
 
     expect(tx.product.update).toHaveBeenCalledWith(
@@ -398,8 +413,14 @@ describe('ProductsService.update', () => {
     ).resolves.toEqual({
       message: 'Validation failed',
       errors: [
-        { field: 'manufacturerAddress', message: 'Needed before the product can go live' },
-        { field: 'ingredients', message: 'Needed before the product can go live' },
+        {
+          field: 'manufacturerAddress',
+          message: 'Needed before the product can go live',
+        },
+        {
+          field: 'ingredients',
+          message: 'Needed before the product can go live',
+        },
       ],
     });
     expect(tx.product.update).not.toHaveBeenCalled();
@@ -451,14 +472,19 @@ describe('ProductsService.update', () => {
 
   it('refuses to remove a detail from a live product', async () => {
     const { service, tx } = setup();
-    tx.product.findUniqueOrThrow.mockResolvedValue(storedRow({ ...details, isActive: true }));
+    tx.product.findUniqueOrThrow.mockResolvedValue(
+      storedRow({ ...details, isActive: true }),
+    );
 
     await expect(
       refusal(service.update(ID, { licenceNumber: null }, context)),
     ).resolves.toEqual({
       message: 'Validation failed',
       errors: [
-        { field: 'licenceNumber', message: 'Needed before the product can go live' },
+        {
+          field: 'licenceNumber',
+          message: 'Needed before the product can go live',
+        },
       ],
     });
     expect(tx.product.update).not.toHaveBeenCalled();
@@ -473,7 +499,10 @@ describe('ProductsService.update', () => {
     ).resolves.toEqual({
       message: 'Validation failed',
       errors: [
-        { field: 'licenceNumber', message: 'An FSSAI licence number has exactly 14 digits' },
+        {
+          field: 'licenceNumber',
+          message: 'An FSSAI licence number has exactly 14 digits',
+        },
       ],
     });
     expect(tx.product.update).not.toHaveBeenCalled();
@@ -483,7 +512,11 @@ describe('ProductsService.update', () => {
     const { service, tx, audit, logger } = setup();
 
     await expect(
-      service.update(ID, { name: 'Ashwagandha Capsules', isActive: false }, context),
+      service.update(
+        ID,
+        { name: 'Ashwagandha Capsules', isActive: false },
+        context,
+      ),
     ).resolves.toEqual(stored());
 
     expect(tx.product.update).not.toHaveBeenCalled();
@@ -528,21 +561,38 @@ describe('ProductsService.update', () => {
 describe('ProductsService.remove', () => {
   it('locks the product, deletes it, and records what it was, pack sizes and images included, in the same transaction', async () => {
     const { service, tx, audit, media, logger } = setup();
-    tx.product.findUniqueOrThrow.mockResolvedValue(storedRow({ ...details, isActive: true }));
+    tx.product.findUniqueOrThrow.mockResolvedValue(
+      storedRow({ ...details, isActive: true }),
+    );
     const packs = [
-      { sku: 'ASH-CAP-60', quantity: 60, unit: 'CAPSULES', mrpRupees: 500, priceRupees: 450, isActive: true },
+      {
+        sku: 'ASH-CAP-60',
+        quantity: 60,
+        unit: 'CAPSULES',
+        mrpRupees: 500,
+        priceRupees: 450,
+        isActive: true,
+      },
     ];
     tx.productVariant.findMany.mockResolvedValue(packs);
     const images = [
       { fileKey: KEY, width: 800, height: 600, altText: null, position: 0 },
-      { fileKey: OTHER_KEY, width: 600, height: 800, altText: 'Back label', position: 1 },
+      {
+        fileKey: OTHER_KEY,
+        width: 600,
+        height: 800,
+        altText: 'Back label',
+        position: 1,
+      },
     ];
     tx.productImage.findMany.mockResolvedValue(images);
 
     await expect(service.remove(ID, context)).resolves.toBeUndefined();
 
     const [sql, id] = tx.$queryRaw.mock.calls[0] as [string[], string];
-    expect(sql.join('?')).toMatch(/FROM products WHERE id = \?::uuid FOR UPDATE/);
+    expect(sql.join('?')).toMatch(
+      /FROM products WHERE id = \?::uuid FOR UPDATE/,
+    );
     expect(id).toBe(ID);
     expect(tx.product.delete).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: ID } }),
@@ -842,7 +892,7 @@ describe('ProductsService.listForShop', () => {
 });
 
 describe('ProductsService.findForShop', () => {
-  it("shows an active product of a category customers see, with its licence and maker details", async () => {
+  it('shows an active product of a category customers see, with its licence and maker details', async () => {
     const { service, prisma } = setup();
     const page = {
       name: 'Ashwagandha Capsules',
@@ -956,11 +1006,19 @@ describe('ProductsService.findForShop', () => {
   it('says for each pack on sale whether it is in stock, by its SKU, never by its ID', async () => {
     const { service, prisma, stock } = setup();
     const pack = (id: string, sku: string, quantity: number) => ({
-      id, sku, quantity, unit: 'CAPSULES', mrpRupees: 500, priceRupees: 450,
+      id,
+      sku,
+      quantity,
+      unit: 'CAPSULES',
+      mrpRupees: 500,
+      priceRupees: 450,
     });
     prisma.product.findFirst.mockResolvedValue({
       name: 'Ashwagandha Capsules',
-      variants: [pack('v-60', 'ASH-CAP-60', 60), pack('v-120', 'ASH-CAP-120', 120)],
+      variants: [
+        pack('v-60', 'ASH-CAP-60', 60),
+        pack('v-120', 'ASH-CAP-120', 120),
+      ],
       images: [],
     });
     stock.inStock.mockResolvedValue(new Set(['v-120']));
@@ -969,8 +1027,22 @@ describe('ProductsService.findForShop', () => {
 
     expect(stock.inStock).toHaveBeenCalledWith(['v-60', 'v-120']);
     expect(page.variants).toEqual([
-      { sku: 'ASH-CAP-60', quantity: 60, unit: 'CAPSULES', mrpRupees: 500, priceRupees: 450, inStock: false },
-      { sku: 'ASH-CAP-120', quantity: 120, unit: 'CAPSULES', mrpRupees: 500, priceRupees: 450, inStock: true },
+      {
+        sku: 'ASH-CAP-60',
+        quantity: 60,
+        unit: 'CAPSULES',
+        mrpRupees: 500,
+        priceRupees: 450,
+        inStock: false,
+      },
+      {
+        sku: 'ASH-CAP-120',
+        quantity: 120,
+        unit: 'CAPSULES',
+        mrpRupees: 500,
+        priceRupees: 450,
+        inStock: true,
+      },
     ]);
   });
 
@@ -1176,10 +1248,7 @@ describe('ProductsService.reorder', () => {
   });
 
   it('places the products also shown in it among its own, each at its place there, and records each move (part 15A)', async () => {
-    const { service, tx, audit } = reorderSetup(
-      { [ID]: 0 },
-      { [SECOND]: 1 },
-    );
+    const { service, tx, audit } = reorderSetup({ [ID]: 0 }, { [SECOND]: 1 });
 
     await service.reorder({ categoryId: CATEGORY, ids: [SECOND, ID] }, context);
 
@@ -1203,7 +1272,9 @@ describe('ProductsService.reorder', () => {
         action: 'product.updated',
         targetType: 'product',
         targetId: SECOND,
-        before: { otherCategoryPosition: { categoryId: CATEGORY, position: 1 } },
+        before: {
+          otherCategoryPosition: { categoryId: CATEGORY, position: 1 },
+        },
         after: { otherCategoryPosition: { categoryId: CATEGORY, position: 0 } },
       },
       {
@@ -1413,7 +1484,9 @@ describe('ProductsService brands', () => {
 
   it('takes the brand away with null, asking nothing about brands', async () => {
     const { service, tx, audit } = setup();
-    tx.product.findUniqueOrThrow.mockResolvedValue(storedRow({ brandId: BRAND }));
+    tx.product.findUniqueOrThrow.mockResolvedValue(
+      storedRow({ brandId: BRAND }),
+    );
 
     await service.update(ID, { brandId: null }, context);
 
@@ -1436,9 +1509,9 @@ describe('ProductsService.listOrder', () => {
     const { service, prisma } = setup([storedRow()]);
     prisma.$queryRaw.mockResolvedValue([{ id: ID }]);
 
-    await expect(service.listOrder({ categoryId: CATEGORY })).resolves.toEqual(
-      { products: [stored()] },
-    );
+    await expect(service.listOrder({ categoryId: CATEGORY })).resolves.toEqual({
+      products: [stored()],
+    });
 
     expect(prisma.category.findUnique).toHaveBeenCalledWith({
       where: { id: CATEGORY },
@@ -1476,7 +1549,8 @@ describe('ProductsService other categories', () => {
   const OTHER_B = '6e9b2c5f-1a4d-4e7b-8c0f-3d6a9b2c5e8f';
   const placesCheck =
     /FROM "categories" c\s+WHERE c\."id" = ANY\(\?::uuid\[\]\)\s+ORDER BY c\."id"\s+FOR KEY SHARE OF c/;
-  const others = (...ids: string[]) => ids.map((categoryId) => ({ categoryId }));
+  const others = (...ids: string[]) =>
+    ids.map((categoryId) => ({ categoryId }));
   const refused = (message: string) => ({
     message: 'Validation failed',
     errors: [{ field: 'otherCategoryIds', message }],
@@ -1499,14 +1573,19 @@ describe('ProductsService other categories', () => {
     );
 
     await expect(
-      service.create({ ...draft, otherCategoryIds: [OTHER_B, OTHER_A] }, context),
+      service.create(
+        { ...draft, otherCategoryIds: [OTHER_B, OTHER_A] },
+        context,
+      ),
     ).resolves.toEqual(stored({ otherCategoryIds: [OTHER_A, OTHER_B] }));
 
     const { sql, values } = rawCall(tx.$queryRaw);
     expect(sql).toMatch(placesCheck);
     // Last among the category's own products and those also shown there.
     expect(sql).toContain('(SELECT MAX(p."position") FROM "products" p');
-    expect(sql).toContain('(SELECT MAX(o."position") FROM "product_categories" o');
+    expect(sql).toContain(
+      '(SELECT MAX(o."position") FROM "product_categories" o',
+    );
     expect(values).toEqual([[OTHER_B, OTHER_A]]);
     expect(tx.product.create).toHaveBeenCalledWith(
       expect.objectContaining({

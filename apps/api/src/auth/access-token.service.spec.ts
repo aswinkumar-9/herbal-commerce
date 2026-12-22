@@ -24,10 +24,7 @@ function serviceWithSecret(secret: string): AccessTokenService {
 }
 
 // Signs a token with our secret but any claims, as a buggy caller might.
-function forge(
-  payload: object,
-  options: JwtSignOptions = {},
-): Promise<string> {
+function forge(payload: object, options: JwtSignOptions = {}): Promise<string> {
   return new JwtService().signAsync(payload, {
     secret: SECRET,
     algorithm: 'HS256',

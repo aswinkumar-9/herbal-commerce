@@ -39,7 +39,10 @@ const storedLink = {
     emailVerifiedAt: null,
   },
 };
-const resetInput = { token: RAW_LINK_TOKEN, newPassword: 'a-new-long-password-2' };
+const resetInput = {
+  token: RAW_LINK_TOKEN,
+  newPassword: 'a-new-long-password-2',
+};
 
 // Lets the background work after the response finish.
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -91,7 +94,9 @@ function setup() {
 }
 
 // Runs a reset that must fail and returns the error the client would get.
-async function resetError(service: PasswordResetService): Promise<HttpException> {
+async function resetError(
+  service: PasswordResetService,
+): Promise<HttpException> {
   try {
     await service.resetPassword(resetInput, IP);
   } catch (error) {
@@ -137,13 +142,19 @@ describe('PasswordResetService.requestReset', () => {
       .calls[0][0] as CreateTokenArgs;
     const url = mail.sendPasswordResetEmail.mock.calls[0][2] as string;
     const rawToken = new URL(url).searchParams.get('token') as string;
-    expect(url.startsWith('http://localhost:3001/reset-password?token=')).toBe(true);
+    expect(url.startsWith('http://localhost:3001/reset-password?token=')).toBe(
+      true,
+    );
     expect(data.tokenHash).not.toBe(rawToken);
     expect(data.tokenHash).toBe(hashToken(rawToken));
     const lifetime = data.expiresAt.getTime() - Date.now();
     expect(lifetime).toBeGreaterThan(THIRTY_MINUTES_MS - 60_000);
     expect(lifetime).toBeLessThanOrEqual(THIRTY_MINUTES_MS);
-    expect(mail.sendPasswordResetEmail).toHaveBeenCalledWith(EMAIL, 'Aswin', url);
+    expect(mail.sendPasswordResetEmail).toHaveBeenCalledWith(
+      EMAIL,
+      'Aswin',
+      url,
+    );
   });
 
   it('sends nothing for an unknown email, a staff account or a disabled account', async () => {
@@ -211,12 +222,19 @@ describe('PasswordResetService.resetPassword', () => {
     );
     expect(passwords.hash).toHaveBeenCalledWith(resetInput.newPassword);
     expect(tx.passwordResetToken.updateMany).toHaveBeenCalledWith({
-      where: { id: 'reset-1', usedAt: null, expiresAt: { gt: expect.any(Date) } },
+      where: {
+        id: 'reset-1',
+        usedAt: null,
+        expiresAt: { gt: expect.any(Date) },
+      },
       data: { usedAt: expect.any(Date) },
     });
     expect(tx.user.update).toHaveBeenCalledWith({
       where: { id: 'user-1' },
-      data: { passwordHash: '$argon2id$new-hash', emailVerifiedAt: expect.any(Date) },
+      data: {
+        passwordHash: '$argon2id$new-hash',
+        emailVerifiedAt: expect.any(Date),
+      },
     });
     expect(tx.session.updateMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', revokedAt: null },
@@ -292,7 +310,10 @@ describe('PasswordResetService.resetPassword', () => {
     const ok = setup();
     await ok.service.resetPassword(resetInput, IP);
     await settle();
-    expect(ok.mail.sendPasswordChangedNotice).toHaveBeenCalledWith(EMAIL, 'Aswin');
+    expect(ok.mail.sendPasswordChangedNotice).toHaveBeenCalledWith(
+      EMAIL,
+      'Aswin',
+    );
 
     const failing = setup();
     failing.mail.sendPasswordChangedNotice.mockRejectedValue(

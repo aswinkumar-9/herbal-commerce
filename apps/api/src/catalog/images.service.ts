@@ -100,9 +100,7 @@ export class ImagesService {
     type: ImageType,
     context: AuditContext,
   ): Promise<StaffImage> {
-    const processed = await this.processing.run(() =>
-      processImage(file, type),
-    );
+    const processed = await this.processing.run(() => processImage(file, type));
     const fileKey = randomUUID();
     const names = imageFileNames(fileKey);
     try {

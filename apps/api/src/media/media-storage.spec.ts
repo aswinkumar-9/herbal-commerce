@@ -18,9 +18,7 @@ describe('MediaStorage', () => {
       MEDIA_BASE_URL: 'http://127.0.0.1:3000/media',
     };
     const config = { get: (key: string) => settings[key] };
-    storage = new MediaStorage(
-      config as unknown as ConfigService<Env, true>,
-    );
+    storage = new MediaStorage(config as unknown as ConfigService<Env, true>);
   });
 
   afterEach(async () => {
@@ -40,10 +38,14 @@ describe('MediaStorage', () => {
   it('never replaces a file', async () => {
     await storage.save(NAME, Buffer.from('first'));
 
-    await expect(storage.save(NAME, Buffer.from('second'))).rejects.toMatchObject({
+    await expect(
+      storage.save(NAME, Buffer.from('second')),
+    ).rejects.toMatchObject({
       code: 'EEXIST',
     });
-    await expect(readFile(join(directory, NAME), 'utf8')).resolves.toBe('first');
+    await expect(readFile(join(directory, NAME), 'utf8')).resolves.toBe(
+      'first',
+    );
   });
 
   it('deletes a file, and one already gone is fine', async () => {
@@ -75,7 +77,9 @@ describe('MediaStorage', () => {
       await expect(storage.save(name, Buffer.from('x'))).rejects.toThrow(
         'Not a media file name',
       );
-      await expect(storage.remove(name)).rejects.toThrow('Not a media file name');
+      await expect(storage.remove(name)).rejects.toThrow(
+        'Not a media file name',
+      );
       expect(() => storage.url(name)).toThrow('Not a media file name');
     }
     await expect(readFile(join(directory, 'keep.webp'), 'utf8')).resolves.toBe(

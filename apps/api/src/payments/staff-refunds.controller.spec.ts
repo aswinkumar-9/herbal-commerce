@@ -34,7 +34,10 @@ describe('StaffRefundsController', () => {
     const controller = new StaffRefundsController(
       payments as unknown as PaymentsService,
     );
-    const user = { id: 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c301', role: 'SUPER_USER' };
+    const user = {
+      id: 'c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c301',
+      role: 'SUPER_USER',
+    };
     const context = { actorId: user.id, ip: '203.0.113.9', requestId: 'req-7' };
 
     await expect(

@@ -36,7 +36,9 @@ function setup() {
     },
     $transaction: jest.fn((run: (client: typeof tx) => unknown) => run(tx)),
   };
-  const passwords = { hash: jest.fn().mockResolvedValue('$argon2id$staff-hash') };
+  const passwords = {
+    hash: jest.fn().mockResolvedValue('$argon2id$staff-hash'),
+  };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const service = new SuperUserService(
     prisma as unknown as PrismaService,
@@ -67,9 +69,15 @@ describe('SuperUserService.create', () => {
       action: 'super_user.created',
       targetType: 'user',
       targetId: 'user-1',
-      after: { email: input.email, fullName: input.fullName, role: 'SUPER_USER' },
+      after: {
+        email: input.email,
+        fullName: input.fullName,
+        role: 'SUPER_USER',
+      },
     });
-    expect(JSON.stringify(audit.record.mock.calls)).not.toContain(input.password);
+    expect(JSON.stringify(audit.record.mock.calls)).not.toContain(
+      input.password,
+    );
   });
 
   it('refuses a fourth Super User before doing any work', async () => {
