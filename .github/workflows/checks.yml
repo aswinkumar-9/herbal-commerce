@@ -281,11 +281,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: docker build --tag herbal-proxy:checks deploy/proxy
 
+      - name: Build the backup tool's image
+        if: ${{ !cancelled() }}
+        run: docker build --tag herbal-backup:checks deploy/backup
+
       - name: None of them runs as root
         if: ${{ !cancelled() }}
         run: |
           status=0
-          for image in herbal-api herbal-migrate herbal-web herbal-admin herbal-proxy; do
+          for image in herbal-api herbal-migrate herbal-web herbal-admin herbal-proxy herbal-backup; do
             user=$(docker image inspect --format '{{.Config.User}}' "$image:checks") || { status=1; continue; }
             case "$user" in
               ''|root|0|0:*) echo "$image runs as root"; status=1 ;;
