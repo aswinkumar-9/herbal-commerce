@@ -9,12 +9,16 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { RetryLaterException } from './retry-later.exception';
 
 // Errors raised by the body parser (malformed JSON, oversized body) carry a 4xx statusCode.
-function isClientError(exception: unknown): exception is { statusCode: number } {
+function isClientError(
+  exception: unknown,
+): exception is { statusCode: number } {
   if (typeof exception !== 'object' || exception === null) {
     return false;
   }
   const statusCode = (exception as { statusCode?: unknown }).statusCode;
-  return typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500;
+  return (
+    typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500
+  );
 }
 
 @Catch()

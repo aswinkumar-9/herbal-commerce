@@ -44,8 +44,12 @@ describe('refundListQuerySchema', () => {
 
 describe('refundListQuerySchema givenBack (ADR 0038)', () => {
   it('takes true or false as text, and refuses anything else', () => {
-    expect(refundListQuerySchema.parse({ givenBack: 'false' }).givenBack).toBe(false);
-    expect(refundListQuerySchema.parse({ givenBack: 'true' }).givenBack).toBe(true);
+    expect(refundListQuerySchema.parse({ givenBack: 'false' }).givenBack).toBe(
+      false,
+    );
+    expect(refundListQuerySchema.parse({ givenBack: 'true' }).givenBack).toBe(
+      true,
+    );
     for (const givenBack of ['no', '0', 'TRUE', '']) {
       expect(refusals({ givenBack })).toEqual(['givenBack: Use true or false']);
     }
@@ -74,7 +78,9 @@ describe('givenBackSchema (ADR 0038)', () => {
 
   it('takes 3 to 500 characters, counted without the spaces at the ends', () => {
     expect(givenBackSchema.parse({ note: 'UPI' }).note).toBe('UPI');
-    expect(givenBackSchema.parse({ note: 'x'.repeat(500) }).note).toHaveLength(500);
+    expect(givenBackSchema.parse({ note: 'x'.repeat(500) }).note).toHaveLength(
+      500,
+    );
     for (const note of ['', '   ', ' ok ', 'x'.repeat(501)]) {
       expect(noteRefusals({ note })).toEqual([`note: ${RULE}`]);
     }
@@ -82,7 +88,9 @@ describe('givenBackSchema (ADR 0038)', () => {
 
   it('asks for the note when it is missing or not text', () => {
     for (const input of [{}, { note: 42 }, { note: null }]) {
-      expect(noteRefusals(input)).toEqual(['note: Say how the money was given back']);
+      expect(noteRefusals(input)).toEqual([
+        'note: Say how the money was given back',
+      ]);
     }
   });
 });

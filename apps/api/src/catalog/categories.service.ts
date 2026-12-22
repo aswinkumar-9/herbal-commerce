@@ -163,10 +163,7 @@ export class CategoriesService {
     return { categories };
   }
 
-  async create(
-    input: CategoryInput,
-    context: AuditContext,
-  ): Promise<Category> {
+  async create(input: CategoryInput, context: AuditContext): Promise<Category> {
     const category = await this.saving(() =>
       this.prisma.$transaction(async (tx) => {
         if (input.parentId) {

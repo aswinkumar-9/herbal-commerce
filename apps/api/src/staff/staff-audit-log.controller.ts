@@ -16,7 +16,8 @@ export class StaffAuditLogController {
   // Reading changes nothing, so it is not audited itself.
   @Get()
   list(
-    @Query(new ZodValidationPipe(auditLogQuerySchema)) query: AuditLogQueryInput,
+    @Query(new ZodValidationPipe(auditLogQuerySchema))
+    query: AuditLogQueryInput,
   ) {
     return this.reader.list(query);
   }

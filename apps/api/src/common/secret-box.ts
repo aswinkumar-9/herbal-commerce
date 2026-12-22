@@ -36,7 +36,12 @@ export class SecretBox {
       cipher.update(plaintext, 'utf8'),
       cipher.final(),
     ]);
-    return [FORMAT, base64url(iv), base64url(ciphertext), base64url(cipher.getAuthTag())].join('.');
+    return [
+      FORMAT,
+      base64url(iv),
+      base64url(ciphertext),
+      base64url(cipher.getAuthTag()),
+    ].join('.');
   }
 
   // Throws if the value was changed, or sealed for another context, with

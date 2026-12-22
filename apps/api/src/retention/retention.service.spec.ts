@@ -117,6 +117,9 @@ describe('RetentionService.purge', () => {
       idleTicketsResolved: 2,
     };
     await expect(service.purge(NOW)).resolves.toEqual(counts);
-    expect(logger.info).toHaveBeenCalledWith(counts, 'Retention cleanup finished');
+    expect(logger.info).toHaveBeenCalledWith(
+      counts,
+      'Retention cleanup finished',
+    );
   });
 });

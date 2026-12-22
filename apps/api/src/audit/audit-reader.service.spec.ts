@@ -271,13 +271,25 @@ describe('AuditReaderService.list', () => {
         order: [{ id: ID(1), reference: '7KQ2M9XDPA' }],
         product: [{ id: ID(2), name: 'Ashwagandha Capsules' }],
         productVariant: [
-          { id: ID(3), sku: 'ASH-CAP-60', product: { id: ID(2), name: 'Ashwagandha Capsules' } },
+          {
+            id: ID(3),
+            sku: 'ASH-CAP-60',
+            product: { id: ID(2), name: 'Ashwagandha Capsules' },
+          },
         ],
         productImage: [
-          { id: ID(4), altText: null, product: { id: ID(2), name: 'Ashwagandha Capsules' } },
+          {
+            id: ID(4),
+            altText: null,
+            product: { id: ID(2), name: 'Ashwagandha Capsules' },
+          },
         ],
         stockBatch: [
-          { id: ID(5), batchNumber: 'AB2611', variant: { id: ID(3), sku: 'ASH-CAP-60' } },
+          {
+            id: ID(5),
+            batchNumber: 'AB2611',
+            variant: { id: ID(3), sku: 'ASH-CAP-60' },
+          },
         ],
         category: [{ id: ID(6), name: 'Hair Care' }],
         brand: [{ id: ID(8), name: 'Himalaya' }],
@@ -290,7 +302,10 @@ describe('AuditReaderService.list', () => {
     expect(page.entries.map((e) => e.subject)).toEqual([
       { name: '7KQ2M9XDPA', parent: null },
       { name: 'Ashwagandha Capsules', parent: null },
-      { name: 'ASH-CAP-60', parent: { id: ID(2), name: 'Ashwagandha Capsules' } },
+      {
+        name: 'ASH-CAP-60',
+        parent: { id: ID(2), name: 'Ashwagandha Capsules' },
+      },
       { name: null, parent: { id: ID(2), name: 'Ashwagandha Capsules' } },
       { name: 'AB2611', parent: { id: ID(3), name: 'ASH-CAP-60' } },
       { name: 'Hair Care', parent: null },

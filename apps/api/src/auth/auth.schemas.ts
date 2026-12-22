@@ -11,7 +11,6 @@ export const emailedToken = z.string().min(20).max(200);
 // A person's name, as they want to be addressed.
 export const fullName = z.string().trim().min(1, 'Name is required').max(100);
 
-
 // Unknown fields (for example "role") are dropped by zod, never passed on.
 export const registerSchema = z.object({
   email,
@@ -46,7 +45,10 @@ export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 export const forgotPasswordSchema = z.object({ email });
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 
-export const resetPasswordSchema = z.object({ token: emailedToken, newPassword });
+export const resetPasswordSchema = z.object({
+  token: emailedToken,
+  newPassword,
+});
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
 // What customers may change about their own account. The email address is

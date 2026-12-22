@@ -1,7 +1,11 @@
 import { AddressesController } from './addresses.controller';
 import { AddressesService } from './addresses.service';
 
-const USER = { id: 'user-1', sessionId: 'session-1', role: 'CUSTOMER' as const };
+const USER = {
+  id: 'user-1',
+  sessionId: 'session-1',
+  role: 'CUSTOMER' as const,
+};
 const input = {
   fullName: 'Asha K',
   phone: '9845012345',
@@ -55,9 +59,7 @@ describe('AddressesController', () => {
   it("removes one of the caller's addresses, by the ID in the token", async () => {
     const { controller, addresses } = setup();
 
-    await expect(
-      controller.remove(USER, 'address-1'),
-    ).resolves.toBeUndefined();
+    await expect(controller.remove(USER, 'address-1')).resolves.toBeUndefined();
     expect(addresses.remove).toHaveBeenCalledWith('user-1', 'address-1');
   });
 });

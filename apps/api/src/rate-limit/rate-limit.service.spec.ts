@@ -65,7 +65,9 @@ describe('RateLimitService', () => {
     const service = new RateLimitService(workingValkey().valkey, config);
     await useUpLogin(service, '203.0.113.7');
 
-    const refused = await refusal(() => service.consume('login', '203.0.113.7'));
+    const refused = await refusal(() =>
+      service.consume('login', '203.0.113.7'),
+    );
     expect(refused.getStatus()).toBe(429);
     expect(refused.getResponse()).toEqual({
       message: 'Too many requests. Please try again later.',
@@ -96,7 +98,9 @@ describe('RateLimitService', () => {
     const service = new RateLimitService(brokenValkey(), config);
     await useUpLogin(service, '203.0.113.7');
 
-    const refused = await refusal(() => service.consume('login', '203.0.113.7'));
+    const refused = await refusal(() =>
+      service.consume('login', '203.0.113.7'),
+    );
     expect(refused.getStatus()).toBe(429);
   });
 

@@ -26,11 +26,15 @@ describe('SecretBox', () => {
     const [format, iv, ciphertext, tag] = sealed.split('.');
     const changed = `${ciphertext.startsWith('A') ? 'B' : 'A'}${ciphertext.slice(1)}`;
 
-    expect(() => box.open([format, iv, changed, tag].join('.'), 'user-1')).toThrow();
+    expect(() =>
+      box.open([format, iv, changed, tag].join('.'), 'user-1'),
+    ).toThrow();
     expect(() =>
       box.open([format, iv, ciphertext, tag.slice(0, 6)].join('.'), 'user-1'),
     ).toThrow();
-    expect(() => box.open(['v9', iv, ciphertext, tag].join('.'), 'user-1')).toThrow();
+    expect(() =>
+      box.open(['v9', iv, ciphertext, tag].join('.'), 'user-1'),
+    ).toThrow();
   });
 
   it('refuses a value sealed with another key or for another purpose', () => {

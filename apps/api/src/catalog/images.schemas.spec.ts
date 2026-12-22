@@ -20,8 +20,12 @@ describe('imageUpdateSchema', () => {
   });
 
   it('clears the description with null or an empty text', () => {
-    expect(imageUpdateSchema.parse({ altText: null })).toEqual({ altText: null });
-    expect(imageUpdateSchema.parse({ altText: '   ' })).toEqual({ altText: null });
+    expect(imageUpdateSchema.parse({ altText: null })).toEqual({
+      altText: null,
+    });
+    expect(imageUpdateSchema.parse({ altText: '   ' })).toEqual({
+      altText: null,
+    });
   });
 
   it('checks the length and the place', () => {
@@ -46,7 +50,10 @@ describe('imageOrderSchema', () => {
     const result = imageOrderSchema.safeParse(input);
     return result.success
       ? []
-      : result.error.issues.map((issue) => [issue.path.join('.'), issue.message]);
+      : result.error.issues.map((issue) => [
+          issue.path.join('.'),
+          issue.message,
+        ]);
   };
   const ids = (count: number) =>
     Array.from(
@@ -55,14 +62,20 @@ describe('imageOrderSchema', () => {
     );
 
   it('takes every image, first to last, and drops unknown fields', () => {
-    expect(imageOrderSchema.parse({ ids: [B, A], productId: A })).toEqual({ ids: [B, A] });
+    expect(imageOrderSchema.parse({ ids: [B, A], productId: A })).toEqual({
+      ids: [B, A],
+    });
     expect(refused({ ids: ids(6) })).toEqual([]);
   });
 
   it('refuses an empty list, a image twice, a bad ID and more than 6', () => {
     expect(refused({ ids: [] })).toEqual([['ids', 'List the images']]);
-    expect(refused({ ids: [A, B, A] })).toEqual([['ids', 'List each image once']]);
-    expect(refused({ ids: ['main-photo'] })).toEqual([['ids.0', 'Each image by its ID']]);
+    expect(refused({ ids: [A, B, A] })).toEqual([
+      ['ids', 'List each image once'],
+    ]);
+    expect(refused({ ids: ['main-photo'] })).toEqual([
+      ['ids.0', 'Each image by its ID'],
+    ]);
     expect(refused({ ids: ids(7) })).toEqual([['ids', 'At most 6 images']]);
     expect(refused({})).toEqual([['ids', expect.any(String)]]);
   });

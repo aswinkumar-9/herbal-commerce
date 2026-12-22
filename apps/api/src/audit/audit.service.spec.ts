@@ -4,7 +4,11 @@ function setup() {
   const tx = {
     auditLog: { create: jest.fn().mockResolvedValue({ id: 'audit-1' }) },
   };
-  return { service: new AuditService(), tx, writer: tx as unknown as AuditWriter };
+  return {
+    service: new AuditService(),
+    tx,
+    writer: tx as unknown as AuditWriter,
+  };
 }
 
 // What the service passed to the database.

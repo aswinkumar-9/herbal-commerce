@@ -16,7 +16,7 @@ An independent e-commerce platform for our own herbal products. Customers browse
 | D4 | Admin accounts are created only by a Super User. | Owner |
 | D5 | Super User accounts: maximum **3**, developers only, created by developers during development (not through the application). | Owner |
 | D6 | Modular monolith backend; no Kubernetes or microservices until measured need. | Brief |
-| D7 | Local development first (Windows 11 laptop, Docker for services). Jenkins CI/CD added in a later phase. | Brief |
+| D7 | Local development first (Windows 11 laptop, Docker for services). Jenkins CI/CD added in a later phase. Since part 19, the checks run on GitHub Actions instead, by the owner's choice on 2026-12-22 (ADR 0056); deployment is still to come. | Brief |
 
 ## 3. Roles
 

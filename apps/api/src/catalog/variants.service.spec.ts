@@ -83,7 +83,7 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 describe('VariantsService.listForProduct', () => {
-  it("lists every pack size of the product, by position and then size", async () => {
+  it('lists every pack size of the product, by position and then size', async () => {
     const { service, prisma } = setup();
 
     await expect(service.listForProduct(PRODUCT)).resolves.toEqual({
@@ -93,7 +93,9 @@ describe('VariantsService.listForProduct', () => {
     const [query] = prisma.product.findUnique.mock.calls[0] as [
       {
         where: object;
-        select: { variants: { orderBy: object; select: Record<string, boolean> } };
+        select: {
+          variants: { orderBy: object; select: Record<string, boolean> };
+        };
       },
     ];
     expect(query.where).toEqual({ id: PRODUCT });
@@ -205,7 +207,10 @@ describe('VariantsService.update', () => {
     ).resolves.toEqual(stored({ priceRupees: 400 }));
 
     expect(tx.productVariant.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: ID }, data: { priceRupees: 400 } }),
+      expect.objectContaining({
+        where: { id: ID },
+        data: { priceRupees: 400 },
+      }),
     );
     expect(audit.record).toHaveBeenCalledWith(tx, {
       ...context,
@@ -225,9 +230,9 @@ describe('VariantsService.update', () => {
     const { service, tx, audit } = setup();
     tx.productVariant.update.mockResolvedValue(stored({ lowStockAt: 25 }));
 
-    await expect(service.update(ID, { lowStockAt: 25 }, context)).resolves.toEqual(
-      stored({ lowStockAt: 25 }),
-    );
+    await expect(
+      service.update(ID, { lowStockAt: 25 }, context),
+    ).resolves.toEqual(stored({ lowStockAt: 25 }));
 
     expect(tx.productVariant.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: ID }, data: { lowStockAt: 25 } }),
@@ -246,10 +251,15 @@ describe('VariantsService.update', () => {
     const { service, tx, audit } = setup();
 
     for (const change of [{ mrpRupees: 400 }, { priceRupees: 550 }]) {
-      await expect(refusal(service.update(ID, change, context))).resolves.toEqual({
+      await expect(
+        refusal(service.update(ID, change, context)),
+      ).resolves.toEqual({
         message: 'Validation failed',
         errors: [
-          { field: 'priceRupees', message: 'The price may not be more than the MRP' },
+          {
+            field: 'priceRupees',
+            message: 'The price may not be more than the MRP',
+          },
         ],
       });
     }
@@ -288,7 +298,7 @@ describe('VariantsService.update', () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 
-  it("says a clash is about the size when the pack keeps its own SKU", async () => {
+  it('says a clash is about the size when the pack keeps its own SKU', async () => {
     const { service, prisma, tx } = setup();
     tx.productVariant.update.mockRejectedValue(withCode('P2002'));
 
@@ -376,7 +386,10 @@ describe('VariantsService.reorder', () => {
   const THIRD = '9e1a8891-9647-42f0-b66d-0a9d3c12c029';
 
   // The product's lock answers first, then the variants with their places.
-  function reorderSetup(positions: Record<string, number>, product = [{ id: PRODUCT }]) {
+  function reorderSetup(
+    positions: Record<string, number>,
+    product = [{ id: PRODUCT }],
+  ) {
     const ready = setup();
     ready.tx.$queryRaw
       .mockResolvedValueOnce(product)
@@ -440,7 +453,9 @@ describe('VariantsService.reorder', () => {
       [TemplateStringsArray, ...unknown[]],
       [TemplateStringsArray, ...unknown[]],
     ];
-    expect(product[0].join('?')).toMatch(/FROM products WHERE id = \?::uuid FOR KEY SHARE/);
+    expect(product[0].join('?')).toMatch(
+      /FROM products WHERE id = \?::uuid FOR KEY SHARE/,
+    );
     expect(product.slice(1)).toEqual([PRODUCT]);
     expect(variants[0].join('?')).toMatch(
       /FROM product_variants\s+WHERE "productId" = \?::uuid\s+ORDER BY id FOR NO KEY UPDATE/,
@@ -449,7 +464,10 @@ describe('VariantsService.reorder', () => {
   });
 
   it('changes and records nothing when the order is the same', async () => {
-    const { service, tx, audit, logger } = reorderSetup({ [ID]: 0, [SECOND]: 1 });
+    const { service, tx, audit, logger } = reorderSetup({
+      [ID]: 0,
+      [SECOND]: 1,
+    });
 
     await expect(
       service.reorder(PRODUCT, { ids: [ID, SECOND] }, context),

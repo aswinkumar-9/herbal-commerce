@@ -204,9 +204,6 @@ export class AdminsService {
     if (outcome === 'still_active') {
       throw new ConflictException(DISABLE_FIRST);
     }
-    this.logger.info(
-      { userId: id, actorId: context.actorId },
-      'Admin removed',
-    );
+    this.logger.info({ userId: id, actorId: context.actorId }, 'Admin removed');
   }
 }

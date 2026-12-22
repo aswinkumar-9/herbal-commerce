@@ -41,9 +41,15 @@ describe('StaffProductsController', () => {
 
   it('creates a product, recording who did it', async () => {
     const { controller, products } = setup();
-    const input = { categoryId: CATEGORY, name: 'Tulsi Tea', slug: 'tulsi-tea' };
+    const input = {
+      categoryId: CATEGORY,
+      name: 'Tulsi Tea',
+      slug: 'tulsi-tea',
+    };
 
-    await expect(controller.create(input, context)).resolves.toEqual({ id: ID });
+    await expect(controller.create(input, context)).resolves.toEqual({
+      id: ID,
+    });
     expect(products.create).toHaveBeenCalledWith(input, context);
   });
 
@@ -53,7 +59,11 @@ describe('StaffProductsController', () => {
     await expect(
       controller.update(ID, { isActive: true }, context),
     ).resolves.toEqual({ id: ID });
-    expect(products.update).toHaveBeenCalledWith(ID, { isActive: true }, context);
+    expect(products.update).toHaveBeenCalledWith(
+      ID,
+      { isActive: true },
+      context,
+    );
   });
 
   it('reads one product by its ID', async () => {
@@ -103,14 +113,8 @@ function route(name: string) {
 
 describe('StaffProductsController routes', () => {
   it('serves one product at GET /v1/staff/products/:id, and the new order at PUT /v1/staff/products/order', () => {
-    expect(route('findOne')).toEqual([
-      RequestMethod.GET,
-      ':id',
-    ]);
-    expect(route('reorder')).toEqual([
-      RequestMethod.PUT,
-      'order',
-    ]);
+    expect(route('findOne')).toEqual([RequestMethod.GET, ':id']);
+    expect(route('reorder')).toEqual([RequestMethod.PUT, 'order']);
   });
 
   it('serves the order at GET /v1/staff/products/order, declared before :id so "order" is not taken for an ID', () => {

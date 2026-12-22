@@ -76,8 +76,10 @@ describe('adminInviteSchema', () => {
       false,
     );
     expect(
-      adminInviteSchema.safeParse({ email: 'not-an-email', fullName: 'Dev Admin' })
-        .success,
+      adminInviteSchema.safeParse({
+        email: 'not-an-email',
+        fullName: 'Dev Admin',
+      }).success,
     ).toBe(false);
     expect(
       adminInviteSchema.safeParse({ email: 'a@example.com', fullName: ' ' })
@@ -199,7 +201,6 @@ describe('auditLogQuerySchema', () => {
     }
   });
 });
-
 
 describe('setupLinkSchema and resetAuthenticatorSchema (ADR 0038)', () => {
   it('asks for the key with the token from the link alone', () => {

@@ -74,7 +74,9 @@ export function totpStep(nowMs: number): number {
 }
 
 function sameCode(a: string, b: string): boolean {
-  return a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  return (
+    a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+  );
 }
 
 // Returns the time step the code belongs to, or null when it does not match.
@@ -91,7 +93,11 @@ export function verifyTotp(
   }
   const key = base32Decode(secret);
   const current = totpStep(nowMs);
-  for (let step = current - WINDOW_STEPS; step <= current + WINDOW_STEPS; step += 1) {
+  for (
+    let step = current - WINDOW_STEPS;
+    step <= current + WINDOW_STEPS;
+    step += 1
+  ) {
     if (lastUsedStep !== null && step <= lastUsedStep) {
       continue;
     }

@@ -63,6 +63,8 @@ describe('ConcurrencyLimit', () => {
     await expect(
       limit.run(() => Promise.reject(new Error('boom'))),
     ).rejects.toThrow('boom');
-    await expect(limit.run(() => Promise.resolve('next'))).resolves.toBe('next');
+    await expect(limit.run(() => Promise.resolve('next'))).resolves.toBe(
+      'next',
+    );
   });
 });

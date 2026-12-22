@@ -86,9 +86,6 @@ function route(name: string) {
 
 describe('StaffCategoriesController routes', () => {
   it('serves the new order at PUT /v1/staff/categories/order', () => {
-    expect(route('reorder')).toEqual([
-      RequestMethod.PUT,
-      'order',
-    ]);
+    expect(route('reorder')).toEqual([RequestMethod.PUT, 'order']);
   });
 });

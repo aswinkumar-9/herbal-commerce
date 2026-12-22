@@ -58,7 +58,11 @@ export class SuperUserService {
           action: 'super_user.created',
           targetType: 'user',
           targetId: user.id,
-          after: { email: user.email, fullName: user.fullName, role: user.role },
+          after: {
+            email: user.email,
+            fullName: user.fullName,
+            role: user.role,
+          },
         });
         return { id: user.id };
       });

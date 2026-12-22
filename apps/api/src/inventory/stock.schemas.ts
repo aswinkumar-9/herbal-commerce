@@ -19,8 +19,8 @@ const batchNumber = z
       ),
   );
 // A date as on the label, such as 2026-10-31. It is stored as that day.
-const labelDate = z
-  .iso.date('Use a date like 2026-10-31')
+const labelDate = z.iso
+  .date('Use a date like 2026-10-31')
   .transform((value) => new Date(`${value}T00:00:00.000Z`));
 // How many packs: a whole number from 1 to 1,000,000.
 const quantity = z.number().int().min(1).max(1_000_000);
@@ -93,14 +93,11 @@ export const movementSchema = z
       when: onceValid,
     },
   )
-  .refine(
-    (input) => input.reason !== 'CORRECTION' || Boolean(input.note),
-    {
-      path: ['note'],
-      message: 'Say why the count differs',
-      when: onceValid,
-    },
-  );
+  .refine((input) => input.reason !== 'CORRECTION' || Boolean(input.note), {
+    path: ['note'],
+    message: 'Say why the count differs',
+    when: onceValid,
+  });
 export type MovementInput = z.infer<typeof movementSchema>;
 
 // What staff may ask of a batch's movements: a page size, and where to

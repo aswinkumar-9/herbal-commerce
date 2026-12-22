@@ -45,10 +45,11 @@ describe('productIssues', () => {
         message: 'Needed before the product can go live',
       })),
     );
-    expect(
-      productIssues({ ...complete, ingredients: null }),
-    ).toEqual([
-      { field: 'ingredients', message: 'Needed before the product can go live' },
+    expect(productIssues({ ...complete, ingredients: null })).toEqual([
+      {
+        field: 'ingredients',
+        message: 'Needed before the product can go live',
+      },
     ]);
   });
 
@@ -58,11 +59,18 @@ describe('productIssues', () => {
 
   it('treats a detail or an image count that is missing altogether like an empty one', () => {
     const { hsnCode, licenceNumber, imageCount, ...rest } = complete;
-    expect([hsnCode, licenceNumber, imageCount]).toEqual(['3004', '25D/123/2015', 1]);
+    expect([hsnCode, licenceNumber, imageCount]).toEqual([
+      '3004',
+      '25D/123/2015',
+      1,
+    ]);
     expect(
       productIssues({ ...rest, type: 'FOOD_OR_SUPPLEMENT' } as ProductState),
     ).toEqual([
-      { field: 'licenceNumber', message: 'Needed before the product can go live' },
+      {
+        field: 'licenceNumber',
+        message: 'Needed before the product can go live',
+      },
       { field: 'hsnCode', message: 'Needed before the product can go live' },
       { field: 'images', message: 'Needed before the product can go live' },
     ]);
@@ -80,9 +88,17 @@ describe('productIssues', () => {
 
   it('wants exactly 14 digits for an FSSAI licence, even in a draft', () => {
     const food = { ...draft, type: 'FOOD_OR_SUPPLEMENT' as const };
-    const wrong = ['1234', '1234567890123', '123456789012345', '1234567890123A'];
+    const wrong = [
+      '1234',
+      '1234567890123',
+      '123456789012345',
+      '1234567890123A',
+    ];
     for (const licenceNumber of wrong) {
-      expect([licenceNumber, productIssues({ ...food, licenceNumber })]).toEqual([
+      expect([
+        licenceNumber,
+        productIssues({ ...food, licenceNumber }),
+      ]).toEqual([
         licenceNumber,
         [
           {
@@ -92,18 +108,18 @@ describe('productIssues', () => {
         ],
       ]);
     }
-    expect(
-      productIssues({ ...food, licenceNumber: '12345678901234' }),
-    ).toEqual([]);
+    expect(productIssues({ ...food, licenceNumber: '12345678901234' })).toEqual(
+      [],
+    );
     // No licence yet: nothing to check in a draft.
     expect(productIssues(food)).toEqual([]);
   });
 
   it('leaves the format of other licences to staff', () => {
     for (const type of ['AYURVEDIC_MEDICINE', 'COSMETIC'] as const) {
-      expect(productIssues({ ...complete, type, licenceNumber: 'AUS-1234' })).toEqual(
-        [],
-      );
+      expect(
+        productIssues({ ...complete, type, licenceNumber: 'AUS-1234' }),
+      ).toEqual([]);
     }
   });
 });

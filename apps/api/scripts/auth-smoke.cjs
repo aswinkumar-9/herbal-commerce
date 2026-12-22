@@ -5,10 +5,13 @@
 // Needs the API (pnpm api:dev) and Mailpit (docker compose) to be running,
 // and the internet: paying is started in Razorpay's test mode, so each run
 // with a pack in stock adds a test order to the Razorpay dashboard.
+// On GitHub (part 19, ADR 0056), SMOKE_WITHOUT_RAZORPAY=1 skips starting a
+// payment, so no payment keys are kept there, and every setting comes from
+// the environment, as there is no .env.
 // Each run creates two throwaway customer accounts in the local database and,
 // with a pack in stock, one cancelled order: orders are never deleted.
 const { createHmac, randomUUID } = require('node:crypto');
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const { parseEnv } = require('node:util');
 // `pnpm api:smoke` clears the local rate limits first, so it can run again at once.
@@ -27,6 +30,27 @@ function check(name, ok) {
   if (!ok) {
     failures += 1;
   }
+}
+
+const WITHOUT_RAZORPAY = process.env.SMOKE_WITHOUT_RAZORPAY === '1';
+let skipped = 0;
+
+// A check that can't run here: said so, never counted as passed.
+function skip(name, why) {
+  console.log(`SKIP  ${name} (${why})`);
+  skipped += 1;
+}
+
+// A setting as the API reads it: from the environment first, then from the
+// root .env, which a run on GitHub doesn't have.
+function setting(name) {
+  if (process.env[name] !== undefined) {
+    return process.env[name];
+  }
+  const file = path.join(__dirname, '..', '..', '..', '.env');
+  return existsSync(file)
+    ? parseEnv(readFileSync(file, 'utf8'))[name]
+    : undefined;
 }
 
 async function call(
@@ -61,25 +85,21 @@ async function call(
 const pause = () => new Promise((resolve) => setTimeout(resolve, 500));
 
 // Signs a webhook body as Razorpay does: an HMAC-SHA256 of these exact bytes,
-// with the webhook secret from .env, which is never printed.
+// with the webhook secret the API has, which is never printed.
 function razorpaySignature(body) {
-  const env = readFileSync(
-    path.join(__dirname, '..', '..', '..', '.env'),
-    'utf8',
-  );
-  const secret = parseEnv(env).RAZORPAY_WEBHOOK_SECRET;
+  const secret = setting('RAZORPAY_WEBHOOK_SECRET');
   if (!secret) {
     throw new Error('RAZORPAY_WEBHOOK_SECRET is missing from .env');
   }
   return createHmac('sha256', secret).update(body).digest('hex');
 }
 
-// The admin console's origin, as the API reads it from .env (ADR 0031).
+// The admin console's origin, as the API reads it (ADR 0031).
 function adminOrigin() {
-  const env = parseEnv(
-    readFileSync(path.join(__dirname, '..', '..', '..', '.env'), 'utf8'),
+  return (setting('ADMIN_ORIGIN') || 'http://localhost:5173').replace(
+    /\/+$/,
+    '',
   );
-  return (env.ADMIN_ORIGIN || 'http://localhost:5173').replace(/\/+$/, '');
 }
 
 // Sends a webhook as Razorpay would: this exact body, with this signature.
@@ -1346,8 +1366,10 @@ async function main() {
     // Paying (part 8) starts in Razorpay's test mode. Paying itself needs a
     // person on Razorpay's payment page: pnpm api:pay-test.
     const payPath = `${orderPath}/payment`;
-    payment = await call('POST', payPath, { token: ownerToken });
-    paymentAgain = await call('POST', payPath, { token: ownerToken });
+    if (!WITHOUT_RAZORPAY) {
+      payment = await call('POST', payPath, { token: ownerToken });
+      paymentAgain = await call('POST', payPath, { token: ownerToken });
+    }
     strangerPayment = await call('POST', payPath, { token: strangerToken });
     wrongConfirm = await call('POST', `${payPath}/confirm`, {
       json: {
@@ -1481,35 +1503,52 @@ async function main() {
         returnsSeen.body.returns.length === 0 &&
         returnsSeen.body.returnUntil === null),
   );
+  const startingToPay =
+    'starting to pay answers 200 in rupees only, with a Razorpay test key, and the same Razorpay order every time';
+  if (WITHOUT_RAZORPAY) {
+    skip(startingToPay, 'Razorpay is never called on GitHub');
+  } else {
+    check(
+      startingToPay,
+      !packInStock ||
+        (payment.status === 200 &&
+          Object.keys(payment.body).sort().join() ===
+            'holdExpiresAt,razorpayKeyId,razorpayOrderId,reference,totalRupees' &&
+          payment.body.razorpayKeyId.startsWith('rzp_test_') &&
+          /^order_[A-Za-z0-9]+$/.test(payment.body.razorpayOrderId) &&
+          payment.body.reference === placed.body?.reference &&
+          payment.body.totalRupees === placed.body?.totalRupees &&
+          paymentAgain.status === 200 &&
+          paymentAgain.body?.razorpayOrderId === payment.body.razorpayOrderId),
+    );
+  }
+  // Without Razorpay no payment was started, so a confirmation is refused
+  // as too early, and the order shows no payment yet.
   check(
-    'starting to pay answers 200 in rupees only, with a Razorpay test key, and the same Razorpay order every time',
-    !packInStock ||
-      (payment.status === 200 &&
-        Object.keys(payment.body).sort().join() ===
-          'holdExpiresAt,razorpayKeyId,razorpayOrderId,reference,totalRupees' &&
-        payment.body.razorpayKeyId.startsWith('rzp_test_') &&
-        /^order_[A-Za-z0-9]+$/.test(payment.body.razorpayOrderId) &&
-        payment.body.reference === placed.body?.reference &&
-        payment.body.totalRupees === placed.body?.totalRupees &&
-        paymentAgain.status === 200 &&
-        paymentAgain.body?.razorpayOrderId === payment.body.razorpayOrderId),
-  );
-  check(
-    "only the order's owner can pay for it (404), and a wrong or missing confirmation is refused (400)",
+    WITHOUT_RAZORPAY
+      ? "only the order's owner can pay for it (404), a missing confirmation is refused (400), and one before paying started (409)"
+      : "only the order's owner can pay for it (404), and a wrong or missing confirmation is refused (400)",
     !packInStock ||
       (strangerPayment.status === 404 &&
-        wrongConfirm.status === 400 &&
-        wrongConfirm.body?.message === 'The payment could not be verified.' &&
+        (WITHOUT_RAZORPAY
+          ? wrongConfirm.status === 409
+          : wrongConfirm.status === 400 &&
+            wrongConfirm.body?.message ===
+              'The payment could not be verified.') &&
         badConfirm.status === 400),
   );
   check(
-    'an order shows its payment, unpaid and with no refunds or Razorpay IDs, and once cancelled it can no longer be paid (409)',
+    WITHOUT_RAZORPAY
+      ? 'an order shows no payment before paying starts, and once cancelled it can no longer be paid (409)'
+      : 'an order shows its payment, unpaid and with no refunds or Razorpay IDs, and once cancelled it can no longer be paid (409)',
     !packInStock ||
-      (Object.keys(unpaidView.body?.payment ?? {})
-        .sort()
-        .join() === 'paidAt,refunds' &&
-        unpaidView.body.payment.paidAt === null &&
-        unpaidView.body.payment.refunds.length === 0 &&
+      ((WITHOUT_RAZORPAY
+        ? unpaidView.body?.payment === null
+        : Object.keys(unpaidView.body?.payment ?? {})
+            .sort()
+            .join() === 'paidAt,refunds' &&
+          unpaidView.body.payment.paidAt === null &&
+          unpaidView.body.payment.refunds.length === 0) &&
         paymentAfterCancel.status === 409 &&
         paymentAfterCancel.body?.message ===
           'Only an order waiting for payment can be paid.'),
@@ -1857,8 +1896,11 @@ async function main() {
       verifyEmails + 1,
     ),
   );
+  const notRun = skipped > 0 ? ` ${skipped} skipped.` : '';
   console.log(
-    failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`,
+    failures === 0
+      ? `\nAll checks passed.${notRun}`
+      : `\n${failures} check(s) failed.${notRun}`,
   );
   process.exitCode = failures === 0 ? 0 : 1;
 }

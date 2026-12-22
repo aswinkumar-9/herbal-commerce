@@ -88,7 +88,11 @@ describe('productSchema', () => {
       }).licenceNumber,
     ).toBe('12345678901234');
     expect(
-      refusedFields({ ...draft, type: 'FOOD_OR_SUPPLEMENT', licenceNumber: '1234' }),
+      refusedFields({
+        ...draft,
+        type: 'FOOD_OR_SUPPLEMENT',
+        licenceNumber: '1234',
+      }),
     ).toEqual(['licenceNumber']);
     expect(refusedFields({ ...draft, licenceNumber: '#123' })).toEqual([
       'licenceNumber',
@@ -99,9 +103,9 @@ describe('productSchema', () => {
   });
 
   it('writes an HSN code as digits only, and wants 4, 6 or 8 of them', () => {
-    expect(productSchema.parse({ ...draft, hsnCode: ' 3004 90 ' }).hsnCode).toBe(
-      '300490',
-    );
+    expect(
+      productSchema.parse({ ...draft, hsnCode: ' 3004 90 ' }).hsnCode,
+    ).toBe('300490');
     for (const hsnCode of ['0902', '30049011']) {
       expect(productSchema.parse({ ...draft, hsnCode }).hsnCode).toBe(hsnCode);
     }
@@ -167,9 +171,10 @@ describe('productSchema', () => {
       ['countryOfOrigin', 61],
     ];
     for (const [field, length] of tooLong) {
-      expect([field, refusedFields({ ...draft, [field]: '1'.repeat(length) })]).toEqual(
-        [field, [field]],
-      );
+      expect([
+        field,
+        refusedFields({ ...draft, [field]: '1'.repeat(length) }),
+      ]).toEqual([field, [field]]);
     }
     expect(refusedFields({ ...draft, countryOfOrigin: ' ' })).toEqual([
       'countryOfOrigin',
@@ -188,7 +193,9 @@ describe('productSchema', () => {
 
 describe('productUpdateSchema', () => {
   it('takes only the fields that change, and keeps the slug on a rename', () => {
-    expect(productUpdateSchema.parse({ name: ' Ashwagandha Tablets ' })).toEqual({
+    expect(
+      productUpdateSchema.parse({ name: ' Ashwagandha Tablets ' }),
+    ).toEqual({
       name: 'Ashwagandha Tablets',
     });
     expect(productUpdateSchema.parse({ categoryId: CATEGORY })).toEqual({
@@ -200,9 +207,9 @@ describe('productUpdateSchema', () => {
     expect(
       productUpdateSchema.parse({ licenceNumber: null, summary: null }),
     ).toEqual({ licenceNumber: null, summary: null });
-     expect(
-      productUpdateSchema.parse({ hsnCode: null, gstRate: null }),
-    ).toEqual({ hsnCode: null, gstRate: null });
+    expect(productUpdateSchema.parse({ hsnCode: null, gstRate: null })).toEqual(
+      { hsnCode: null, gstRate: null },
+    );
     expect(
       productUpdateSchema.safeParse({ countryOfOrigin: null }).success,
     ).toBe(false);
@@ -267,8 +274,15 @@ describe('productListQuerySchema', () => {
         isActive: 'false',
         sort: 'price',
       }),
-    ).toEqual({ limit: 20, after: CATEGORY, categoryId: CATEGORY, isActive: false });
-    expect(productListQuerySchema.parse({ isActive: 'true' }).isActive).toBe(true);
+    ).toEqual({
+      limit: 20,
+      after: CATEGORY,
+      categoryId: CATEGORY,
+      isActive: false,
+    });
+    expect(productListQuerySchema.parse({ isActive: 'true' }).isActive).toBe(
+      true,
+    );
   });
 
   it('refuses a page size outside 1 to 100, and filters that are not IDs or true or false', () => {
@@ -293,13 +307,21 @@ describe('shopProductListQuerySchema', () => {
   it('pages by 20 by default, at most 50, and continues after a slug', () => {
     expect(shopProductListQuerySchema.parse({})).toEqual({ limit: 20 });
     expect(
-      shopProductListQuerySchema.parse({ limit: '50', after: 'tulsi-tea', sort: 'x' }),
+      shopProductListQuerySchema.parse({
+        limit: '50',
+        after: 'tulsi-tea',
+        sort: 'x',
+      }),
     ).toEqual({ limit: 50, after: 'tulsi-tea' });
-    for (const query of [{ limit: '51' }, { limit: '0' }, { after: 'Tulsi Tea' }]) {
-      expect([query, shopProductListQuerySchema.safeParse(query).success]).toEqual([
+    for (const query of [
+      { limit: '51' },
+      { limit: '0' },
+      { after: 'Tulsi Tea' },
+    ]) {
+      expect([
         query,
-        false,
-      ]);
+        shopProductListQuerySchema.safeParse(query).success,
+      ]).toEqual([query, false]);
     }
   });
 });
@@ -312,7 +334,12 @@ describe('productListQuerySchema with search words', () => {
         categoryId: CATEGORY,
         isActive: 'false',
       }),
-    ).toEqual({ limit: 50, q: 'Ashwa caps', categoryId: CATEGORY, isActive: false });
+    ).toEqual({
+      limit: 50,
+      q: 'Ashwa caps',
+      categoryId: CATEGORY,
+      isActive: false,
+    });
     // Empty words mean none.
     expect(productListQuerySchema.parse({ q: '   ' }).q).toBeUndefined();
   });
@@ -322,9 +349,14 @@ describe('productListQuerySchema with search words', () => {
       const result = productListQuerySchema.safeParse(query);
       return result.success
         ? []
-        : result.error.issues.map((issue) => [issue.path.join('.'), issue.message]);
+        : result.error.issues.map((issue) => [
+            issue.path.join('.'),
+            issue.message,
+          ]);
     };
-    expect(refused({ q: 'a' })).toEqual([['q', 'Search with at least 2 characters']]);
+    expect(refused({ q: 'a' })).toEqual([
+      ['q', 'Search with at least 2 characters'],
+    ]);
     expect(refused({ q: 'a'.repeat(101) })).toEqual([
       ['q', 'Search with at most 100 characters'],
     ]);
@@ -341,25 +373,34 @@ describe('productOrderSchema', () => {
     const result = productOrderSchema.safeParse(input);
     return result.success
       ? []
-      : result.error.issues.map((issue) => [issue.path.join('.'), issue.message]);
+      : result.error.issues.map((issue) => [
+          issue.path.join('.'),
+          issue.message,
+        ]);
   };
 
   it('takes the category and its products, first to last', () => {
-    expect(productOrderSchema.parse({ categoryId: CATEGORY, ids: [B, A] })).toEqual({
+    expect(
+      productOrderSchema.parse({ categoryId: CATEGORY, ids: [B, A] }),
+    ).toEqual({
       categoryId: CATEGORY,
       ids: [B, A],
     });
   });
 
   it('refuses an empty list, a product twice, a bad ID and a missing category', () => {
-    expect(refused({ categoryId: CATEGORY, ids: [] })).toEqual([['ids', 'List the products']]);
+    expect(refused({ categoryId: CATEGORY, ids: [] })).toEqual([
+      ['ids', 'List the products'],
+    ]);
     expect(refused({ categoryId: CATEGORY, ids: [A, A] })).toEqual([
       ['ids', 'List each product once'],
     ]);
     expect(refused({ categoryId: CATEGORY, ids: ['1'] })).toEqual([
       ['ids.0', 'Each product by its ID'],
     ]);
-    expect(refused({ ids: [A] })).toEqual([['categoryId', 'Choose a category by its ID']]);
+    expect(refused({ ids: [A] })).toEqual([
+      ['categoryId', 'Choose a category by its ID'],
+    ]);
   });
 
   it('refuses more than 1000 products', () => {
@@ -367,7 +408,9 @@ describe('productOrderSchema', () => {
       { length: 1001 },
       (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
     );
-    expect(refused({ categoryId: CATEGORY, ids })).toEqual([['ids', 'At most 1000 products']]);
+    expect(refused({ categoryId: CATEGORY, ids })).toEqual([
+      ['ids', 'At most 1000 products'],
+    ]);
   });
 });
 

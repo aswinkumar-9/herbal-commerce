@@ -8,8 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { AddressInput, AddressUpdateInput } from './addresses.schemas';
 
 export const MAX_ADDRESSES = 10;
-const TOO_MANY =
-  `You can save at most ${MAX_ADDRESSES} addresses. Remove one first.`;
+const TOO_MANY = `You can save at most ${MAX_ADDRESSES} addresses. Remove one first.`;
 // Also for an address of another customer: it is not theirs to know about.
 const NOT_FOUND = 'Address not found';
 

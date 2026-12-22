@@ -4,7 +4,11 @@ import { MeController } from './me.controller';
 import { PasswordChangeService } from './password-change.service';
 import { SessionService } from './session.service';
 
-const USER = { id: 'user-1', sessionId: 'session-1', role: 'CUSTOMER' as const };
+const USER = {
+  id: 'user-1',
+  sessionId: 'session-1',
+  role: 'CUSTOMER' as const,
+};
 
 function controllerWith(profile: unknown) {
   const auth = {

@@ -110,12 +110,25 @@ describe('ImageUploadParser', () => {
     const { app } = setup();
 
     for (const type of ['image/png', 'image/webp', 'IMAGE/JPEG; q=1']) {
-      const response = await upload(app, 'Bearer staff-token', type, Buffer.alloc(10, 1));
+      const response = await upload(
+        app,
+        'Bearer staff-token',
+        type,
+        Buffer.alloc(10, 1),
+      );
       expect([type, response.body]).toEqual([type, { read: true, bytes: 10 }]);
     }
-    for (const type of ['image/gif', 'image/svg+xml', 'application/json', 'text/plain']) {
+    for (const type of [
+      'image/gif',
+      'image/svg+xml',
+      'application/json',
+      'text/plain',
+    ]) {
       const response = await upload(app, 'Bearer staff-token', type, 'x');
-      expect([type, response.body]).toEqual([type, { read: false, bytes: null }]);
+      expect([type, response.body]).toEqual([
+        type,
+        { read: false, bytes: null },
+      ]);
     }
   });
 
@@ -158,7 +171,10 @@ describe('uploadedImage', () => {
   it('gives the file and its type, from any spelling of the Content-Type', () => {
     const file = Buffer.from('image bytes');
 
-    expect(uploadedImage(file, 'image/jpeg')).toEqual({ file, type: 'image/jpeg' });
+    expect(uploadedImage(file, 'image/jpeg')).toEqual({
+      file,
+      type: 'image/jpeg',
+    });
     expect(uploadedImage(file, 'IMAGE/PNG; charset=binary')).toEqual({
       file,
       type: 'image/png',

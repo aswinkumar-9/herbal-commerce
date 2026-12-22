@@ -39,8 +39,10 @@ describe('addressSchema', () => {
       '919845012345',
       '098450-12345',
     ]) {
-      expect([written, addressSchema.parse({ ...valid, phone: written }).phone])
-        .toEqual([written, '9845012345']);
+      expect([
+        written,
+        addressSchema.parse({ ...valid, phone: written }).phone,
+      ]).toEqual([written, '9845012345']);
     }
   });
 

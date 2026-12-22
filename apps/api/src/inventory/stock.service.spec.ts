@@ -74,12 +74,19 @@ const pack = {
 };
 // Answers the two questions about what orders hold of each batch: packs
 // still waiting to be packed, and packs in packed orders.
-function holding(awaiting: Record<string, number>, packed: Record<string, number> = {}) {
-  return ({ where }: { where: { order: { is: { status: { in: string[] } } } } }) =>
+function holding(
+  awaiting: Record<string, number>,
+  packed: Record<string, number> = {},
+) {
+  return ({
+    where,
+  }: {
+    where: { order: { is: { status: { in: string[] } } } };
+  }) =>
     Promise.resolve(
-      Object.entries(where.order.is.status.in.includes('PACKED') ? packed : awaiting).map(
-        ([batchId, packs]) => ({ batchId, _sum: { change: -packs } }),
-      ),
+      Object.entries(
+        where.order.is.status.in.includes('PACKED') ? packed : awaiting,
+      ).map(([batchId, packs]) => ({ batchId, _sum: { change: -packs } })),
     );
 }
 const received = {
@@ -148,11 +155,27 @@ afterEach(() => {
 describe('StockService.listBatches', () => {
   it('lists the batches, the first to expire first, with the pack size and its packs on hand and those that sell', async () => {
     const { service, prisma } = setup();
-    const short = row({ id: 'b-2', batchNumber: 'AA0505', expiresOn: day('2027-05-05'), quantity: 4 });
-    prisma.productVariant.findUnique.mockResolvedValue({ ...pack, batches: [short, row()] });
+    const short = row({
+      id: 'b-2',
+      batchNumber: 'AA0505',
+      expiresOn: day('2027-05-05'),
+      quantity: 4,
+    });
+    prisma.productVariant.findUnique.mockResolvedValue({
+      ...pack,
+      batches: [short, row()],
+    });
 
     await expect(service.listBatches(VARIANT)).resolves.toEqual({
-      variant: { id: VARIANT, sku: 'ASH-CAP-60', quantity: 60, unit: 'CAPSULES', isActive: true, lowStockAt: 10, position: 0 },
+      variant: {
+        id: VARIANT,
+        sku: 'ASH-CAP-60',
+        quantity: 60,
+        unit: 'CAPSULES',
+        isActive: true,
+        lowStockAt: 10,
+        position: 0,
+      },
       product: { id: PRODUCT, name: 'Ashwagandha Capsules', isActive: true },
       stock: {
         free: 124,
@@ -190,11 +213,21 @@ describe('StockService.listBatches', () => {
     });
   });
 
-  it("shows what orders hold of each batch until they ship: on the shelf until packed, then in their boxes", async () => {
+  it('shows what orders hold of each batch until they ship: on the shelf until packed, then in their boxes', async () => {
     const { service, prisma } = setup();
-    const other = row({ id: 'b-2', batchNumber: 'AB2700', expiresOn: day('2029-01-31'), quantity: 5 });
-    prisma.productVariant.findUnique.mockResolvedValue({ ...pack, batches: [row(), other] });
-    prisma.stockMovement.groupBy.mockImplementation(holding({ [BATCH]: 3 }, { [BATCH]: 2, 'b-2': 1 }));
+    const other = row({
+      id: 'b-2',
+      batchNumber: 'AB2700',
+      expiresOn: day('2029-01-31'),
+      quantity: 5,
+    });
+    prisma.productVariant.findUnique.mockResolvedValue({
+      ...pack,
+      batches: [row(), other],
+    });
+    prisma.stockMovement.groupBy.mockImplementation(
+      holding({ [BATCH]: 3 }, { [BATCH]: 2, 'b-2': 1 }),
+    );
 
     const list = await service.listBatches(VARIANT);
 
@@ -210,7 +243,11 @@ describe('StockService.listBatches', () => {
       }),
     ]);
     expect(list.batches[0].onShelf).toBe(123);
-    expect(list.stock).toMatchObject({ free: 125, awaitingPacking: 3, packed: 3 });
+    expect(list.stock).toMatchObject({
+      free: 125,
+      awaitingPacking: 3,
+      packed: 3,
+    });
     // Only these batches, and only orders that have not shipped.
     expect(prisma.stockMovement.groupBy).toHaveBeenCalledWith({
       by: ['batchId'],
@@ -221,7 +258,11 @@ describe('StockService.listBatches', () => {
       _sum: { change: true },
     });
     expect(prisma.stockMovement.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ order: { is: { status: { in: ['PACKED'] } } } }) }),
+      expect.objectContaining({
+        where: expect.objectContaining({
+          order: { is: { status: { in: ['PACKED'] } } },
+        }),
+      }),
     );
   });
 
@@ -240,7 +281,10 @@ describe('StockService.listBatches', () => {
 
   it('asks nothing about orders for a pack size without batches', async () => {
     const { service, prisma } = setup();
-    prisma.productVariant.findUnique.mockResolvedValue({ ...pack, batches: [] });
+    prisma.productVariant.findUnique.mockResolvedValue({
+      ...pack,
+      batches: [],
+    });
 
     await expect(service.listBatches(VARIANT)).resolves.toMatchObject({
       batches: [],
@@ -264,7 +308,10 @@ describe('StockService.listBatches', () => {
 describe('StockService.inStock', () => {
   it('names the pack sizes with a sellable batch that holds stock, once each', async () => {
     const { service, prisma } = setup();
-    prisma.stockBatch.findMany.mockResolvedValue([{ variantId: 'v-1' }, { variantId: 'v-3' }]);
+    prisma.stockBatch.findMany.mockResolvedValue([
+      { variantId: 'v-1' },
+      { variantId: 'v-3' },
+    ]);
 
     await expect(service.inStock(['v-1', 'v-2', 'v-3'])).resolves.toEqual(
       new Set(['v-1', 'v-3']),
@@ -293,7 +340,9 @@ describe('StockService.receive', () => {
   it('creates the batch, then its delivery, and reads it back as the database left it, in one transaction', async () => {
     const { service, tx, audit, logger } = setup();
 
-    await expect(service.receive(VARIANT, received, context)).resolves.toEqual(shown());
+    await expect(service.receive(VARIANT, received, context)).resolves.toEqual(
+      shown(),
+    );
 
     expect(tx.stockBatch.create).toHaveBeenCalledWith({
       data: {
@@ -344,32 +393,55 @@ describe('StockService.receive', () => {
     const { service, prisma } = setup();
 
     await expect(
-      refusal(service.receive(VARIANT, { ...received, manufacturedOn: day('2026-11-07') }, context)),
-    ).resolves.toEqual({
-      message: 'Validation failed',
-      errors: [{ field: 'manufacturedOn', message: 'The manufacturing date cannot be in the future' }],
-    });
-    await expect(
       refusal(
         service.receive(
           VARIANT,
-          { ...received, manufacturedOn: day('2025-11-06'), expiresOn: day('2026-11-06') },
+          { ...received, manufacturedOn: day('2026-11-07') },
           context,
         ),
       ),
     ).resolves.toEqual({
       message: 'Validation failed',
-      errors: [{ field: 'expiresOn', message: 'This batch has already expired' }],
+      errors: [
+        {
+          field: 'manufacturedOn',
+          message: 'The manufacturing date cannot be in the future',
+        },
+      ],
+    });
+    await expect(
+      refusal(
+        service.receive(
+          VARIANT,
+          {
+            ...received,
+            manufacturedOn: day('2025-11-06'),
+            expiresOn: day('2026-11-06'),
+          },
+          context,
+        ),
+      ),
+    ).resolves.toEqual({
+      message: 'Validation failed',
+      errors: [
+        { field: 'expiresOn', message: 'This batch has already expired' },
+      ],
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('receives a batch too short-dated to sell, which staff then see as not sellable', async () => {
     const { service, tx } = setup();
-    tx.stockBatch.findUniqueOrThrow.mockResolvedValue(row({ expiresOn: day('2027-01-31') }));
+    tx.stockBatch.findUniqueOrThrow.mockResolvedValue(
+      row({ expiresOn: day('2027-01-31') }),
+    );
 
     await expect(
-      service.receive(VARIANT, { ...received, expiresOn: day('2027-01-31') }, context),
+      service.receive(
+        VARIANT,
+        { ...received, expiresOn: day('2027-01-31') },
+        context,
+      ),
     ).resolves.toMatchObject({ expiresOn: '2027-01-31', sellable: false });
   });
 
@@ -386,21 +458,33 @@ describe('StockService.receive', () => {
     );
     const broken = new Error('Database unavailable');
     tx.stockBatch.create.mockRejectedValueOnce(broken);
-    await expect(service.receive(VARIANT, received, context)).rejects.toBe(broken);
+    await expect(service.receive(VARIANT, received, context)).rejects.toBe(
+      broken,
+    );
   });
 });
 
 describe('StockService.updateBatch', () => {
   it('locks the batch, saves only the label details that change, and records them', async () => {
     const { service, tx, audit, logger } = setup();
-    tx.stockBatch.update.mockResolvedValue(row({ expiresOn: day('2028-10-31') }));
+    tx.stockBatch.update.mockResolvedValue(
+      row({ expiresOn: day('2028-10-31') }),
+    );
 
     await expect(
-      service.updateBatch(BATCH, { batchNumber: 'AB2611', expiresOn: day('2028-10-31') }, context),
-    ).resolves.toEqual(shown({ expiresOn: '2028-10-31', stopsSellingOn: '2028-05-01' }));
+      service.updateBatch(
+        BATCH,
+        { batchNumber: 'AB2611', expiresOn: day('2028-10-31') },
+        context,
+      ),
+    ).resolves.toEqual(
+      shown({ expiresOn: '2028-10-31', stopsSellingOn: '2028-05-01' }),
+    );
 
     const [sql, id] = tx.$queryRaw.mock.calls[0] as [string[], string];
-    expect(sql.join('?')).toMatch(/FROM stock_batches WHERE id = \?::uuid FOR UPDATE/);
+    expect(sql.join('?')).toMatch(
+      /FROM stock_batches WHERE id = \?::uuid FOR UPDATE/,
+    );
     expect(id).toBe(BATCH);
     expect(tx.stockBatch.update).toHaveBeenCalledWith({
       where: { id: BATCH },
@@ -426,11 +510,13 @@ describe('StockService.updateBatch', () => {
     tx.stockBatch.update.mockResolvedValue(row({ batchNumber: 'AB2612' }));
     prisma.stockMovement.groupBy.mockImplementation(holding({ [BATCH]: 4 }));
 
-    await expect(service.updateBatch(BATCH, { batchNumber: 'AB2612' }, context)).resolves.toEqual(
-      shown({ batchNumber: 'AB2612', awaitingPacking: 4 }),
-    );
+    await expect(
+      service.updateBatch(BATCH, { batchNumber: 'AB2612' }, context),
+    ).resolves.toEqual(shown({ batchNumber: 'AB2612', awaitingPacking: 4 }));
     expect(prisma.stockMovement.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ batchId: { in: [BATCH] } }) }),
+      expect.objectContaining({
+        where: expect.objectContaining({ batchId: { in: [BATCH] } }),
+      }),
     );
   });
 
@@ -438,7 +524,11 @@ describe('StockService.updateBatch', () => {
     const { service, tx, audit, logger } = setup();
 
     await expect(
-      service.updateBatch(BATCH, { manufacturedOn: day('2026-10-01'), expiresOn: day('2028-09-30') }, context),
+      service.updateBatch(
+        BATCH,
+        { manufacturedOn: day('2026-10-01'), expiresOn: day('2028-09-30') },
+        context,
+      ),
     ).resolves.toEqual(shown());
     expect(tx.stockBatch.update).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
@@ -449,15 +539,34 @@ describe('StockService.updateBatch', () => {
     const { service, tx } = setup();
 
     await expect(
-      refusal(service.updateBatch(BATCH, { manufacturedOn: day('2026-11-06'), expiresOn: day('2026-11-05') }, context)),
+      refusal(
+        service.updateBatch(
+          BATCH,
+          { manufacturedOn: day('2026-11-06'), expiresOn: day('2026-11-05') },
+          context,
+        ),
+      ),
     ).resolves.toEqual({
       message: 'Validation failed',
-      errors: [{ field: 'expiresOn', message: 'The expiry date must be after the manufacturing date' }],
+      errors: [
+        {
+          field: 'expiresOn',
+          message: 'The expiry date must be after the manufacturing date',
+        },
+      ],
     });
     // Only the manufacturing date sent: the stored expiry still counts.
     await expect(
-      refusal(service.updateBatch(BATCH, { manufacturedOn: day('2028-09-30') }, context)),
-    ).resolves.toMatchObject({ errors: [{ field: 'manufacturedOn' }, { field: 'expiresOn' }] });
+      refusal(
+        service.updateBatch(
+          BATCH,
+          { manufacturedOn: day('2028-09-30') },
+          context,
+        ),
+      ),
+    ).resolves.toMatchObject({
+      errors: [{ field: 'manufacturedOn' }, { field: 'expiresOn' }],
+    });
     expect(tx.stockBatch.update).not.toHaveBeenCalled();
   });
 
@@ -465,13 +574,13 @@ describe('StockService.updateBatch', () => {
     const { service, tx } = setup();
     tx.$queryRaw.mockResolvedValueOnce([]);
 
-    await expect(service.updateBatch(BATCH, { batchNumber: 'AB2612' }, context)).rejects.toThrow(
-      new NotFoundException(BATCH_NOT_FOUND),
-    );
+    await expect(
+      service.updateBatch(BATCH, { batchNumber: 'AB2612' }, context),
+    ).rejects.toThrow(new NotFoundException(BATCH_NOT_FOUND));
     tx.stockBatch.update.mockRejectedValueOnce(withCode('P2002'));
-    await expect(service.updateBatch(BATCH, { batchNumber: 'AB2612' }, context)).rejects.toThrow(
-      new ConflictException(BATCH_NUMBER_TAKEN),
-    );
+    await expect(
+      service.updateBatch(BATCH, { batchNumber: 'AB2612' }, context),
+    ).rejects.toThrow(new ConflictException(BATCH_NUMBER_TAKEN));
   });
 });
 
@@ -483,14 +592,24 @@ describe('StockService.addMovement', () => {
       .mockResolvedValueOnce(row({ quantity: 118 }));
 
     await expect(
-      service.addMovement(BATCH, { change: -2, reason: 'DAMAGED', note: 'Broken seal' }, context),
+      service.addMovement(
+        BATCH,
+        { change: -2, reason: 'DAMAGED', note: 'Broken seal' },
+        context,
+      ),
     ).resolves.toEqual(shown({ quantity: 118 }));
 
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       tx.stockMovement.create.mock.invocationCallOrder[0],
     );
     expect(tx.stockMovement.create).toHaveBeenCalledWith({
-      data: { batchId: BATCH, change: -2, reason: 'DAMAGED', note: 'Broken seal', actorId: context.actorId },
+      data: {
+        batchId: BATCH,
+        change: -2,
+        reason: 'DAMAGED',
+        note: 'Broken seal',
+        actorId: context.actorId,
+      },
       select: { id: true },
     });
     expect(audit.record).toHaveBeenCalledWith(tx, {
@@ -499,7 +618,12 @@ describe('StockService.addMovement', () => {
       targetType: 'batch',
       targetId: BATCH,
       before: { quantity: 120 },
-      after: { quantity: 118, change: -2, reason: 'DAMAGED', note: 'Broken seal' },
+      after: {
+        quantity: 118,
+        change: -2,
+        reason: 'DAMAGED',
+        note: 'Broken seal',
+      },
     });
     expect(logger.info).toHaveBeenCalledWith(
       { batchId: BATCH, actorId: context.actorId, reason: 'DAMAGED' },
@@ -512,7 +636,9 @@ describe('StockService.addMovement', () => {
     tx.stockBatch.findUniqueOrThrow
       .mockResolvedValueOnce(row())
       .mockResolvedValueOnce(row({ quantity: 118 }));
-    prisma.stockMovement.groupBy.mockImplementation(holding({ [BATCH]: 2 }, { [BATCH]: 1 }));
+    prisma.stockMovement.groupBy.mockImplementation(
+      holding({ [BATCH]: 2 }, { [BATCH]: 1 }),
+    );
 
     await expect(
       service.addMovement(BATCH, { change: -2, reason: 'DAMAGED' }, context),
@@ -523,28 +649,48 @@ describe('StockService.addMovement', () => {
     const { service, tx, audit } = setup();
 
     await expect(
-      service.addMovement(BATCH, { change: -121, reason: 'CORRECTION', note: 'Count' }, context),
-    ).rejects.toThrow(new ConflictException('Not enough stock: this batch holds 120.'));
+      service.addMovement(
+        BATCH,
+        { change: -121, reason: 'CORRECTION', note: 'Count' },
+        context,
+      ),
+    ).rejects.toThrow(
+      new ConflictException('Not enough stock: this batch holds 120.'),
+    );
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
 
-    await service.addMovement(BATCH, { change: -120, reason: 'EXPIRED' }, context);
+    await service.addMovement(
+      BATCH,
+      { change: -120, reason: 'EXPIRED' },
+      context,
+    );
     expect(tx.stockMovement.create).toHaveBeenCalledTimes(1);
   });
 
   it('refuses receiving more of an expired batch, but lets it be written off', async () => {
     const { service, tx } = setup();
-    tx.stockBatch.findUniqueOrThrow.mockResolvedValue(row({ expiresOn: day('2026-11-06') }));
+    tx.stockBatch.findUniqueOrThrow.mockResolvedValue(
+      row({ expiresOn: day('2026-11-06') }),
+    );
 
     await expect(
-      refusal(service.addMovement(BATCH, { change: 5, reason: 'RECEIVED' }, context)),
+      refusal(
+        service.addMovement(BATCH, { change: 5, reason: 'RECEIVED' }, context),
+      ),
     ).resolves.toEqual({
       message: 'Validation failed',
-      errors: [{ field: 'expiresOn', message: 'This batch has already expired' }],
+      errors: [
+        { field: 'expiresOn', message: 'This batch has already expired' },
+      ],
     });
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
 
-    await service.addMovement(BATCH, { change: -120, reason: 'EXPIRED' }, context);
+    await service.addMovement(
+      BATCH,
+      { change: -120, reason: 'EXPIRED' },
+      context,
+    );
     expect(tx.stockMovement.create).toHaveBeenCalledTimes(1);
   });
 
@@ -563,7 +709,9 @@ describe('StockService.count', () => {
   // 120 free, and 3 more on the shelf for orders waiting to be packed.
   function counting() {
     const fixture = setup();
-    fixture.tx.stockMovement.groupBy.mockImplementation(holding({ [BATCH]: 3 }, { [BATCH]: 5 }));
+    fixture.tx.stockMovement.groupBy.mockImplementation(
+      holding({ [BATCH]: 3 }, { [BATCH]: 5 }),
+    );
     return fixture;
   }
 
@@ -574,20 +722,32 @@ describe('StockService.count', () => {
       .mockResolvedValueOnce(row({ quantity: 114 }));
 
     await expect(
-      service.count(BATCH, { counted: 117, onShelf: 123, note: 'Shelf count' }, context),
+      service.count(
+        BATCH,
+        { counted: 117, onShelf: 123, note: 'Shelf count' },
+        context,
+      ),
     ).resolves.toEqual({
       batch: shown({ quantity: 114, awaitingPacking: 3, packed: 5 }),
       change: -6,
     });
 
     const [sql, id] = tx.$queryRaw.mock.calls[0] as [string[], string];
-    expect(sql.join('?')).toMatch(/FROM stock_batches WHERE id = \?::uuid FOR UPDATE/);
+    expect(sql.join('?')).toMatch(
+      /FROM stock_batches WHERE id = \?::uuid FOR UPDATE/,
+    );
     expect(id).toBe(BATCH);
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       tx.stockMovement.groupBy.mock.invocationCallOrder[0],
     );
     expect(tx.stockMovement.create).toHaveBeenCalledWith({
-      data: { batchId: BATCH, change: -6, reason: 'CORRECTION', note: 'Shelf count', actorId: context.actorId },
+      data: {
+        batchId: BATCH,
+        change: -6,
+        reason: 'CORRECTION',
+        note: 'Shelf count',
+        actorId: context.actorId,
+      },
       select: { id: true },
     });
     expect(audit.record).toHaveBeenCalledWith(tx, {
@@ -608,17 +768,25 @@ describe('StockService.count', () => {
     const { service, tx } = counting();
 
     await expect(
-      service.count(BATCH, { counted: 125, onShelf: 123, note: 'Found behind the shelf' }, context),
+      service.count(
+        BATCH,
+        { counted: 125, onShelf: 123, note: 'Found behind the shelf' },
+        context,
+      ),
     ).resolves.toMatchObject({ change: 2 });
     expect(tx.stockMovement.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ change: 2, reason: 'CORRECTION' }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ change: 2, reason: 'CORRECTION' }),
+      }),
     );
   });
 
   it('saves and records nothing when the count matches, without a note', async () => {
     const { service, tx, audit, logger } = counting();
 
-    await expect(service.count(BATCH, { counted: 123, onShelf: 123 }, context)).resolves.toEqual({
+    await expect(
+      service.count(BATCH, { counted: 123, onShelf: 123 }, context),
+    ).resolves.toEqual({
       batch: shown({ awaitingPacking: 3, packed: 5 }),
       change: 0,
     });
@@ -635,7 +803,11 @@ describe('StockService.count', () => {
 
     for (const onShelf of [120, 124]) {
       await expect(
-        service.count(BATCH, { counted: 100, onShelf, note: 'Shelf count' }, context),
+        service.count(
+          BATCH,
+          { counted: 100, onShelf, note: 'Shelf count' },
+          context,
+        ),
       ).rejects.toThrow(new ConflictException(COUNT_CHANGED));
     }
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
@@ -659,7 +831,11 @@ describe('StockService.count', () => {
     tx.stockBatch.findUniqueOrThrow.mockResolvedValue(row({ quantity: 0 }));
 
     await expect(
-      service.count(BATCH, { counted: 2, onShelf: 3, note: 'Shelf count' }, context),
+      service.count(
+        BATCH,
+        { counted: 2, onShelf: 3, note: 'Shelf count' },
+        context,
+      ),
     ).rejects.toThrow(new ConflictException(fewerThanOrdersNeed(3)));
     expect(tx.stockMovement.create).not.toHaveBeenCalled();
     // All of them there, and no free ones: nothing to put right.
@@ -672,10 +848,16 @@ describe('StockService.count', () => {
     const { service, tx } = counting();
 
     await expect(
-      service.count(BATCH, { counted: 3, onShelf: 123, note: 'Only the ordered ones left' }, context),
+      service.count(
+        BATCH,
+        { counted: 3, onShelf: 123, note: 'Only the ordered ones left' },
+        context,
+      ),
     ).resolves.toMatchObject({ change: -120 });
     expect(tx.stockMovement.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ change: -120 }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ change: -120 }),
+      }),
     );
   });
 
@@ -703,9 +885,15 @@ describe('StockService.listMovements', () => {
 
   it("lists a batch's movements, newest first, one page at a time", async () => {
     const { service, prisma } = setup();
-    prisma.stockMovement.findMany.mockResolvedValue([movement('m-3'), movement('m-2'), movement('m-1')]);
+    prisma.stockMovement.findMany.mockResolvedValue([
+      movement('m-3'),
+      movement('m-2'),
+      movement('m-1'),
+    ]);
 
-    await expect(service.listMovements(BATCH, { limit: 2, before: 'm-4' })).resolves.toEqual({
+    await expect(
+      service.listMovements(BATCH, { limit: 2, before: 'm-4' }),
+    ).resolves.toEqual({
       movements: [movement('m-3'), movement('m-2')],
       nextBefore: 'm-2',
     });

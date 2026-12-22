@@ -81,7 +81,9 @@ function setup() {
   };
   const mfa = {
     check: jest.fn().mockReturnValue(59_000_000),
-    seal: jest.fn((secret: string, boundTo: string) => `sealed:${boundTo}:${secret}`),
+    seal: jest.fn(
+      (secret: string, boundTo: string) => `sealed:${boundTo}:${secret}`,
+    ),
   };
   const limits = { consume: jest.fn().mockResolvedValue(undefined) };
   const logger = { info: jest.fn(), warn: jest.fn() };
@@ -141,9 +143,7 @@ describe('AdminInvitationService.invite', () => {
     expect(mail.sendAdminInvitation).toHaveBeenCalledWith(
       'dev.admin1@example.com',
       'Dev Admin',
-      expect.stringMatching(
-        /^http:\/\/localhost:5173\/accept-invite\?token=/,
-      ),
+      expect.stringMatching(/^http:\/\/localhost:5173\/accept-invite\?token=/),
     );
     const token = emailedToken(mail);
     const { data } = tx.user.create.mock.calls[0][0] as UserCreateArgs;
@@ -250,7 +250,8 @@ describe('AdminInvitationService.accept', () => {
     passwords.hash.mockResolvedValue('$argon2id$chosen');
 
     await expect(service.accept(acceptInput, publicContext)).resolves.toEqual({
-      message: 'Your password and authenticator app are set. Sign in with them.',
+      message:
+        'Your password and authenticator app are set. Sign in with them.',
     });
 
     expect(links.usable).toHaveBeenCalledWith(acceptInput.token, 'INVITE');
@@ -371,7 +372,11 @@ describe('AdminInvitationService.accept', () => {
     expect(tx.user.update).not.toHaveBeenCalled();
     expect(tx.session.updateMany).not.toHaveBeenCalled();
     expect(audit.record).not.toHaveBeenCalled();
-    expect(links.refused).toHaveBeenCalledWith('INVITE', 'lost_race', 'admin-1');
+    expect(links.refused).toHaveBeenCalledWith(
+      'INVITE',
+      'lost_race',
+      'admin-1',
+    );
   });
 
   it('never logs the password, the code, the key or the token', async () => {
@@ -484,10 +489,7 @@ describe('AdminInvitationService.resend', () => {
     await expect(service.resend('admin-1', context)).rejects.toThrow(
       'Too many requests',
     );
-    expect(limits.consume).toHaveBeenCalledWith(
-      'emailsToAddress',
-      input.email,
-    );
+    expect(limits.consume).toHaveBeenCalledWith('emailsToAddress', input.email);
     // Thrown inside the transaction, so the old links are kept.
     await expect(prisma.$transaction.mock.results[0].value).rejects.toThrow(
       'Too many requests',
@@ -553,4 +555,3 @@ describe('AdminInvitationService.resend', () => {
     expect(logged).not.toContain(emailedToken(mail));
   });
 });
-

@@ -237,7 +237,9 @@ describe('ImagesService.create', () => {
     await service.create(PRODUCT, photo, 'image/jpeg', context);
 
     const [sql, id] = tx.$queryRaw.mock.calls[0] as [string[], string];
-    expect(sql.join('?')).toMatch(/FROM products WHERE id = \?::uuid FOR UPDATE/);
+    expect(sql.join('?')).toMatch(
+      /FROM products WHERE id = \?::uuid FOR UPDATE/,
+    );
     expect(id).toBe(PRODUCT);
     expect(tx.productImage.aggregate).toHaveBeenCalledWith({
       where: { productId: PRODUCT },
@@ -247,9 +249,9 @@ describe('ImagesService.create', () => {
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       tx.productImage.aggregate.mock.invocationCallOrder[0],
     );
-    expect(
-      tx.productImage.aggregate.mock.invocationCallOrder[0],
-    ).toBeLessThan(tx.productImage.create.mock.invocationCallOrder[0]);
+    expect(tx.productImage.aggregate.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.productImage.create.mock.invocationCallOrder[0],
+    );
   });
 
   it('puts a new image after the last one, also once staff have ordered them', async () => {
@@ -318,7 +320,12 @@ describe('ImagesService.create', () => {
     const { service, prisma, media } = setup();
 
     await expect(
-      service.create(PRODUCT, Buffer.from('not an image'), 'image/jpeg', context),
+      service.create(
+        PRODUCT,
+        Buffer.from('not an image'),
+        'image/jpeg',
+        context,
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(media.save).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
@@ -350,11 +357,13 @@ describe('ImagesService.remove', () => {
       where: { id: ID },
       select: { productId: true },
     });
-    const sql = tx.$queryRaw.mock.calls.map(
-      ([parts]) => (parts as string[]).join('?'),
+    const sql = tx.$queryRaw.mock.calls.map(([parts]) =>
+      (parts as string[]).join('?'),
     );
     expect(sql[0]).toMatch(/FROM products WHERE id = \?::uuid FOR UPDATE/);
-    expect(sql[1]).toMatch(/FROM product_images WHERE id = \?::uuid FOR UPDATE/);
+    expect(sql[1]).toMatch(
+      /FROM product_images WHERE id = \?::uuid FOR UPDATE/,
+    );
     expect(tx.$queryRaw.mock.calls.map(([, id]) => id as string)).toEqual([
       PRODUCT,
       ID,
@@ -515,9 +524,9 @@ describe('ImagesService.update', () => {
     const { service, tx } = setup();
     tx.$queryRaw.mockResolvedValue([]);
 
-    await expect(
-      service.update(ID, { position: 1 }, context),
-    ).rejects.toThrow(new NotFoundException(IMAGE_NOT_FOUND));
+    await expect(service.update(ID, { position: 1 }, context)).rejects.toThrow(
+      new NotFoundException(IMAGE_NOT_FOUND),
+    );
     expect(tx.productImage.update).not.toHaveBeenCalled();
   });
 });
@@ -527,7 +536,10 @@ describe('ImagesService.reorder', () => {
   const THIRD = '9e1a8891-9647-42f0-b66d-0a9d3c12c029';
 
   // The product's lock answers first, then the images with their places.
-  function reorderSetup(positions: Record<string, number>, product = [{ id: PRODUCT }]) {
+  function reorderSetup(
+    positions: Record<string, number>,
+    product = [{ id: PRODUCT }],
+  ) {
     const ready = setup();
     ready.tx.$queryRaw
       .mockResolvedValueOnce(product)
@@ -591,7 +603,9 @@ describe('ImagesService.reorder', () => {
       [TemplateStringsArray, ...unknown[]],
       [TemplateStringsArray, ...unknown[]],
     ];
-    expect(product[0].join('?')).toMatch(/FROM products WHERE id = \?::uuid FOR UPDATE/);
+    expect(product[0].join('?')).toMatch(
+      /FROM products WHERE id = \?::uuid FOR UPDATE/,
+    );
     expect(product.slice(1)).toEqual([PRODUCT]);
     expect(images[0].join('?')).toMatch(
       /FROM product_images\s+WHERE "productId" = \?::uuid\s+ORDER BY id FOR NO KEY UPDATE/,
@@ -600,7 +614,10 @@ describe('ImagesService.reorder', () => {
   });
 
   it('changes and records nothing when the order is the same', async () => {
-    const { service, tx, audit, logger } = reorderSetup({ [ID]: 0, [SECOND]: 1 });
+    const { service, tx, audit, logger } = reorderSetup({
+      [ID]: 0,
+      [SECOND]: 1,
+    });
 
     await expect(
       service.reorder(PRODUCT, { ids: [ID, SECOND] }, context),

@@ -66,7 +66,10 @@ export function productIssues(product: ProductState): ProductIssue[] {
       // Missing counts as empty, so a field left out of a query is never
       // taken as filled in.
       if ((product[field] ?? null) === null) {
-        issues.push({ field, message: 'Needed before the product can go live' });
+        issues.push({
+          field,
+          message: 'Needed before the product can go live',
+        });
       }
     }
     // And at least one image. A missing count is never taken as one.

@@ -41,7 +41,9 @@ function setup() {
       ? (arg as (t: typeof tx) => unknown)(tx)
       : Promise.all(arg as unknown[]),
   );
-  const passwords = { hash: jest.fn().mockResolvedValue('$argon2id$fake-hash') };
+  const passwords = {
+    hash: jest.fn().mockResolvedValue('$argon2id$fake-hash'),
+  };
   const mail = {
     sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
     sendAccountExistsNotice: jest.fn().mockResolvedValue(undefined),
@@ -100,7 +102,9 @@ describe('AuthService.register', () => {
     expect(forExistingEmail).toEqual(forNewEmail);
     expect(passwords.hash).toHaveBeenCalled();
     expect(prisma.user.create).not.toHaveBeenCalled();
-    expect(mail.sendAccountExistsNotice).toHaveBeenCalledWith('aswin@example.com');
+    expect(mail.sendAccountExistsNotice).toHaveBeenCalledWith(
+      'aswin@example.com',
+    );
   });
 
   it('treats a simultaneous duplicate registration as an existing account', async () => {
@@ -140,7 +144,9 @@ describe('AuthService.verifyEmail', () => {
 
   it('rejects an expired or already used token and verifies nobody', async () => {
     const { service, prisma, tx } = setup();
-    prisma.emailVerificationToken.findUnique.mockResolvedValue({ userId: 'u1' });
+    prisma.emailVerificationToken.findUnique.mockResolvedValue({
+      userId: 'u1',
+    });
     tx.emailVerificationToken.updateMany.mockResolvedValue({ count: 0 });
 
     await expect(service.verifyEmail('x'.repeat(43))).rejects.toBeInstanceOf(
@@ -152,7 +158,9 @@ describe('AuthService.verifyEmail', () => {
   it('looks the token up by its hash and marks the user verified', async () => {
     const { service, prisma, tx } = setup();
     const raw = 'raw-token-value-'.repeat(3);
-    prisma.emailVerificationToken.findUnique.mockResolvedValue({ userId: 'u1' });
+    prisma.emailVerificationToken.findUnique.mockResolvedValue({
+      userId: 'u1',
+    });
     tx.emailVerificationToken.updateMany.mockResolvedValue({ count: 1 });
     tx.user.updateMany.mockResolvedValue({ count: 1 });
 
@@ -173,7 +181,9 @@ describe('AuthService.resendVerification', () => {
   it('answers the same for an unknown email and sends nothing', async () => {
     const { service, prisma, mail } = setup();
     prisma.user.findUnique.mockResolvedValue(null);
-    await expect(service.resendVerification('nobody@example.com')).resolves.toBeDefined();
+    await expect(
+      service.resendVerification('nobody@example.com'),
+    ).resolves.toBeDefined();
     expect(mail.sendVerificationEmail).not.toHaveBeenCalled();
   });
 
@@ -275,7 +285,11 @@ describe('AuthService.getProfile', () => {
 describe('AuthService.updateProfile', () => {
   it('changes only the name of the signed-in user, then answers with the profile', async () => {
     const { service, prisma } = setup();
-    const profile = { id: 'u1', email: 'aswin@example.com', fullName: 'Asha K' };
+    const profile = {
+      id: 'u1',
+      email: 'aswin@example.com',
+      fullName: 'Asha K',
+    };
     prisma.user.updateMany.mockResolvedValue({ count: 1 });
     prisma.user.findUnique.mockResolvedValue(profile);
 
@@ -306,4 +320,3 @@ describe('AuthService.updateProfile', () => {
     ).resolves.toBeNull();
   });
 });
-

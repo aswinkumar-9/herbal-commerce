@@ -40,17 +40,20 @@ function setup() {
 // The pipes a handler's arguments go through, by their place.
 function pipes(handler: string) {
   const args = Object.values(
-    Reflect.getMetadata(ROUTE_ARGS_METADATA, StaffStockController, handler) as Record<
-      string,
-      { index: number; pipes: PipeTransform[] }
-    >,
+    Reflect.getMetadata(
+      ROUTE_ARGS_METADATA,
+      StaffStockController,
+      handler,
+    ) as Record<string, { index: number; pipes: PipeTransform[] }>,
   );
   return (index: number) =>
     args.find((arg) => arg.index === index)?.pipes[0] as PipeTransform;
 }
 
 function route(handler: string) {
-  const method = (StaffStockController.prototype as unknown as Record<string, object>)[handler];
+  const method = (
+    StaffStockController.prototype as unknown as Record<string, object>
+  )[handler];
   return [
     Reflect.getMetadata(METHOD_METADATA, method) as RequestMethod,
     Reflect.getMetadata(PATH_METADATA, method) as string,
@@ -62,7 +65,9 @@ describe('StaffStockController', () => {
   it("lists a pack size's batches by the pack's ID", async () => {
     const { controller, stock } = setup();
 
-    await expect(controller.listBatches(VARIANT)).resolves.toEqual({ batches: [] });
+    await expect(controller.listBatches(VARIANT)).resolves.toEqual({
+      batches: [],
+    });
     expect(stock.listBatches).toHaveBeenCalledWith(VARIANT);
   });
 
@@ -75,7 +80,9 @@ describe('StaffStockController', () => {
       quantity: 120,
     };
 
-    await expect(controller.receive(VARIANT, body, context)).resolves.toEqual({ id: BATCH });
+    await expect(controller.receive(VARIANT, body, context)).resolves.toEqual({
+      id: BATCH,
+    });
     expect(stock.receive).toHaveBeenCalledWith(VARIANT, body, context);
   });
 
@@ -85,13 +92,19 @@ describe('StaffStockController', () => {
     await expect(
       controller.updateBatch(BATCH, { batchNumber: 'AB2612' }, context),
     ).resolves.toEqual({ id: BATCH });
-    expect(stock.updateBatch).toHaveBeenCalledWith(BATCH, { batchNumber: 'AB2612' }, context);
+    expect(stock.updateBatch).toHaveBeenCalledWith(
+      BATCH,
+      { batchNumber: 'AB2612' },
+      context,
+    );
   });
 
   it("lists a batch's movements, one page at a time", async () => {
     const { controller, stock } = setup();
 
-    await expect(controller.listMovements(BATCH, { limit: 50 })).resolves.toEqual({ movements: [] });
+    await expect(
+      controller.listMovements(BATCH, { limit: 50 }),
+    ).resolves.toEqual({ movements: [] });
     expect(stock.listMovements).toHaveBeenCalledWith(BATCH, { limit: 50 });
   });
 
@@ -99,19 +112,31 @@ describe('StaffStockController', () => {
     const { controller, overview } = setup();
     const query = { limit: 100, status: 'low' as const };
 
-    await expect(controller.list(query)).resolves.toEqual({ lines: [], nextAfter: null });
+    await expect(controller.list(query)).resolves.toEqual({
+      lines: [],
+      nextAfter: null,
+    });
     expect(overview.list).toHaveBeenCalledWith(query);
   });
 
   it('checks the Stock page query before the service sees it', () => {
     const pipe = pipes('list')(0);
 
-    expect(pipe.transform({ status: 'out', limit: '20', sort: 'x' }, { type: 'query' })).toEqual({
+    expect(
+      pipe.transform(
+        { status: 'out', limit: '20', sort: 'x' },
+        { type: 'query' },
+      ),
+    ).toEqual({
       status: 'out',
       limit: 20,
     });
-    expect(() => pipe.transform({ status: 'all' }, { type: 'query' })).toThrow(BadRequestException);
-    expect(() => pipe.transform({ productId: '../x' }, { type: 'query' })).toThrow(BadRequestException);
+    expect(() => pipe.transform({ status: 'all' }, { type: 'query' })).toThrow(
+      BadRequestException,
+    );
+    expect(() =>
+      pipe.transform({ productId: '../x' }, { type: 'query' }),
+    ).toThrow(BadRequestException);
   });
 
   it("puts right a batch's stock from a count, recording who did it", async () => {
@@ -130,21 +155,34 @@ describe('StaffStockController', () => {
     const param = { type: 'param', data: 'id' } as const;
 
     await expect(pipe(0).transform(BATCH, param)).resolves.toBe(BATCH);
-    await expect(pipe(0).transform('../x', param)).rejects.toThrow(BadRequestException);
-    expect(pipe(1).transform({ counted: 3, onShelf: 4, change: 9 }, { type: 'body' })).toEqual({
+    await expect(pipe(0).transform('../x', param)).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(
+      pipe(1).transform(
+        { counted: 3, onShelf: 4, change: 9 },
+        { type: 'body' },
+      ),
+    ).toEqual({
       counted: 3,
       onShelf: 4,
     });
-    expect(() => pipe(1).transform({ counted: -1, onShelf: 4 }, { type: 'body' })).toThrow(
-      BadRequestException,
-    );
+    expect(() =>
+      pipe(1).transform({ counted: -1, onShelf: 4 }, { type: 'body' }),
+    ).toThrow(BadRequestException);
   });
 
   it("changes a batch's stock, recording who did it", async () => {
     const { controller, stock } = setup();
-    const body = { change: -2, reason: 'DAMAGED' as const, note: 'Broken seal' };
+    const body = {
+      change: -2,
+      reason: 'DAMAGED' as const,
+      note: 'Broken seal',
+    };
 
-    await expect(controller.addMovement(BATCH, body, context)).resolves.toEqual({ id: BATCH });
+    await expect(controller.addMovement(BATCH, body, context)).resolves.toEqual(
+      { id: BATCH },
+    );
     expect(stock.addMovement).toHaveBeenCalledWith(BATCH, body, context);
   });
 });
@@ -155,6 +193,10 @@ describe('StaffStockController routes', () => {
   });
 
   it('takes a count at POST /v1/staff/batches/:id/count, answering 200', () => {
-    expect(route('count')).toEqual([RequestMethod.POST, 'batches/:id/count', HttpStatus.OK]);
+    expect(route('count')).toEqual([
+      RequestMethod.POST,
+      'batches/:id/count',
+      HttpStatus.OK,
+    ]);
   });
 });

@@ -20,11 +20,7 @@ const PASSWORD_CHANGED =
   'Your password has been changed. Please sign in with your new password.';
 
 type ResetFailure =
-  | 'unknown_token'
-  | 'already_used'
-  | 'expired'
-  | 'not_allowed'
-  | 'lost_race';
+  'unknown_token' | 'already_used' | 'expired' | 'not_allowed' | 'lost_race';
 
 @Injectable()
 export class PasswordResetService {
@@ -146,7 +142,10 @@ export class PasswordResetService {
       // Staff reset through their own path; a disabled account cannot sign in.
       if (!user || user.role !== 'CUSTOMER' || user.status !== 'ACTIVE') {
         this.logger.info(
-          { userId: user?.id, reason: user ? 'not_allowed' : 'unknown_account' },
+          {
+            userId: user?.id,
+            reason: user ? 'not_allowed' : 'unknown_account',
+          },
           'No password reset link sent',
         );
         return;

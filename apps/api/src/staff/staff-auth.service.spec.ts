@@ -129,9 +129,7 @@ describe('StaffAuthService.login', () => {
       const { service, prisma, mfa, sessions, attempts } = setup();
       prisma.user.findUnique.mockResolvedValue({ ...admin, role });
 
-      await expect(service.login(input, IP, CONTEXT)).resolves.toEqual(
-        TOKENS,
-      );
+      await expect(service.login(input, IP, CONTEXT)).resolves.toEqual(TOKENS);
       expect(mfa.verifyAndUse).toHaveBeenCalledWith('staff-1', '123456');
       expect(sessions.start).toHaveBeenCalledWith(
         'staff-1',

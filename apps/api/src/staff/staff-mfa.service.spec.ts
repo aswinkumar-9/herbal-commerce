@@ -13,10 +13,15 @@ type UpdateUserArgs = {
 const KEY_MATERIAL = 'test-mfa-key-material-'.repeat(3);
 const NOW = 1_700_000_000_000;
 const STEP = totpStep(NOW);
-const staff = { id: 'staff-1', email: 'dev.super1@example.com', role: 'SUPER_USER' };
+const staff = {
+  id: 'staff-1',
+  email: 'dev.super1@example.com',
+  role: 'SUPER_USER',
+};
 
 // The code an authenticator app would show for this secret at this step.
-const codeFor = (secret: string, step = STEP) => hotp(base32Decode(secret), step);
+const codeFor = (secret: string, step = STEP) =>
+  hotp(base32Decode(secret), step);
 
 function setup() {
   const tx = {
@@ -57,10 +62,17 @@ describe('StaffMfaService setup', () => {
   it('refuses a customer or an unknown email', async () => {
     const { service, prisma } = setup();
 
-    prisma.user.findUnique.mockResolvedValueOnce({ ...staff, role: 'CUSTOMER' });
-    await expect(service.beginSetup(staff.email)).rejects.toThrow('No staff account');
+    prisma.user.findUnique.mockResolvedValueOnce({
+      ...staff,
+      role: 'CUSTOMER',
+    });
+    await expect(service.beginSetup(staff.email)).rejects.toThrow(
+      'No staff account',
+    );
     prisma.user.findUnique.mockResolvedValueOnce(null);
-    await expect(service.beginSetup(staff.email)).rejects.toThrow('No staff account');
+    await expect(service.beginSetup(staff.email)).rejects.toThrow(
+      'No staff account',
+    );
   });
 
   it('saves the secret encrypted, ends all sessions and audits it, when the code is right', async () => {
@@ -76,7 +88,10 @@ describe('StaffMfaService setup', () => {
     expect(data.mfaSecret).not.toContain(secret);
     // Bound to this user: it opens for staff-1, with the MFA key and purpose.
     expect(
-      new SecretBox(KEY_MATERIAL, 'staff mfa secrets').open(data.mfaSecret, staff.id),
+      new SecretBox(KEY_MATERIAL, 'staff mfa secrets').open(
+        data.mfaSecret,
+        staff.id,
+      ),
     ).toBe(secret);
     expect(data.mfaLastUsedStep).toBe(STEP);
     expect(tx.session.updateMany).toHaveBeenCalledWith({
@@ -110,9 +125,14 @@ describe('StaffMfaService.verifyAndUse', () => {
 
   it('accepts a fresh code once and uses it up atomically', async () => {
     const { service, prisma } = setup();
-    prisma.user.findUnique.mockResolvedValue({ mfaSecret: sealed, mfaLastUsedStep: STEP - 3 });
+    prisma.user.findUnique.mockResolvedValue({
+      mfaSecret: sealed,
+      mfaLastUsedStep: STEP - 3,
+    });
 
-    await expect(service.verifyAndUse(staff.id, codeFor(secret), NOW)).resolves.toBe(true);
+    await expect(
+      service.verifyAndUse(staff.id, codeFor(secret), NOW),
+    ).resolves.toBe(true);
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
       where: {
         id: staff.id,
@@ -124,21 +144,32 @@ describe('StaffMfaService.verifyAndUse', () => {
 
   it('refuses a code that was already used', async () => {
     const { service, prisma } = setup();
-    prisma.user.findUnique.mockResolvedValue({ mfaSecret: sealed, mfaLastUsedStep: STEP });
+    prisma.user.findUnique.mockResolvedValue({
+      mfaSecret: sealed,
+      mfaLastUsedStep: STEP,
+    });
 
-    await expect(service.verifyAndUse(staff.id, codeFor(secret), NOW)).resolves.toBe(false);
+    await expect(
+      service.verifyAndUse(staff.id, codeFor(secret), NOW),
+    ).resolves.toBe(false);
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
   });
 
   it('refuses when MFA is not set up, or when another request used the code first', async () => {
     const notSetUp = setup();
-    notSetUp.prisma.user.findUnique.mockResolvedValue({ mfaSecret: null, mfaLastUsedStep: null });
+    notSetUp.prisma.user.findUnique.mockResolvedValue({
+      mfaSecret: null,
+      mfaLastUsedStep: null,
+    });
     await expect(
       notSetUp.service.verifyAndUse(staff.id, codeFor(secret), NOW),
     ).resolves.toBe(false);
 
     const lostRace = setup();
-    lostRace.prisma.user.findUnique.mockResolvedValue({ mfaSecret: sealed, mfaLastUsedStep: null });
+    lostRace.prisma.user.findUnique.mockResolvedValue({
+      mfaSecret: sealed,
+      mfaLastUsedStep: null,
+    });
     lostRace.prisma.user.updateMany.mockResolvedValue({ count: 0 });
     await expect(
       lostRace.service.verifyAndUse(staff.id, codeFor(secret), NOW),

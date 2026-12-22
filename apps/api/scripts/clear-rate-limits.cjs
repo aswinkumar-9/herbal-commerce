@@ -1,10 +1,20 @@
 // Clears every rate-limit counter in the local Valkey, so tests can run again
 // at once. Development only: it refuses unless NODE_ENV is "development".
+const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
+const { parseEnv } = require('node:util');
 const Redis = require('ioredis');
 
 async function main() {
-  process.loadEnvFile(path.join(__dirname, '..', '..', '..', '.env'));
+  // Settings from the environment first, then from the root .env, which a
+  // run on GitHub doesn't have (part 19, ADR 0056).
+  const file = path.join(__dirname, '..', '..', '..', '.env');
+  if (existsSync(file)) {
+    const settings = parseEnv(readFileSync(file, 'utf8'));
+    for (const [name, value] of Object.entries(settings)) {
+      process.env[name] ??= value;
+    }
+  }
   if (process.env.NODE_ENV !== 'development') {
     throw new Error('refusing to run because NODE_ENV is not "development"');
   }

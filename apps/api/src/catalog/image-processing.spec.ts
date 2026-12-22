@@ -80,7 +80,10 @@ describe('detectImageType', () => {
 
 describe('processImage', () => {
   it('makes a large and a small WebP file, at most 1600 and 400 pixels on the longest side', async () => {
-    const result = await processImage(await photo(2400, 1200, 'png'), 'image/png');
+    const result = await processImage(
+      await photo(2400, 1200, 'png'),
+      'image/png',
+    );
 
     expect([result.width, result.height]).toEqual([1600, 800]);
     expect(detectImageType(result.large)).toBe('image/webp');
@@ -97,7 +100,10 @@ describe('processImage', () => {
     const small = await sharp(jpeg.small).metadata();
     expect([small.width, small.height]).toEqual([400, 300]);
 
-    const webp = await processImage(await photo(500, 400, 'webp'), 'image/webp');
+    const webp = await processImage(
+      await photo(500, 400, 'webp'),
+      'image/webp',
+    );
     expect([webp.width, webp.height]).toEqual([500, 400]);
   });
 

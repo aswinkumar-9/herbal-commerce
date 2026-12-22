@@ -101,16 +101,42 @@ describe('SetupLinksService.usable', () => {
         'wrong_purpose',
         'Invalid or expired invitation link',
       ],
-      [{ usedAt: past }, 'INVITE', 'already_used', 'Invalid or expired invitation link'],
-      [{ expiresAt: past }, 'INVITE', 'expired', 'Invalid or expired invitation link'],
       [
-        { user: { role: 'ADMIN', status: 'DISABLED', email: 'x', fullName: 'x', emailVerifiedAt: null } },
+        { usedAt: past },
+        'INVITE',
+        'already_used',
+        'Invalid or expired invitation link',
+      ],
+      [
+        { expiresAt: past },
+        'INVITE',
+        'expired',
+        'Invalid or expired invitation link',
+      ],
+      [
+        {
+          user: {
+            role: 'ADMIN',
+            status: 'DISABLED',
+            email: 'x',
+            fullName: 'x',
+            emailVerifiedAt: null,
+          },
+        },
         'INVITE',
         'not_allowed',
         'Invalid or expired invitation link',
       ],
       [
-        { user: { role: 'SUPER_USER', status: 'ACTIVE', email: 'x', fullName: 'x', emailVerifiedAt: past } },
+        {
+          user: {
+            role: 'SUPER_USER',
+            status: 'ACTIVE',
+            email: 'x',
+            fullName: 'x',
+            emailVerifiedAt: past,
+          },
+        },
         'INVITE',
         'not_allowed',
         'Invalid or expired invitation link',
@@ -191,7 +217,9 @@ describe('SetupLinksService.key', () => {
     prisma.staffInvitation.updateMany.mockResolvedValue({ count: 0 });
     prisma.staffInvitation.findUnique
       .mockResolvedValueOnce(stored())
-      .mockResolvedValueOnce({ pendingMfaSecret: mfa.seal(OTHER_KEY, 'link-1') });
+      .mockResolvedValueOnce({
+        pendingMfaSecret: mfa.seal(OTHER_KEY, 'link-1'),
+      });
 
     await expect(service.key(TOKEN)).resolves.toMatchObject({ key: OTHER_KEY });
   });

@@ -213,13 +213,15 @@ describe('StaffAuthController, an emailed link (ADR 0038)', () => {
     const { controller, links, resets } = setup();
     const token = 'x'.repeat(43);
 
-    await expect(controller.setupLink({ token })).resolves.toEqual({ key: 'K' });
+    await expect(controller.setupLink({ token })).resolves.toEqual({
+      key: 'K',
+    });
     expect(links.key).toHaveBeenCalledWith(token);
 
     const body = { token, password: 'a-password', code: '123456' };
-    await expect(
-      controller.resetAuthenticator(body, context),
-    ).resolves.toEqual({ message: 'set' });
+    await expect(controller.resetAuthenticator(body, context)).resolves.toEqual(
+      { message: 'set' },
+    );
     expect(resets.complete).toHaveBeenCalledWith(body, context);
   });
 

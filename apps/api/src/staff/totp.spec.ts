@@ -46,8 +46,16 @@ describe('base32', () => {
 describe('HOTP and TOTP', () => {
   it('matches the HOTP test vectors of RFC 4226 (appendix D)', () => {
     const expected = [
-      '755224', '287082', '359152', '969429', '338314',
-      '254676', '287922', '162583', '399871', '520489',
+      '755224',
+      '287082',
+      '359152',
+      '969429',
+      '338314',
+      '254676',
+      '287922',
+      '162583',
+      '399871',
+      '520489',
     ];
     expected.forEach((code, counter) => {
       expect(hotp(RFC_SECRET, counter)).toBe(code);
@@ -84,16 +92,27 @@ describe('verifyTotp', () => {
 
   it('never accepts a code twice, nor one from before the last used step', () => {
     expect(verifyTotp(RFC_SECRET_BASE32, codeAt(step), now, step)).toBeNull();
-    expect(verifyTotp(RFC_SECRET_BASE32, codeAt(step - 1), now, step)).toBeNull();
-    expect(verifyTotp(RFC_SECRET_BASE32, codeAt(step + 1), now, step)).toBe(step + 1);
-    // Half a minute later the next code works as usual.
-    expect(verifyTotp(RFC_SECRET_BASE32, codeAt(step + 1), now + STEP_MS, step)).toBe(
+    expect(
+      verifyTotp(RFC_SECRET_BASE32, codeAt(step - 1), now, step),
+    ).toBeNull();
+    expect(verifyTotp(RFC_SECRET_BASE32, codeAt(step + 1), now, step)).toBe(
       step + 1,
     );
+    // Half a minute later the next code works as usual.
+    expect(
+      verifyTotp(RFC_SECRET_BASE32, codeAt(step + 1), now + STEP_MS, step),
+    ).toBe(step + 1);
   });
 
   it('refuses anything that is not exactly 6 digits', () => {
-    for (const code of ['', '12345', '1234567', 'abcdef', '12 456', ' 123456']) {
+    for (const code of [
+      '',
+      '12345',
+      '1234567',
+      'abcdef',
+      '12 456',
+      ' 123456',
+    ]) {
       expect(verifyTotp(RFC_SECRET_BASE32, code, now)).toBeNull();
     }
   });

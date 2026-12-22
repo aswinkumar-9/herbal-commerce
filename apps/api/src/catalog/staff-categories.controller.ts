@@ -71,7 +71,8 @@ export class StaffCategoriesController {
   @Patch(':id')
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body(new ZodValidationPipe(categoryUpdateSchema)) body: CategoryUpdateInput,
+    @Body(new ZodValidationPipe(categoryUpdateSchema))
+    body: CategoryUpdateInput,
     @CurrentAuditContext() context: AuditContext,
   ) {
     return this.categories.update(id, body, context);
