@@ -142,6 +142,12 @@ Emails sent in development never leave your machine. Read them in Mailpit at htt
 | `docker compose up -d` / `down` | Start / stop local services (data is kept) |
 | `docker compose down -v` | Stop and **delete all local data** (development only) |
 
+**GitHub checks every pull request** into `main`, and every push to it (ADR 0056). Its "Checks" mark on the pull request turns green or red; open it to see which step failed and why:
+- **Code:** the lint, types, unit tests and formatting (`format:check`) of the API, the admin console and the website, the design system's types and tests, and the console's, the website's and the design system's builds;
+- **Database and smoke test:** every migration on an empty PostgreSQL, compared with the Prisma schema, then the smoke test against the API started on it with a small shop. Starting a payment is skipped there (`SMOKE_WITHOUT_RAZORPAY=1`), as no Razorpay keys are kept on GitHub.
+
+On the Free plan GitHub doesn't stop a red pull request from being merged: merge only when it is green. The checks use the month's Actions minutes (Settings, Billing and plans).
+
 Before opening a pull request, run `pnpm api:typecheck`, `pnpm api:test`, `pnpm api:lint`, `pnpm api:build`, `pnpm audit` and `pnpm api:smoke`, for the admin console `pnpm admin:typecheck`, `pnpm admin:test`, `pnpm admin:lint` and `pnpm admin:build`, for the website `pnpm web:typecheck`, `pnpm web:test`, `pnpm web:lint` and `pnpm web:build`, and for the design system `pnpm design:typecheck`, `pnpm design:test` and `pnpm design:preview:build`.
 
 Database commands (run from `apps/api`):
@@ -1378,6 +1384,7 @@ A job inside the API rebuilds them a minute after it starts, then every 5 minute
 │   ├── api-specification.md    endpoints, error format, token rules
 │   ├── security.md             security controls and their status
 │   └── decisions/              architecture decision records (ADRs)
+├── .github/workflows/checks.yml  the checks GitHub runs on every pull request (ADR 0056)
 ├── docker-compose.yml          local PostgreSQL, Valkey and Mailpit
 ├── .env.example                template; the real .env is never committed
 ├── package.json                root commands (api:dev, api:test, api:smoke, admin:dev, admin:build, design:preview, ...)
