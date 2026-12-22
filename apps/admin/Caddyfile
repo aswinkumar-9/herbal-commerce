@@ -1,0 +1,28 @@
+# Serves the built admin console in its image (part 20, ADR 0057), behind
+# the shop's proxy, which adds HTTPS and passes /v1 and /media on to the API.
+# The headers are those of `pnpm admin:preview` (scripts/caddy-headers.mjs).
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	root * /srv
+	import /etc/caddy/headers.caddy
+	encode zstd gzip
+
+	# Vite names these files after their content, so browsers may keep them.
+	@assets path /assets/*
+	handle @assets {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Every other path is the single-page app, fetched afresh each time.
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

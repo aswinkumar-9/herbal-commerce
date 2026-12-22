@@ -38,6 +38,16 @@ const envSchema = z.object({
     .enum(['development', 'test', 'production'])
     .default('development'),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // The address the API listens on. 127.0.0.1, the default, lets only this
+  // computer reach it; its container sets 0.0.0.0, behind the proxy.
+  API_HOST: z
+    .string()
+    .trim()
+    .refine(
+      (host) => isIP(host) !== 0,
+      'must be an IP address, such as 127.0.0.1',
+    )
+    .default('127.0.0.1'),
   // Proxies allowed to report the client IP (X-Forwarded-For), comma separated.
   // Empty, the default: trust none, so nobody can fake their IP.
   TRUST_PROXY: z

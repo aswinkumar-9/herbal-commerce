@@ -1,0 +1,217 @@
+# The shop on one server (part 20, ADR 0057). Caddy is the only way in.
+# Behind it are the website, the admin console and the API; PostgreSQL and
+# Valkey sit on a network of their own, with no way out. Every setting comes
+# from deploy/.env (see deploy/.env.example). From the repository's root:
+#   docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build
+# Each start first applies the migrations (the migrate service).
+name: herbal
+
+# What every container of the shop's own gets: no privileges, files it
+# can't change, and logs that can't fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+x-locked-down: &locked-down
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+  logging: *logging
+
+services:
+  proxy:
+    <<: *locked-down
+    build: ./proxy
+    image: herbal-proxy:${IMAGE_TAG:-local}
+    environment:
+      SHOP_DOMAIN: ${SHOP_DOMAIN:?set SHOP_DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    # Caddy runs as "nobody", and may still listen on 80 and 443.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 80
+    volumes:
+      - proxy_data:/caddy/data
+    networks:
+      edge:
+        ipv4_address: 172.30.80.10
+    depends_on:
+      web:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    mem_limit: 128m
+
+  web:
+    <<: *locked-down
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    image: herbal-web:${IMAGE_TAG:-local}
+    environment:
+      WEB_ORIGIN: https://${SHOP_DOMAIN}
+      WEB_API_URL: http://api:3000
+      WEB_MEDIA_BASE_URL: https://api.${SHOP_DOMAIN}/media
+      # Only Caddy may tell the website a customer's IP.
+      WEB_TRUST_PROXY: 172.30.80.10
+      WEB_SESSION_SECRET: ${WEB_SESSION_SECRET:?set WEB_SESSION_SECRET in deploy/.env}
+      WEB_INDEXING: ${WEB_INDEXING:-off}
+    networks:
+      edge:
+        ipv4_address: 172.30.80.11
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/favicon.svg"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 256m
+
+  admin:
+    <<: *locked-down
+    build:
+      context: ..
+      dockerfile: apps/admin/Dockerfile
+      args:
+        ADMIN_MEDIA_BASE_URL: https://api.${SHOP_DOMAIN}/media
+    image: herbal-admin:${IMAGE_TAG:-local}
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    mem_limit: 64m
+
+  api:
+    <<: *locked-down
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    image: herbal-api:${IMAGE_TAG:-local}
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # As herbal_app, which may read and write rows, never change a table.
+      DATABASE_URL: postgresql://herbal_app:${HERBAL_APP_PASSWORD:?set HERBAL_APP_PASSWORD in deploy/.env}@postgres:5432/herbal
+      VALKEY_URL: redis://:${VALKEY_PASSWORD:?set VALKEY_PASSWORD in deploy/.env}@valkey:6379
+      # Only Caddy and the website may tell the API a customer's IP.
+      TRUST_PROXY: 172.30.80.10,172.30.80.11
+      SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in deploy/.env}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in deploy/.env}
+      WEB_BASE_URL: https://${SHOP_DOMAIN}
+      MEDIA_BASE_URL: https://api.${SHOP_DOMAIN}/media
+      ADMIN_ORIGIN: https://admin.${SHOP_DOMAIN}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in deploy/.env}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?set MFA_ENCRYPTION_KEY in deploy/.env}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:?set RAZORPAY_KEY_ID in deploy/.env}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:?set RAZORPAY_KEY_SECRET in deploy/.env}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:?set RAZORPAY_WEBHOOK_SECRET in deploy/.env}
+    volumes:
+      - media:/data/media
+      - private_media:/data/private
+    networks: [edge, data]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 512m
+
+  # Runs once at each start, as the tables' owner, then stops.
+  migrate:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+      target: migrate
+    image: herbal-migrate:${IMAGE_TAG:-local}
+    environment:
+      DATABASE_URL: postgresql://herbal_owner:${HERBAL_OWNER_PASSWORD:?set HERBAL_OWNER_PASSWORD in deploy/.env}@postgres:5432/herbal
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+  # PostgreSQL 17.12 on Alpine 3.25, pinned to its digest (2026-12-17). Its
+  # roles are made by postgres/init-roles.sh, the first time only.
+  postgres:
+    image: postgres:17.12-alpine3.25@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: herbal
+      HERBAL_OWNER_PASSWORD: ${HERBAL_OWNER_PASSWORD:?set HERBAL_OWNER_PASSWORD in deploy/.env}
+      HERBAL_APP_PASSWORD: ${HERBAL_APP_PASSWORD:?set HERBAL_APP_PASSWORD in deploy/.env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    networks: [data]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "postgres", "--dbname", "herbal"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    shm_size: 128m
+    mem_limit: 1g
+    logging: *logging
+
+  # Valkey 8.1.12 on Alpine, pinned to its digest (2026-12-05).
+  valkey:
+    image: valkey/valkey:8.1.12-alpine@sha256:c3b7a10e8080c9de0c61791a78c791b293fa440e791d7b67bcd2be968f3446a7
+    restart: unless-stopped
+    command: ["valkey-server", "--requirepass", "${VALKEY_PASSWORD:?set VALKEY_PASSWORD in deploy/.env}"]
+    environment:
+      REDISCLI_AUTH: ${VALKEY_PASSWORD}
+    volumes:
+      - valkey_data:/data
+    networks: [data]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 256m
+    logging: *logging
+
+networks:
+  # Caddy, the website, the console and the API. Its addresses are fixed, so
+  # TRUST_PROXY can name Caddy's and the website's.
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.80.0/24
+  # The databases, the API and the migrations, with no way out.
+  data:
+    internal: true
+
+volumes:
+  proxy_data:
+  postgres_data:
+  valkey_data:
+  media:
+  private_media:

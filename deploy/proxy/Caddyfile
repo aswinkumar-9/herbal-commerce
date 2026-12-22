@@ -1,0 +1,56 @@
+# The shop's front door (part 20, ADR 0057). HTTPS for its addresses, with
+# certificates from Let's Encrypt; for *.localhost, on a laptop, Caddy signs
+# them itself.
+# - SHOP_DOMAIN: the website. www. is sent there.
+# - admin.SHOP_DOMAIN: the admin console. Its /v1 and /media go to the API,
+#   so the two share one origin, as on a laptop (apps/admin/vite.config.ts).
+# - api.SHOP_DOMAIN: the API, for Razorpay's notices, the shop's images and
+#   later the phone apps.
+# The API's health pages are never public: only /v1 and /media reach it.
+{
+	admin off
+	persist_config off
+	email {$ACME_EMAIL}
+	skip_install_trust
+	# 443 unless HTTPS_PORT says otherwise, as for a trial on a laptop.
+	https_port {$HTTPS_PORT:443}
+}
+
+(common) {
+	header {
+		>Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}
+
+{$SHOP_DOMAIN} {
+	import common
+	reverse_proxy web:3001
+}
+
+www.{$SHOP_DOMAIN} {
+	import common
+	redir https://{$SHOP_DOMAIN}{uri} permanent
+}
+
+admin.{$SHOP_DOMAIN} {
+	import common
+	@api path /v1/* /media/*
+	handle @api {
+		reverse_proxy api:3000
+	}
+	handle {
+		reverse_proxy admin:8080
+	}
+}
+
+api.{$SHOP_DOMAIN} {
+	import common
+	@api path /v1/* /media/*
+	handle @api {
+		reverse_proxy api:3000
+	}
+	handle {
+		respond 404
+	}
+}

@@ -466,9 +466,12 @@ describe('downloading the stock', () => {
     await user.click(screen.getByRole('button', { name: 'Download' }));
     const choices = screen.getByRole('group', { name: 'The stock report as' });
     expect(within(choices).getAllByRole('button')).toHaveLength(2);
-    expect(
-      within(choices).getByRole('button', { name: 'CSV files' }),
-    ).toBeVisible();
+    // The choices fade in: just after the click they may not be drawn yet.
+    await waitFor(() =>
+      expect(
+        within(choices).getByRole('button', { name: 'CSV files' }),
+      ).toBeVisible(),
+    );
     await user.click(within(choices).getByRole('button', { name: 'PDF' }));
     await waitFor(() =>
       expect(saved.map((file) => file.name)).toEqual([

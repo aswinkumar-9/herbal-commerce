@@ -46,6 +46,17 @@ describe('validateEnv', () => {
     );
   });
 
+  it('listens on 127.0.0.1 by default, and takes only an IP address', () => {
+    expect(validateEnv(valid).API_HOST).toBe('127.0.0.1');
+    expect(validateEnv({ ...valid, API_HOST: '0.0.0.0' }).API_HOST).toBe(
+      '0.0.0.0',
+    );
+    expect(validateEnv({ ...valid, API_HOST: '::' }).API_HOST).toBe('::');
+    expect(() => validateEnv({ ...valid, API_HOST: 'localhost' })).toThrow(
+      'API_HOST: must be an IP address',
+    );
+  });
+
   it('defaults LOG_LEVEL to info and rejects unknown levels', () => {
     expect(validateEnv(valid).LOG_LEVEL).toBe('info');
     expect(() => validateEnv({ ...valid, LOG_LEVEL: 'loud' })).toThrow(

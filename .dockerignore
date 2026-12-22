@@ -1,0 +1,36 @@
+# What the Docker images may never see (part 20, ADR 0057). The images are
+# built from the repository's root, so everything here stays out of every
+# build: secrets above all, then what each build makes for itself.
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Made by installing and building, inside the image instead
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/*.tsbuildinfo
+**/.react-router
+apps/api/src/generated
+
+# Uploaded images and the photos sent with returns, on a laptop
+**/storage
+
+# Not needed to build or run
+.git
+.github
+.vscode
+.claude
+**/.claude
+**/.agents
+**/.windsurf
+graphify-out
+docs
+**/*.log
+**/*.md
