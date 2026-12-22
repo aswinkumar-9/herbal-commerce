@@ -31,6 +31,14 @@ RUN DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build \
  && pnpm build \
  && find dist -name '*.map' -delete
 
+# The migrations, then the running API's rights (deploy/compose.yml): run
+# once before each start, as the tables' owner.
+#   docker build --file apps/api/Dockerfile --target migrate --tag herbal-migrate .
+FROM build AS migrate
+COPY deploy/postgres/grants.sql prisma/grants.sql
+USER node
+CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy --config prisma7.config.ts && ./node_modules/.bin/prisma db execute --config prisma7.config.ts --file prisma/grants.sql"]
+
 # Only what the API needs to run.
 FROM workspace AS runtime-packages
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
