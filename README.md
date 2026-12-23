@@ -1315,6 +1315,73 @@ A job inside the API rebuilds them a minute after it starts, then every 5 minute
   'DELETE FROM sales_summary_refreshes;' | docker exec -i herbal-postgres psql -U herbal_app -d herbal_dev
   ```
 
+## Try the production setup on a laptop
+
+`deploy/laptop/try.sh` runs the shop as it would run on a server, in production mode, apart from the development containers (ADR 0057). Only this computer can reach it. With Docker Desktop running, in the repository root:
+
+```powershell
+$bash = "$env:ProgramW6432\Git\bin\bash.exe"
+& $bash deploy/laptop/try.sh up
+& $bash deploy/laptop/try.sh shop
+```
+
+- **Use Git's bash, as above.** A plain `bash` in PowerShell is WSL's. `ProgramW6432` is the 64-bit `C:\Program Files` even in a 32-bit PowerShell, where `ProgramFiles` is `C:\Program Files (x86)`.
+- **The first `up` builds the six images,** which takes a few minutes.
+- **Where things are:**
+  - the website: https://herbal.localhost:8443;
+  - the console: https://admin.herbal.localhost:8443;
+  - the API: https://api.herbal.localhost:8443;
+  - Mailpit: http://127.0.0.1:8026.
+- **Browsers warn about the certificates,** because Caddy signed them itself. Accept once for each of the three addresses, the API's too, or the photos stay hidden.
+- **`shop`** adds a category, a brand and a product with a photo.
+- **Paying fails:** production takes only Razorpay's live keys, and the try's key is made up.
+- **A Super User and their authenticator app:** set the variables as in "Create a Super User" and "Set up staff MFA", then run `& $bash deploy/laptop/try.sh super-user` and `& $bash deploy/laptop/try.sh mfa`.
+- **`backup` and `restore NAME`** run the server's scripts with the try's own key.
+- **`down`** deletes everything the try made: containers, data, settings and keys.
+
+## Run the shop on a server
+
+No host is chosen yet. The setup is in `deploy/` (ADR 0057). On a Linux server with Docker and Compose:
+
+1. Point the domain and its `www.`, `admin.` and `api.` names at the server. Open only ports 80 and 443, besides ssh.
+2. Clone the repository. Copy `deploy/.env.example` to `deploy/.env`, fill it in as its comments say, and run `chmod 600 deploy/.env`.
+3. Start it all with `docker compose --env-file deploy/.env -f deploy/compose.yml up -d --build`. Each start applies the migrations first, and Caddy gets the certificates.
+4. Make the first Super User. Set `SUPER_USER_EMAIL` and `SUPER_USER_NAME`, and read the password without echoing it (`read -rs SUPER_USER_PASSWORD`). Export all three, then run:
+
+   ```sh
+   docker compose --env-file deploy/.env -f deploy/compose.yml exec -T -e SUPER_USER_EMAIL -e SUPER_USER_NAME -e SUPER_USER_PASSWORD api node dist/cli/create-super-user.js
+   ```
+
+   Then set up their authenticator app the same way, with `-e STAFF_EMAIL` and `node dist/cli/setup-staff-mfa.js`. Unset the variables afterwards.
+
+### Backups
+
+1. **Make the backup key on your own computer, never on the server.** Its private half opens every backup:
+
+   ```powershell
+   docker build --tag herbal-backup deploy/backup
+   docker run --rm --network none --entrypoint age-keygen herbal-backup | Out-File -Encoding ascii herbal-backup-key.txt
+   ```
+
+   Keep `herbal-backup-key.txt` in your password manager and a copy offline. Without it, no backup can be opened.
+2. **Prepare the server.** Copy the line `# public key: age1…` from that file, without the `# public key: `, into `BACKUP_AGE_RECIPIENTS` in the server's `deploy/.env`. Then make the backup folder: `sudo install -d -o 1000 -g 1000 -m 700 /var/backups/herbal`.
+3. **Back up each night** with a cron line: `15 2 * * * /srv/herbal-commerce/deploy/backup.sh >>/var/log/herbal-backup.log 2>&1`. It keeps the last `BACKUP_KEEP` (14).
+4. **Check a backup once a month,** from the computer that keeps the key. Nothing on the server changes:
+
+   ```powershell
+   Get-Content -Raw herbal-backup-key.txt | ssh SERVER 'cd /srv/herbal-commerce && docker compose --env-file deploy/.env -f deploy/compose.yml run --rm -T backup check herbal-20261222T021500Z'
+   ```
+
+5. **To put a backup back,** pipe the key in the same way:
+
+   ```powershell
+   Get-Content -Raw herbal-backup-key.txt | ssh SERVER /srv/herbal-commerce/deploy/restore.sh herbal-20261222T021500Z
+   ```
+
+   It checks the backup and the key first, then backs up what is there now. The website and the API stop meanwhile.
+
+- **The backups stay on the server's own disk for now.** Copies elsewhere, in India, come with hosting.
+
 ## Repository structure
 
 ```
@@ -1384,7 +1451,16 @@ A job inside the API rebuilds them a minute after it starts, then every 5 minute
 │   ├── api-specification.md    endpoints, error format, token rules
 │   ├── security.md             security controls and their status
 │   └── decisions/              architecture decision records (ADRs)
-├── .github/workflows/checks.yml  the checks GitHub runs on every pull request (ADR 0056)
+├── deploy/                     the shop on one server (ADR 0057)
+│   ├── compose.yml             Caddy, the website, the console, the API, the migrations, PostgreSQL, Valkey and the backup tool
+│   ├── proxy/                  Caddy's image and Caddyfile: HTTPS and the three addresses
+│   ├── postgres/               the two database roles and their grants
+│   ├── backup/                 the backup tool's image: pg_dump, pg_restore and age
+│   ├── backup.sh, restore.sh   encrypted backups, and putting one back
+│   ├── laptop/                 try.sh: the same setup, tried on a laptop
+│   └── .env.example            the server's settings; the real deploy/.env is never committed
+├── .github/workflows/checks.yml  the checks GitHub runs on every pull request (ADR 0056), the secret scan, and the images after a merge (ADR 0057)
+├── .gitleaks.toml, .gitleaksignore  the secret scan's rules, and the made-up values it may skip
 ├── docker-compose.yml          local PostgreSQL, Valkey and Mailpit
 ├── .env.example                template; the real .env is never committed
 ├── package.json                root commands (api:dev, api:test, api:smoke, admin:dev, admin:build, design:preview, ...)
@@ -1399,7 +1475,10 @@ A job inside the API rebuilds them a minute after it starts, then every 5 minute
 - The Razorpay Key Secret and `RAZORPAY_WEBHOOK_SECRET` are secrets like the others: only in `.env`. Use test keys (`rzp_test_`) on a laptop: production refuses them, and live keys move real money.
 - Use synthetic data in development. Never log passwords, tokens or personal data.
 - The generated database client (`apps/api/src/generated`) is not committed. Run `prisma generate` after cloning.
-- The API listens on `127.0.0.1` only until it is deployed behind HTTPS (the remaining steps are listed in `docs/security.md`). To test on an Android phone, connect it over USB and run `adb reverse tcp:3000 tcp:3000`.
+- `deploy/.env` holds the server's secrets. Never commit it, and on the server make it readable by its owner only.
+- The backup key's private half never goes on the server: it opens every backup. Keep it in a password manager and offline.
+- GitHub scans every commit for secrets with gitleaks. If it flags a real secret, change that secret: removing the commit isn't enough. If it flags a made-up value in a test, use a UUID instead, or add the finding's fingerprint to `.gitleaksignore` with the reason.
+- The API listens on `127.0.0.1` only (`API_HOST`). In its container on a server it listens inside Docker's network, behind Caddy, and its port is never published (ADR 0057). The remaining steps before going online are listed in `docs/security.md`. To test on an Android phone, connect it over USB and run `adb reverse tcp:3000 tcp:3000`.
 - Never put Super User credentials in `.env` or type the password on the command line. Use `Read-Host` as shown above, and remove the variables afterwards.
 - Treat an MFA setup key like a password: it is shown once, typed into the app, and then cleared from the screen. Back up `MFA_ENCRYPTION_KEY` with the other production secrets.
 - Leave `TRUST_PROXY` empty unless the API runs behind a proxy you control. Then list that proxy's address. Never use a hop count: it would let anyone fake their IP and dodge the rate limits.
