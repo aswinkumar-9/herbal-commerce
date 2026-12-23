@@ -1,0 +1,15 @@
+# Secret scanning (part 20, ADR 0057): gitleaks' own rules, which GitHub
+# runs over every commit. A finding that is not a secret goes in
+# .gitleaksignore, by its fingerprint, with the reason.
+title = "Herbal Commerce"
+
+[extend]
+useDefault = true
+
+# The tests name files and requests by UUID. None of the shop's secrets is a
+# UUID: its tokens and keys are random base64url or hex.
+[[allowlists]]
+description = "UUIDs are identifiers, not secrets"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']

@@ -1,0 +1,44 @@
+# The production setup on a laptop (part 20, ADR 0057), added to
+# deploy/compose.yml by deploy/laptop/try.sh. Never on a server.
+# - Only this computer reaches the shop, on port 8443.
+# - Caddy signs its own certificates for *.localhost, so browsers warn.
+# - Mailpit stands in for the mail server. Like a real one, it wants
+#   STARTTLS, with a certificate from this try's own authority.
+services:
+  proxy:
+    environment:
+      HTTPS_PORT: "8443"
+    ports: !override
+      - "127.0.0.1:8443:8443"
+
+  web:
+    environment:
+      WEB_ORIGIN: https://herbal.localhost:8443
+      WEB_MEDIA_BASE_URL: https://api.herbal.localhost:8443/media
+
+  admin:
+    build:
+      args:
+        ADMIN_MEDIA_BASE_URL: https://api.herbal.localhost:8443/media
+
+  api:
+    environment:
+      WEB_BASE_URL: https://herbal.localhost:8443
+      MEDIA_BASE_URL: https://api.herbal.localhost:8443/media
+      ADMIN_ORIGIN: https://admin.herbal.localhost:8443
+      NODE_EXTRA_CA_CERTS: /certs/ca.crt
+    volumes:
+      - ./laptop/.trial/certs:/certs:ro
+
+  # Mailpit v1.30, as in development, pinned to its digest (2026-08-08).
+  mailpit:
+    image: axllent/mailpit:v1.30@sha256:d5ecbb067db3705fa953d79e1b7f81ef84038df67aba6c52825d8c02a1ea748a
+    environment:
+      MP_SMTP_TLS_CERT: /certs/mailpit.crt
+      MP_SMTP_TLS_KEY: /certs/mailpit.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+    volumes:
+      - ./laptop/.trial/certs:/certs:ro
+    ports:
+      - "127.0.0.1:8026:8025"
+    networks: [data, edge]

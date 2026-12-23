@@ -1,5 +1,11 @@
 @import 'tailwindcss';
 
+/* Tailwind reads the website's files for its classes, never the build's own
+   output. Where there is no Git to ignore build/, as in Docker, it would read
+   the browser's build while making the server's: the two stylesheets would
+   differ, and the page would break as it starts (ADR 0057). */
+@source not '../build';
+
 /* The shop's look (ADR 0036): its colours, Poppins, glass, the scrim, the
    named text styles and the motion come from the design system, and are
    changed in packages/design, never here. Pages use its names (bg-canvas,

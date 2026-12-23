@@ -154,6 +154,40 @@ services:
     security_opt: [no-new-privileges:true]
     logging: *logging
 
+  # Backs up and restores the database and the photos, encrypted with age.
+  # Only deploy/backup.sh and deploy/restore.sh run it; "up" never starts it.
+  backup:
+    build: ./backup
+    image: herbal-backup:${IMAGE_TAG:-local}
+    profiles: [tools]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: herbal
+      PGUSER: herbal_owner
+      PGPASSWORD: ${HERBAL_OWNER_PASSWORD:?set HERBAL_OWNER_PASSWORD in deploy/.env}
+      BACKUP_AGE_RECIPIENTS: ${BACKUP_AGE_RECIPIENTS:-}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - media:/data/media
+      - private_media:/data/private
+      - type: bind
+        source: ${BACKUP_DIR:-/var/backups/herbal}
+        target: /backups
+        bind:
+          create_host_path: false
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # The postgres image declares a volume for a database this container
+    # doesn't have: a tmpfs there keeps Docker from making one at each run.
+    tmpfs: [/tmp, /var/lib/postgresql/data]
+    logging: *logging
+
   # PostgreSQL 17.12 on Alpine 3.25, pinned to its digest (2026-12-17). Its
   # roles are made by postgres/init-roles.sh, the first time only.
   postgres:

@@ -28,3 +28,7 @@ storage/
 # React Router's generated route types (the website, ADR 0039)
 .react-router/
 
+
+# The laptop try of the production setup (deploy/laptop/try.sh): its
+# settings, keys and certificates.
+deploy/laptop/.trial/

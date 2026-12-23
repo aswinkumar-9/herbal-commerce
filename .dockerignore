@@ -34,3 +34,6 @@ graphify-out
 docs
 **/*.log
 **/*.md
+
+# The laptop try's settings, keys and certificates.
+deploy/laptop/.trial

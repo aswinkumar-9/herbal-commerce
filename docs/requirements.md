@@ -86,6 +86,7 @@ Assumptions to confirm: Admin handles delivery and return approval but never mon
 - No raw card data stored; payment data limited to gateway tokens and IDs.
 - OWASP ASVS Level 2 as the security reference.
 - Customer data and backups kept in India (launch market assumption).
+- Backups each night, encrypted, the last 14 kept, with a rehearsed restore (ADR 0057). Copies away from the server come with hosting.
 
 ## 8. Compliance notes (India, to be validated with a lawyer and CA)
 

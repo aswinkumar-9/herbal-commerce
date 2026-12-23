@@ -245,6 +245,32 @@ jobs:
         if: ${{ failure() }}
         run: tail -n 100 "$RUNNER_TEMP/api.log" || true
 
+  # No secret in any commit (part 20, ADR 0057): gitleaks 8.30.1, checked
+  # against its published checksum, reads the whole history with the rules in
+  # .gitleaks.toml and the findings in .gitleaksignore. What it finds is shown
+  # redacted.
+  secrets:
+    name: Secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Get the code, with its whole history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Get gitleaks
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --output gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: No secrets in any commit
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 1 .'
+
   # The shop's Docker images (part 20, ADR 0057), built after each merge and
   # by hand from the Actions tab, never for a pull request, to save minutes.
   # Nothing is pushed anywhere.
@@ -270,6 +296,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: docker build --file apps/web/Dockerfile --tag herbal-web:checks .
 
+      # Its server and browser builds must name one stylesheet, or every page
+      # breaks as it starts (ADR 0057).
+      - name: The website's two builds share one stylesheet
+        if: ${{ !cancelled() }}
+        run: |
+          count=$(docker run --rm --entrypoint sh herbal-web:checks -c 'ls /app/apps/web/build/client/assets/app-*.css | wc -l')
+          echo "stylesheets: $count"
+          test "$count" -eq 1
+
       - name: Build the admin console's image
         if: ${{ !cancelled() }}
         run: >-
@@ -281,11 +316,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: docker build --tag herbal-proxy:checks deploy/proxy
 
+      - name: Build the backup tool's image
+        if: ${{ !cancelled() }}
+        run: docker build --tag herbal-backup:checks deploy/backup
+
       - name: None of them runs as root
         if: ${{ !cancelled() }}
         run: |
           status=0
-          for image in herbal-api herbal-migrate herbal-web herbal-admin herbal-proxy; do
+          for image in herbal-api herbal-migrate herbal-web herbal-admin herbal-proxy herbal-backup; do
             user=$(docker image inspect --format '{{.Config.User}}' "$image:checks") || { status=1; continue; }
             case "$user" in
               ''|root|0|0:*) echo "$image runs as root"; status=1 ;;
