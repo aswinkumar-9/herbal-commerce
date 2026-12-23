@@ -938,6 +938,60 @@ async function checkCompression(): Promise<void> {
   }
 }
 
+// Installing the shop as an app (part 21): a page names the manifest, the
+// iPhone's icon and the browser bar's colour in each theme; the manifest
+// and every icon are served as what they are, under the policy for files.
+async function checkInstalling(): Promise<void> {
+  const where = 'installing:';
+  const html = await (await fetch(`${base}/`)).text();
+  for (const needed of [
+    'rel="manifest" href="/manifest.webmanifest"',
+    'rel="apple-touch-icon" href="/apple-touch-icon.png"',
+    'name="theme-color" media="(prefers-color-scheme: light)"',
+    'name="theme-color" media="(prefers-color-scheme: dark)"',
+    'name="apple-mobile-web-app-title" content="Herbal Dot"',
+  ]) {
+    if (!html.includes(needed)) {
+      problems.push(`${where} the home page lacks ${needed}`);
+    }
+  }
+  const response = await fetch(`${base}/manifest.webmanifest`);
+  const manifest = (await response.json()) as { icons: { src: string }[] };
+  const served: [string, string | null, string | null][] = [
+    [
+      '/manifest.webmanifest',
+      response.headers.get('content-type'),
+      response.headers.get('content-security-policy'),
+    ],
+  ];
+  for (const path of [
+    ...manifest.icons.map((icon) => icon.src),
+    '/apple-touch-icon.png',
+    '/favicon.ico',
+  ]) {
+    const icon = await fetch(`${base}${path}`);
+    await icon.arrayBuffer();
+    served.push([
+      path,
+      icon.headers.get('content-type'),
+      icon.headers.get('content-security-policy'),
+    ]);
+  }
+  for (const [path, type, policy] of served) {
+    const expected = path.endsWith('.webmanifest')
+      ? 'application/manifest+json'
+      : path.endsWith('.ico')
+        ? 'image/vnd.microsoft.icon'
+        : 'image/png';
+    if (!type?.startsWith(expected)) {
+      problems.push(`${where} ${path} is served as ${type}, not ${expected}`);
+    }
+    if (policy !== "default-src 'none'; frame-ancestors 'none'") {
+      problems.push(`${where} ${path} is not under the policy for files`);
+    }
+  }
+}
+
 // Signing up through the built website: the form asks the API to make the
 // account and says to check the inbox, without the password. Opening an
 // emailed link asks nothing of the API: only its button does, so a mail
@@ -1008,6 +1062,7 @@ try {
   await checkCache(`/reset-password.data?token=${TOKEN}`, 'private, no-store');
   await checkCache('/assets/no-such-file.js', 'no-store');
   await checkCompression();
+  await checkInstalling();
   // The product's page and its data were both opened by now: the API was
   // asked once, its answer kept (app/api.server.ts).
   const productAsked = asked.filter(

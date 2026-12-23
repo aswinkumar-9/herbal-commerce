@@ -20,6 +20,11 @@ export const SHOP_MOTION = {
   menuCap: 0.4,
 } as const;
 
+// The page's own colour in each theme. It is also the browser's bar and the
+// installed app's opening screen (the website's manifest, part 21), so the
+// website reads it without the rest of the look.
+export const SHOP_CANVAS = { light: '#fafaf9', dark: '#131209' } as const;
+
 // The customer shop's look (ADR 0036), from the owner's reference
 // (2026-11-20): calm and premium, flat backgrounds, one typeface, big
 // pictures. Light or dark as the device is set, with a switch on the page.
@@ -52,7 +57,7 @@ export const shopLook: Look = {
   switchable: true,
   colors: {
     light: {
-      canvas: '#fafaf9',
+      canvas: SHOP_CANVAS.light,
       surface: '#ffffff',
       'surface-muted': '#f3f3f1',
       line: '#e7e7e4',
@@ -84,7 +89,7 @@ export const shopLook: Look = {
     // #131209, #1f1f1f, #272727, #313131 (#000000 and #181818 are the
     // others). Status tints (danger-soft, warning-soft) are the exception.
     dark: {
-      canvas: '#131209',
+      canvas: SHOP_CANVAS.dark,
       surface: '#1f1f1f',
       'surface-muted': '#272727',
       line: '#313131',

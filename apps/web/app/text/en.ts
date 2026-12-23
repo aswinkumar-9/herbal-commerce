@@ -35,6 +35,13 @@ export const text = {
     delivery: 'We deliver across India.',
     policies: 'The shop’s policies',
   },
+  // Installing the shop as an app (part 21), at the foot of every page. An
+  // iPhone or iPad adds it from the browser's Share menu.
+  install: {
+    button: 'Install the app',
+    share: 'Open your browser’s Share menu.',
+    add: 'Choose Add to Home Screen, then Add.',
+  },
   // The home page (part 14A): calm and premium, by the owner's choice, and
   // only what is true of the shop (2026-11-20): its own fields and makers,
   // made in India, AYUSH licensed Ayurveda, tested in a lab; prices with

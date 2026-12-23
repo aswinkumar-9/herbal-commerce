@@ -2,6 +2,7 @@ import { THEME_KEY } from '@herbal/design';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { DEVICE_THEME } from '../theme.ts';
 import { ThemeSwitch } from './ThemeSwitch.tsx';
 
 const theme = () => document.documentElement.dataset['theme'];
@@ -92,5 +93,43 @@ describe('the theme switch', () => {
     within(bar).getByRole('radio', { name: 'Auto' }).focus();
     await userEvent.keyboard('{ArrowRight}');
     expect(theme()).toBe('light');
+  });
+
+  it('colours the browser’s bar as the switch chose, or as the device is set', async () => {
+    // The two colours root.tsx puts in <head>.
+    const bar = (theme: 'light' | 'dark') => {
+      const meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      meta.media = DEVICE_THEME[theme];
+      meta.dataset['for'] = theme;
+      return document.head.appendChild(meta);
+    };
+    const light = bar('light');
+    const dark = bar('dark');
+    try {
+      const { bar: buttons } = renderBoth();
+      expect([light.media, dark.media]).toEqual([
+        '(prefers-color-scheme: light)',
+        '(prefers-color-scheme: dark)',
+      ]);
+      await userEvent.click(
+        within(buttons).getByRole('radio', { name: 'Dark' }),
+      );
+      expect([light.media, dark.media]).toEqual(['not all', 'all']);
+      await userEvent.click(
+        within(buttons).getByRole('radio', { name: 'Light' }),
+      );
+      expect([light.media, dark.media]).toEqual(['all', 'not all']);
+      await userEvent.click(
+        within(buttons).getByRole('radio', { name: 'Auto' }),
+      );
+      expect([light.media, dark.media]).toEqual([
+        '(prefers-color-scheme: light)',
+        '(prefers-color-scheme: dark)',
+      ]);
+    } finally {
+      light.remove();
+      dark.remove();
+    }
   });
 });

@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router';
 import { POLICY_PAGES } from '../policy-pages.ts';
 import { text } from '../text/en.ts';
+import { InstallApp } from './InstallApp.tsx';
 
 // The foot of every page: only what is true of the shop today, and its
 // policies (the website's rule B10), each marked when it is the page open.
@@ -17,6 +18,7 @@ export function SiteFooter({ inert }: { inert: boolean }) {
           <p className="body-6 text-ink-muted">{text.footer.prices}</p>
           <p className="body-6 text-ink-muted">{text.footer.delivery}</p>
         </div>
+        <InstallApp />
         <nav aria-label={text.footer.policies}>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             {POLICY_PAGES.map((page) => (

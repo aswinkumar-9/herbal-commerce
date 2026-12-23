@@ -11,12 +11,16 @@
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const require = createRequire(new URL('../../api/package.json', import.meta.url));
+const require = createRequire(
+  new URL('../../api/package.json', import.meta.url),
+);
 const sharp = require('sharp');
 
 const source = process.argv[2];
 if (!source) {
-  console.error('usage: node apps/web/scripts/make-icons.mjs <the app icon, a square PNG>');
+  console.error(
+    'usage: node apps/web/scripts/make-icons.mjs <the app icon, a square PNG>',
+  );
   process.exit(2);
 }
 const web = new URL('../public/', import.meta.url);
@@ -24,19 +28,30 @@ const admin = new URL('../../admin/public/', import.meta.url);
 
 const { width, height } = await sharp(source).metadata();
 if (width !== height || width < 512) {
-  throw new Error(`the icon must be square and at least 512 pixels: it is ${width} by ${height}`);
+  throw new Error(
+    `the icon must be square and at least 512 pixels: it is ${width} by ${height}`,
+  );
 }
 
 // Its own green: the average of the opaque pixels in a band just inside its
 // edges, away from the rounded corners.
-const { data, info } = await sharp(source).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+const { data, info } = await sharp(source)
+  .ensureAlpha()
+  .raw()
+  .toBuffer({ resolveWithObject: true });
 const band = Math.round(width * 0.03);
 const total = [0, 0, 0];
 let count = 0;
 for (let y = 0; y < height; y++) {
   for (let x = 0; x < width; x++) {
-    const nearEdge = x < band * 2 || y < band * 2 || x >= width - band * 2 || y >= height - band * 2;
-    const awayFromCorners = (x > width * 0.2 && x < width * 0.8) || (y > height * 0.2 && y < height * 0.8);
+    const nearEdge =
+      x < band * 2 ||
+      y < band * 2 ||
+      x >= width - band * 2 ||
+      y >= height - band * 2;
+    const awayFromCorners =
+      (x > width * 0.2 && x < width * 0.8) ||
+      (y > height * 0.2 && y < height * 0.8);
     if (!nearEdge || !awayFromCorners) continue;
     const at = (y * width + x) * info.channels;
     if (data[at + 3] < 250) continue;
@@ -46,15 +61,28 @@ for (let y = 0; y < height; y++) {
     count++;
   }
 }
-const green = { r: Math.round(total[0] / count), g: Math.round(total[1] / count), b: Math.round(total[2] / count) };
+const green = {
+  r: Math.round(total[0] / count),
+  g: Math.round(total[1] / count),
+  b: Math.round(total[2] / count),
+};
 
-const asDrawn = (size) => sharp(source).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
+const asDrawn = (size) =>
+  sharp(source).resize(size, size).png({ compressionLevel: 9 }).toBuffer();
 async function onItsGreen(size) {
   const inner = Math.round(size * 0.8);
   const icon = await sharp(source).resize(inner, inner).toBuffer();
-  return sharp({ create: { width: size, height: size, channels: 3, background: green } })
+  const placed = await sharp({
+    create: { width: size, height: size, channels: 3, background: green },
+  })
     .composite([{ input: icon, gravity: 'centre' }])
+    .png()
+    .toBuffer();
+  // sharp flattens before it places, so the alpha channel goes in a second
+  // pass: every pixel is opaque already.
+  return sharp(placed)
     .flatten({ background: green })
+    .removeAlpha()
     .png({ compressionLevel: 9 })
     .toBuffer();
 }

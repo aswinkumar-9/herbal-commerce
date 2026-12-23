@@ -129,6 +129,16 @@ describe('what every page asks for first', () => {
       expect(fonts[index]?.href).toMatch(/^\//);
     }
   });
+
+  it('names the manifest a browser installs the shop from, and the icons', () => {
+    expect(links()).toEqual(
+      expect.arrayContaining([
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ]),
+    );
+  });
 });
 
 describe('a page that can’t be made', () => {
