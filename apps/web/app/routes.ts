@@ -46,6 +46,8 @@ export default [
     // The policy pages (ADR 0040): /privacy, /terms, /refunds, /shipping and
     // /contact. Any other single word is "not found", from the loader.
     route(':page', 'routes/policy.tsx'),
+    // The page the service worker shows while offline (part 21).
+    route('offline', 'routes/offline.tsx'),
     route('*', 'routes/not-found.tsx'),
   ]),
 ] satisfies RouteConfig;

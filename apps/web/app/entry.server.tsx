@@ -23,9 +23,31 @@ import {
 } from './compression.server.ts';
 import { getConfig } from './config.server.ts';
 import { NonceContext } from './nonce.ts';
+import { SAVED_HEADER, SAVED_ROUTES, SAVED_VALUE } from './offline.ts';
 import { FILE_POLICY, documentPolicy } from './security-headers.ts';
 
 export const streamTimeout = 5_000;
+
+// A page the service worker may keep for offline use (part 21): one anyone
+// may see (offline.ts), made whole for a visitor who is signed out, so
+// nothing in it is personal.
+export function mayBeKept(
+  request: Request,
+  status: number,
+  { staticHandlerContext }: EntryContext,
+): boolean {
+  const page = staticHandlerContext.matches.at(-1)?.route.id;
+  const root = staticHandlerContext.loaderData['root'] as
+    { signedIn?: unknown } | undefined;
+  return (
+    request.method.toUpperCase() === 'GET' &&
+    status === 200 &&
+    staticHandlerContext.errors === null &&
+    page !== undefined &&
+    SAVED_ROUTES.has(page) &&
+    root?.signedIn === false
+  );
+}
 
 export default function handleRequest(
   request: Request,
@@ -45,6 +67,9 @@ export default function handleRequest(
   }
   // The page carries its own nonce, so no shared cache may keep it.
   responseHeaders.set('Cache-Control', 'private, no-cache');
+  if (mayBeKept(request, responseStatusCode, routerContext)) {
+    responseHeaders.set(SAVED_HEADER, SAVED_VALUE);
+  }
   // Sent with Brotli (or gzip) when the browser takes it.
   const encoding = chooseEncoding(request.headers.get('accept-encoding'));
   varyByEncoding(responseHeaders);

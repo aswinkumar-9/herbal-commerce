@@ -408,10 +408,22 @@ async function checkPage(
     "style-src 'self'",
     "require-trusted-types-for 'script'",
     "frame-ancestors 'none'",
+    "worker-src 'self'",
   ]) {
     if (!policy.includes(needed)) {
       problems.push(`${where} the policy lacks ${needed}`);
     }
+  }
+  // One Trusted Types policy, the service worker's, which accepts only its
+  // address (part 21): never a second one, a default one or duplicates.
+  const trustedTypes = policy
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith('trusted-types'));
+  if (trustedTypes.join() !== 'trusted-types herbal-worker') {
+    problems.push(
+      `${where} Trusted Types allows more than the worker's policy: ${trustedTypes.join('; ')}`,
+    );
   }
   for (const script of html.match(/<script\b[^>]*>/g) ?? []) {
     if (!/\bsrc=/.test(script) && !script.includes(`nonce="${nonce}"`)) {
@@ -938,6 +950,46 @@ async function checkCompression(): Promise<void> {
   }
 }
 
+// The service worker (part 21): one classic script under its own policy,
+// checked for a new version on every visit; the offline page; and the
+// header that lets the worker keep a page, only on a page anyone may see,
+// for a visitor who is signed out.
+async function checkWorker(): Promise<void> {
+  const where = 'service worker:';
+  const worker = await fetch(`${base}/sw.js`);
+  const code = await worker.text();
+  if (
+    worker.status !== 200 ||
+    !worker.headers.get('content-type')?.startsWith('text/javascript') ||
+    worker.headers.get('content-security-policy') !==
+      "default-src 'none'; connect-src 'self'" ||
+    worker.headers.get('cache-control') !== 'no-cache' ||
+    /^\s*(import|export)\b/m.test(code) ||
+    !code.includes('herbal-pages-')
+  ) {
+    problems.push(`${where} /sw.js is not served as the worker`);
+  }
+  for (const [path, status, kept] of [
+    ['/', 200, true],
+    ['/products/tulsi-drops', 200, true],
+    ['/privacy', 200, true],
+    ['/offline', 200, false],
+    ['/sign-in', 200, false],
+    ['/products/no-such-product', 404, false],
+  ] as const) {
+    const response = await fetch(`${base}${path}`);
+    await response.arrayBuffer();
+    if (response.status !== status) {
+      problems.push(`${where} ${path} answered ${response.status}`);
+    }
+    if ((response.headers.get('x-herbal-offline') === 'keep') !== kept) {
+      problems.push(
+        `${where} ${path} ${kept ? 'may not' : 'may'} be kept for offline use`,
+      );
+    }
+  }
+}
+
 // Installing the shop as an app (part 21): a page names the manifest, the
 // iPhone's icon and the browser bar's colour in each theme; the manifest
 // and every icon are served as what they are, under the policy for files.
@@ -1063,6 +1115,7 @@ try {
   await checkCache('/assets/no-such-file.js', 'no-store');
   await checkCompression();
   await checkInstalling();
+  await checkWorker();
   // The product's page and its data were both opened by now: the API was
   // asked once, its answer kept (app/api.server.ts).
   const productAsked = asked.filter(

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { Link, isRouteErrorResponse, useLocation } from 'react-router';
 import { text } from '../text/en.ts';
 import { pageTitle } from '../page-title.ts';
@@ -49,9 +50,50 @@ export function FailedPage() {
   );
 }
 
+// The device is offline (part 21). "Try again" opens the page the customer
+// wanted whole, so the service worker can answer with a copy it kept.
+export function OfflinePage({ again }: { again: string }) {
+  return (
+    <>
+      <title>{pageTitle(text.offline.title)}</title>
+      <meta name="robots" content="noindex" />
+      <StatusPage
+        heading={text.offline.heading}
+        body={text.offline.body}
+        action={
+          <a href={again} className={GOLD_PILL}>
+            {text.offline.retry}
+          </a>
+        }
+      />
+    </>
+  );
+}
+
+function onConnectionChange(listener: () => void): () => void {
+  addEventListener('online', listener);
+  addEventListener('offline', listener);
+  return () => {
+    removeEventListener('online', listener);
+    removeEventListener('offline', listener);
+  };
+}
+const isOffline = () => !navigator.onLine;
+const onTheServer = () => false;
+
 // A page that could not be made: unknown (404), the API resting or busy
-// (503), or a failure. Never the failure's details.
+// (503), or a failure. Never the failure's details. With the device
+// offline, a page the browser couldn't fetch is the offline page.
 export function ErrorPage({ error }: { error: unknown }) {
+  const offline = useSyncExternalStore(
+    onConnectionChange,
+    isOffline,
+    onTheServer,
+  );
+  const { pathname, search } = useLocation();
+  if (offline && !isRouteErrorResponse(error)) {
+    return <OfflinePage again={`${pathname}${search}`} />;
+  }
   const status = isRouteErrorResponse(error) ? error.status : 500;
   return status === 404 ? (
     <NotFoundPage />

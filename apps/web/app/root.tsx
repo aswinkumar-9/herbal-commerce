@@ -20,8 +20,8 @@ export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware];
 
 // What every page needs to know, for the menu: whether a customer is
 // signed in, how many packs their cart holds (part 14C) and how many of
-// their notifications are new (part 18B). Nothing else of the session ever
-// reaches the browser.
+// their notifications are new (part 18B), and when the page was made
+// (part 21). Nothing else of the session ever reaches the browser.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const [packs, unread] = await Promise.all([
     cartPacks(request, context),
@@ -31,6 +31,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     signedIn: sessionOf(context).current !== null,
     cartPacks: packs,
     unread,
+    // A page that comes to life long after this is a copy the service
+    // worker kept (OfflineNotes).
+    madeAt: Date.now(),
   };
 }
 

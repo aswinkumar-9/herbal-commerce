@@ -42,6 +42,19 @@ export const text = {
     share: 'Open your browser’s Share menu.',
     add: 'Choose Add to Home Screen, then Add.',
   },
+  // Offline (part 21): the offline page, the note on a page the service
+  // worker kept, and the note that a new version is ready.
+  offline: {
+    title: 'You’re offline',
+    heading: 'You’re offline',
+    body: 'This page needs the internet. Pages you have opened before may still open, but the cart, checkout and your account always need it.',
+    retry: 'Try again',
+    kept: (when: string) =>
+      `You’re offline, so this is the page as it was on ${when}. Prices may have changed.`,
+    updated: 'A new version of the shop is ready.',
+    refresh: 'Refresh',
+    hide: 'Hide this note',
+  },
   // The home page (part 14A): calm and premium, by the owner's choice, and
   // only what is true of the shop (2026-11-20): its own fields and makers,
   // made in India, AYUSH licensed Ayurveda, tested in a lab; prices with

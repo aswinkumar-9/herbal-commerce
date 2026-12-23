@@ -2,6 +2,7 @@
 // headers below with every answer. A page made on the server also gets its
 // own Content Security Policy, with a nonce: a new random key for that page
 // alone, which only the page's own inline scripts carry (entry.server.tsx).
+import { WORKER_POLICY_NAME } from './offline.ts';
 import { RAZORPAY_ORIGIN } from './razorpay.ts';
 
 // The one header the website server writes for the page code: the
@@ -28,7 +29,9 @@ export function mediaSource(mediaBaseUrl: string): string {
 // (Trusted Types). Forms may only go to the website, or to Razorpay's
 // payment page (ADR 0042): on every page, because a page's policy is fixed
 // as it first loads, and the customer reaches an order's page by moving on
-// from any other. Nobody may frame the page.
+// from any other. Nobody may frame the page. A service worker only from
+// the website itself, and one Trusted Types policy, which accepts only the
+// worker's address (part 21).
 export function documentPolicy({
   nonce,
   mediaBaseUrl,
@@ -47,12 +50,13 @@ export function documentPolicy({
     "font-src 'self'",
     "connect-src 'self'",
     "manifest-src 'self'",
+    "worker-src 'self'",
     "base-uri 'none'",
     `form-action 'self' ${RAZORPAY_ORIGIN}`,
     "object-src 'none'",
     "frame-ancestors 'none'",
     "require-trusted-types-for 'script'",
-    "trusted-types 'none'",
+    `trusted-types ${WORKER_POLICY_NAME}`,
   ].join('; ');
 }
 
@@ -60,6 +64,10 @@ export function documentPolicy({
 // asks for as the customer moves on): nothing may run in it if it is ever
 // opened on its own.
 export const FILE_POLICY = "default-src 'none'; frame-ancestors 'none'";
+
+// The service worker's own (part 21): it may fetch from the website itself,
+// and load nothing.
+export const WORKER_POLICY = "default-src 'none'; connect-src 'self'";
 
 // Sent with every answer.
 export function baseHeaders({
