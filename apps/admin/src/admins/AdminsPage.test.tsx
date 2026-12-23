@@ -62,7 +62,7 @@ describe('the Admins page', () => {
       await screen.findByRole('heading', { name: 'Admins', level: 1 }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.title).toBe('Admins · Herbal Commerce Admin'),
+      expect(document.title).toBe('Admins · Herbal Dot Admin'),
     );
     const rows = within(await list()).getAllByRole('listitem');
     expect(rows).toHaveLength(6);

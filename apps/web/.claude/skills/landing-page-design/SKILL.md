@@ -1,6 +1,6 @@
 ---
 name: landing-page-design
-description: "The customer website's design rules for Herbal Commerce: page structure, conversion copy, and a strict visual system (type, spacing, corners, backgrounds, hero, icons, motion, states). Use whenever building, editing, styling, reviewing or writing copy for any page or component of the customer website or apps. Never for the admin console, which has its own look (ADR 0035)."
+description: "The customer website's design rules for Herbal Dot: page structure, conversion copy, and a strict visual system (type, spacing, corners, backgrounds, hero, icons, motion, states). Use whenever building, editing, styling, reviewing or writing copy for any page or component of the customer website or apps. Never for the admin console, which has its own look (ADR 0035)."
 ---
 
 <!-- Adapted from elayadesign/ai-design-skills, skills/landing-page-design

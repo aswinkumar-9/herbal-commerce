@@ -431,7 +431,7 @@ describe('salesWorkbook', () => {
       'Payment methods',
       'Sales register',
     ]);
-    expect(book.creator).toBe('Herbal Commerce');
+    expect(book.creator).toBe('Herbal Dot');
     const file = await made();
     // Excel works every total out again as it opens the file.
     const workbook = zipped(file, 'xl/workbook.xml');
@@ -453,7 +453,7 @@ describe('salesWorkbook', () => {
     const sheet = (await opened()).getWorksheet('Dashboard');
     expect(sheet?.getCell('B1').value).toBe('Sales report');
     expect(sheet?.getCell('B2').value).toBe(
-      'Herbal Commerce · 20 Nov 2026 to 21 Nov 2026, compared with 18 Nov 2026 to 19 Nov 2026',
+      'Herbal Dot · 20 Nov 2026 to 21 Nov 2026, compared with 18 Nov 2026 to 19 Nov 2026',
     );
     expect(sheet?.getCell('B3').value).toBe(
       'All sales · figures as of 25 Nov 2026, 12:10 India time · prepared by Ravi Kumar',
@@ -572,7 +572,7 @@ describe('salesWorkbook', () => {
     const summary = rows((await opened()).getWorksheet('Summary'));
     expect(summary.slice(0, 9)).toEqual([
       ['Sales report'],
-      ['Herbal Commerce'],
+      ['Herbal Dot'],
       [],
       ['Period', '20 Nov 2026 to 21 Nov 2026'],
       ['Compared with', '18 Nov 2026 to 19 Nov 2026'],
@@ -653,10 +653,10 @@ describe('salesWorkbook', () => {
       '20 Nov 2026 to 21 Nov 2026, compared with 18 Nov 2026 to 19 Nov 2026 · Product: Ashwagandha Capsules; Category: Wellness › Immunity; Brand: Not recorded',
     ]);
     expect(salesFileName(NARROWED)).toBe(
-      'herbal-commerce-sales-2026-11-20-to-2026-11-21-narrowed.xlsx',
+      'herbal-dot-sales-2026-11-20-to-2026-11-21-narrowed.xlsx',
     );
     expect(salesFileName(REPORT)).toBe(
-      'herbal-commerce-sales-2026-11-20-to-2026-11-21.xlsx',
+      'herbal-dot-sales-2026-11-20-to-2026-11-21.xlsx',
     );
   });
 
@@ -679,14 +679,14 @@ describe('salesWorkbook', () => {
     expect(summary[12]?.slice(0, 3)).toEqual(['Delivery', 49, 0]);
     expect(summary[13]?.[0]).toBe('Paid in all (with GST and delivery)');
     expect(salesFileName(placed)).toBe(
-      'herbal-commerce-sales-2026-11-20-to-2026-11-21-narrowed.xlsx',
+      'herbal-dot-sales-2026-11-20-to-2026-11-21-narrowed.xlsx',
     );
     const byCard: SalesReport = {
       ...REPORT,
       filters: { ...REPORT.filters, method: { method: 'CARD' } },
     };
     expect(salesFileName(byCard)).toBe(
-      'herbal-commerce-sales-2026-11-20-to-2026-11-21-narrowed.xlsx',
+      'herbal-dot-sales-2026-11-20-to-2026-11-21-narrowed.xlsx',
     );
     expect(
       rows((await opened({ report: byCard })).getWorksheet('Summary'))[5],

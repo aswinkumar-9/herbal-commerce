@@ -134,9 +134,7 @@ describe('MailService', () => {
     );
     const message = send.mock.calls[0][0];
     expect(message.to).toBe('dev.admin1@example.com');
-    expect(message.subject).toBe(
-      'You are invited to Herbal Commerce as an Admin',
-    );
+    expect(message.subject).toBe('You are invited to Herbal Dot as an Admin');
     expect(message.text).toContain(
       'http://localhost:5173/accept-invite?token=abc',
     );
@@ -169,7 +167,7 @@ describe('MailService', () => {
     const message = send.mock.calls[0][0];
     expect(message.to).toBe('dev.admin1@example.com');
     expect(message.subject).toBe(
-      'Set up your authenticator app again for Herbal Commerce',
+      'Set up your authenticator app again for Herbal Dot',
     );
     expect(message.text).toContain(
       'http://localhost:5173/reset-authenticator?token=abc',

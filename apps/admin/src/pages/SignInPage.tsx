@@ -122,7 +122,7 @@ export function SignInPage() {
           Sign in
         </h1>
         <p className="mt-1 text-sm text-ink-muted">
-          For Herbal Commerce staff only.
+          For Herbal Dot staff only.
         </p>
 
         <AnimatePresence initial={false} mode="wait">

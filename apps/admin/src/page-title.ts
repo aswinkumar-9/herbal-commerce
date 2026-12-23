@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-export const CONSOLE_NAME = 'Herbal Commerce Admin';
+export const CONSOLE_NAME = 'Herbal Dot Admin';
 
 // The browser tab says which page is open.
 export function usePageTitle(title: string): void {

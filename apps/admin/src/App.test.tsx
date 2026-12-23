@@ -86,7 +86,7 @@ describe('signing in', () => {
       await screen.findByRole('heading', { name: 'Sign in' }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.title).toBe('Sign in · Herbal Commerce Admin'),
+      expect(document.title).toBe('Sign in · Herbal Dot Admin'),
     );
   });
 

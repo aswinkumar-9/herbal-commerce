@@ -319,7 +319,7 @@ function SetupForm({
     <>
       <p className="mt-1 text-sm text-ink-muted">
         {inviting
-          ? 'Choose your password and set up an authenticator app on your phone to join Herbal Commerce as an Admin.'
+          ? 'Choose your password and set up an authenticator app on your phone to join Herbal Dot as an Admin.'
           : 'A Super User reset your authenticator app, so the codes from your old phone no longer work. Set it up again on your phone.'}
       </p>
 
@@ -392,7 +392,7 @@ function SetupForm({
           ) : null}
         </Step>
 
-        <Step number={2} title="Add Herbal Commerce to your authenticator app">
+        <Step number={2} title="Add Herbal Dot to your authenticator app">
           <p className="text-sm text-ink-muted">
             Scan this code with an app such as Google Authenticator or Microsoft
             Authenticator.
@@ -412,7 +412,7 @@ function SetupForm({
               boxes.current.code = element;
             }}
             label="Authenticator code"
-            hint="The 6 digits under Herbal Commerce in the app. A new one comes every 30 seconds."
+            hint="The 6 digits under Herbal Dot in the app. A new one comes every 30 seconds."
             name="code"
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -432,7 +432,7 @@ function SetupForm({
           busyLabel="Setting up…"
           className="mt-6 h-11 w-full"
         >
-          {inviting ? 'Join Herbal Commerce' : 'Set up the app'}
+          {inviting ? 'Join Herbal Dot' : 'Set up the app'}
         </Button>
         <p className="mt-4 text-center text-xs text-ink-muted">
           This link works until {momentName(link.expiresAt)}, once.

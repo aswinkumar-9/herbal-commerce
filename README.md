@@ -374,7 +374,7 @@ Open **Admins** in the menu, as a Super User (ADR 0038). Admins don't have it.
 - **An email that couldn't be sent** stays on the page: send it again from the row.
 - **What they did** opens the audit log for that Admin.
 
-**Set up an Admin's app again,** after a reset: the Admin opens the link from the email ("Set up your authenticator app again for Herbal Commerce"), types their own password, deletes the old Herbal Commerce entry from the app, scans the new QR code, and types the code. Then they sign in as before.
+**Set up an Admin's app again,** after a reset: the Admin opens the link from the email ("Set up your authenticator app again for Herbal Dot"), types their own password, deletes the old Herbal Dot entry from the app, scans the new QR code, and types the code. Then they sign in as before.
 
 ### Read the audit log in the console
 
@@ -461,7 +461,7 @@ Since part 15E it has five tabs (ADR 0048), each keeping the period and the filt
 
     Each sheet's header row has filter buttons. The Total row under the table follows the filter, and so does that sheet's chart on the Dashboard.
   - **CSV files:** a `.zip` with one CSV file per table, the sales register too for the sales report. `00-about.txt` comes first and says what the files are and how they read. Excel opens each with ₹ and accents as they are.
-  - **The file's name** says the report and the period, for example `herbal-commerce-sales-2026-11-01-to-2026-11-25.pdf`, with `-narrowed` when it is narrowed.
+  - **The file's name** says the report and the period, for example `herbal-dot-sales-2026-11-01-to-2026-11-25.pdf`, with `-narrowed` when it is narrowed.
   - **No customer details** are in any file. The customers report leaves out the top customers.
   - **The sales PDF has no register:** it is in the Excel and CSV files.
 - **Each download is in the audit log:** choose "Reports downloaded" under Show.
@@ -512,7 +512,7 @@ The website shows the shop to anyone, without signing in (ADR 0039). Its pages a
 - **An order's page** (`/orders/…`): its reference, where it stands, its history step by step with dates and times, what was ordered and where it goes, and any money going back. Once you mark it shipped in the console, it shows the courier and the tracking number, with "Copy".
 - **Cancelling:** "Cancel order", at the foot of an order's page until it ships, asks once more first; "Yes, cancel it" puts the packs back on sale, and a paid order's money goes back in full, in Razorpay's Test Mode on a laptop. The cancelled email arrives in Mailpit.
 - **Returns** (ADR 0050): once you mark an order delivered in the console, "Return packs" on its page, for 7 days, asks for packs back: how many of each, why (damaged, wrong item or past its date), a note and 1 to 3 photos, JPEG, PNG or WebP, at most 10 MB each, of any size. The order's page then follows it step by step (ADR 0051): accepted, or refused with the reason; the courier collecting it; how many packs arrived, with the shop's note; and the money coming back. Each step's email arrives in Mailpit.
-- **Help requests** (ADR 0054), from "Help" on the account page or "Help with this order" on an order's page: `/support` lists yours, and "Ask for help" (`/support/new`) asks what it is about, which of your orders if any, a subject and the message. Each request's page (`/support/…`) shows the messages, yours and "Herbal Commerce"'s, and a box to reply. A reply from the console arrives in Mailpit with a link to it. A resolved request may be answered for 14 days, which opens it again; at most 5 requests wait at once;
+- **Help requests** (ADR 0054), from "Help" on the account page or "Help with this order" on an order's page: `/support` lists yours, and "Ask for help" (`/support/new`) asks what it is about, which of your orders if any, a subject and the message. Each request's page (`/support/…`) shows the messages, yours and "Herbal Dot"'s, and a box to reply. A reply from the console arrives in Mailpit with a link to it. A resolved request may be answered for 14 days, which opens it again; at most 5 requests wait at once;
 - **Notifications** (ADR 0055): signed in, a bell in the menu bar shows how many are new. Move an order a step or reply to a help request in the console, then open another page: the number goes up. The bell opens `/notifications`, the latest 20, newest first, in the words of their emails, each leading to its order, its returns or refunds, or its help request. Opening it empties the bell; the "New" marks stay until you come back;
 - **Paying:** "Pay ₹…" opens Razorpay's own page, in Test Mode on a laptop (the keys in `.env`). Pay with one of the test options it shows, for example Netbanking, any bank, then "Success": you come back to the order, paid, and the paid email arrives in Mailpit. "Cancel Payment" brings you back to pay later. Razorpay's Test Mode shows no UPI (ADR 0042). Only the built website (`pnpm web:start`) checks the form against its full security policy.
 
@@ -536,11 +536,11 @@ Only a Super User can invite an Admin (ADR 0015). The Admin chooses their own pa
 
 **In the console:**
 1. **Sign in as a Super User** at http://localhost:5173, open **Admins** and choose **Invite an Admin**. Type the name and the email (in development, a made-up `example.com` address), then **Send the invitation**. The row says "Invited", and until when the link works.
-2. **Open the email** "You are invited to Herbal Commerce as an Admin". In development, it is in Mailpit (http://localhost:8025). Open its link in a **private window**, so the Super User stays signed in in the other one.
+2. **Open the email** "You are invited to Herbal Dot as an Admin". In development, it is in Mailpit (http://localhost:8025). Open its link in a **private window**, so the Super User stays signed in in the other one.
 3. **The Admin's page** takes the token out of the address bar at once. Then:
    1. **Choose a password,** at least 16 characters, different from every other account's, and type it twice;
    2. **In the authenticator app,** add an account and scan the QR code. A phone that can't scan: "Enter a setup key", type the key shown, and choose **Time based**;
-   3. **Type the code** the app shows, and choose **Join Herbal Commerce**.
+   3. **Type the code** the app shows, and choose **Join Herbal Dot**.
 4. **Go to sign in,** and sign in with the Admin's email, password and a new code.
 
 **With the API, by hand,** as the console does it:

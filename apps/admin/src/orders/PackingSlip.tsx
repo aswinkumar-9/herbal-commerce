@@ -16,7 +16,7 @@ export function PackingSlip({ order }: { order: Order }) {
     >
       <header className="flex items-start justify-between gap-6 border-b-2 border-black pb-3">
         <div>
-          <p className="text-xl font-semibold">Herbal Commerce</p>
+          <p className="text-xl font-semibold">Herbal Dot</p>
           <p className="text-sm">Packing slip. Not a tax invoice.</p>
         </div>
         <div className="text-right">

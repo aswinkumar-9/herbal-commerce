@@ -49,7 +49,7 @@ describe('the Returns tab', () => {
       await screen.findByRole('heading', { name: 'Returns', level: 1 }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/orders/returns');
-    expect(document.title).toBe('Returns · Herbal Commerce Admin');
+    expect(document.title).toBe('Returns · Herbal Dot Admin');
     expect(screen.getByRole('button', { name: 'To decide' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -146,7 +146,7 @@ describe('the Returns tab', () => {
         level: 1,
       }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('Return 7KQ2M9XDPA-R1 · Herbal Commerce Admin');
+    expect(document.title).toBe('Return 7KQ2M9XDPA-R1 · Herbal Dot Admin');
     await user.click(
       within(screen.getByRole('main')).getByRole('link', { name: 'Returns' }),
     );

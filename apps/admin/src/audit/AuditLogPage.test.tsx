@@ -63,7 +63,7 @@ describe('the audit log', () => {
       await screen.findByRole('heading', { name: 'Audit log', level: 1 }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.title).toBe('Audit log · Herbal Commerce Admin'),
+      expect(document.title).toBe('Audit log · Herbal Dot Admin'),
     );
     const today = within(await dayList('19 Nov 2026')).getAllByRole('listitem');
     expect(today.map((row) => row.querySelector('p')?.textContent)).toEqual([

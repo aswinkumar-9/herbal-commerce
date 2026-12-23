@@ -40,7 +40,7 @@ settings() {
     echo "VALKEY_PASSWORD=$(hex)"
     echo "SMTP_HOST=mailpit"
     echo "SMTP_PORT=1025"
-    echo 'MAIL_FROM="Herbal Shop <orders@example.com>"'
+    echo 'MAIL_FROM="Herbal Dot <orders@example.com>"'
     echo "JWT_ACCESS_SECRET=$(secret)"
     echo "MFA_ENCRYPTION_KEY=$(secret)"
     echo "WEB_SESSION_SECRET=$(secret)"

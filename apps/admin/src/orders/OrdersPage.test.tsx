@@ -57,7 +57,7 @@ describe('the Orders page', () => {
     await user.click(within(menu).getByRole('link', { name: 'Orders' }));
 
     expect(await references()).toEqual([PAID.reference, PAID_LATER.reference]);
-    expect(document.title).toBe('Orders · Herbal Commerce Admin');
+    expect(document.title).toBe('Orders · Herbal Dot Admin');
     expect(chip('To pack')).toHaveAttribute('aria-pressed', 'true');
     expect(
       screen.getByText('Paid orders waiting to be packed, the oldest first.'),

@@ -219,9 +219,7 @@ describe('ReportExportsService.sales', () => {
       productId: 'p1',
       categoryId: undefined,
     });
-    expect(fileName).toBe(
-      'herbal-commerce-sales-2026-11-20-to-2026-11-21.xlsx',
-    );
+    expect(fileName).toBe('herbal-dot-sales-2026-11-20-to-2026-11-21.xlsx');
     expect(type).toBe(
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
@@ -283,7 +281,7 @@ describe('ReportExportsService.sales', () => {
     const { exports, audit, prisma } = setup();
 
     const { fileName, type, file } = await exports.sales(PDF, CONTEXT, NOW);
-    expect(fileName).toBe('herbal-commerce-sales-2026-11-20-to-2026-11-21.pdf');
+    expect(fileName).toBe('herbal-dot-sales-2026-11-20-to-2026-11-21.pdf');
     expect(type).toBe('application/pdf');
     expect(file.subarray(0, 5).toString()).toBe('%PDF-');
     // Its title, and Poppins in it.
@@ -313,7 +311,7 @@ describe('ReportExportsService.sales', () => {
     const { exports, audit, prisma } = setup();
 
     const { fileName, type, file } = await exports.sales(CSV, CONTEXT, NOW);
-    expect(fileName).toBe('herbal-commerce-sales-2026-11-20-to-2026-11-21.zip');
+    expect(fileName).toBe('herbal-dot-sales-2026-11-20-to-2026-11-21.zip');
     expect(type).toBe('application/zip');
     const files = await filesOf(file);
     expect(Object.keys(files)).toEqual([
@@ -330,7 +328,7 @@ describe('ReportExportsService.sales', () => {
       '10-sales-register.csv',
     ]);
     const about = files['00-about.txt'] ?? '';
-    expect(about).toContain('Sales report · Herbal Commerce');
+    expect(about).toContain('Sales report · Herbal Dot');
     expect(about).toContain('Period: 20 Nov 2026 to 21 Nov 2026');
     expect(about).toContain('Compared with: 18 Nov 2026 to 19 Nov 2026');
     expect(about).toContain('Narrowed to: All sales');
@@ -384,9 +382,7 @@ describe('ReportExportsService, the tabs', () => {
       NOW,
     );
     expect(customersReport.customers).toHaveBeenCalledWith(query);
-    expect(fileName).toBe(
-      'herbal-commerce-customers-2026-11-20-to-2026-11-21.zip',
-    );
+    expect(fileName).toBe('herbal-dot-customers-2026-11-20-to-2026-11-21.zip');
     expect(type).toBe('application/zip');
     const files = await filesOf(file);
     expect(Object.keys(files)).toEqual([
@@ -423,9 +419,7 @@ describe('ReportExportsService, the tabs', () => {
       { ...CSV, brandId: 'b1' },
       NOW,
     );
-    expect(fileName).toBe(
-      'herbal-commerce-orders-2026-11-20-to-2026-11-21.zip',
-    );
+    expect(fileName).toBe('herbal-dot-orders-2026-11-20-to-2026-11-21.zip');
     const files = await filesOf(file);
     expect(Object.keys(files)).toEqual([
       '00-about.txt',
@@ -459,7 +453,7 @@ describe('ReportExportsService, the tabs', () => {
     const { fileName, file } = await exports.stock(query, CONTEXT, NOW);
     expect(stockReport.stock).toHaveBeenCalledWith(query, NOW);
     expect(fileName).toBe(
-      'herbal-commerce-stock-2026-11-20-to-2026-11-21-narrowed.zip',
+      'herbal-dot-stock-2026-11-20-to-2026-11-21-narrowed.zip',
     );
     const files = await filesOf(file);
     expect(Object.keys(files)).toEqual([
@@ -496,7 +490,7 @@ describe('ReportExportsService, the tabs', () => {
     stockReport.stock.mockResolvedValue({ ...STOCK, filters: ALL });
 
     const { fileName, file } = await exports.stock(CSV, CONTEXT, NOW);
-    expect(fileName).toBe('herbal-commerce-stock-2026-11-20-to-2026-11-21.zip');
+    expect(fileName).toBe('herbal-dot-stock-2026-11-20-to-2026-11-21.zip');
     expect((await filesOf(file))['00-about.txt']).not.toContain(
       'never narrows',
     );
@@ -518,7 +512,7 @@ describe('ReportExportsService, the tabs', () => {
 
       const { fileName, type, file } = await exports[name](PDF, CONTEXT, NOW);
       expect(fileName).toBe(
-        `herbal-commerce-${name}-2026-11-20-to-2026-11-21${narrowed}.pdf`,
+        `herbal-dot-${name}-2026-11-20-to-2026-11-21${narrowed}.pdf`,
       );
       expect(type).toBe('application/pdf');
       expect(file.subarray(0, 5).toString()).toBe('%PDF-');

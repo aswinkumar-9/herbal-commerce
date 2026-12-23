@@ -98,9 +98,7 @@ describe("a pack size's stock", () => {
     expect(
       await screen.findByRole('heading', { name: 'Amla Shampoo · 100 ml' }),
     ).toBeInTheDocument();
-    expect(document.title).toBe(
-      'Amla Shampoo · 100 ml · Herbal Commerce Admin',
-    );
+    expect(document.title).toBe('Amla Shampoo · 100 ml · Herbal Dot Admin');
     await user.click(
       within(screen.getByRole('main')).getByRole('link', { name: 'Stock' }),
     );

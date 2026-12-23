@@ -873,7 +873,7 @@ function titleBlock(about: About): Content[] {
     ],
   ];
   return [
-    { text: 'HERBAL COMMERCE', style: 'brand' },
+    { text: 'HERBAL DOT', style: 'brand' },
     { text: words(about.title), style: 'title' },
     {
       table: {
@@ -909,10 +909,10 @@ export function pdfDocument(report: PdfReport): TDocumentDefinitions {
     pageMargins: [UPRIGHT_SIDE, 46, UPRIGHT_SIDE, 44],
     info: {
       title: `${about.title}, ${about.period}`,
-      author: 'Herbal Commerce',
+      author: 'Herbal Dot',
       subject: narrowedName(about.filters),
-      creator: 'Herbal Commerce',
-      producer: 'Herbal Commerce',
+      creator: 'Herbal Dot',
+      producer: 'Herbal Dot',
       creationDate: about.preparedAt,
       modDate: about.preparedAt,
     },
@@ -923,7 +923,7 @@ export function pdfDocument(report: PdfReport): TDocumentDefinitions {
         : {
             columns: [
               { text: words(`${about.title} · ${about.period}`) },
-              { text: 'Herbal Commerce', alignment: 'right' },
+              { text: 'Herbal Dot', alignment: 'right' },
             ],
             style: 'running',
             margin: [side(size.orientation), 20, side(size.orientation), 0],

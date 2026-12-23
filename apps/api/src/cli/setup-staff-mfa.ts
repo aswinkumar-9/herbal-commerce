@@ -38,7 +38,7 @@ async function main(): Promise<void> {
     console.log(
       '\nIn the authenticator app, add an account and enter this key by hand:',
     );
-    console.log(`  Account: Herbal Commerce (${email})`);
+    console.log(`  Account: Herbal Dot (${email})`);
     console.log(`  Key:     ${grouped(secret)}`);
     console.log('  Type:    time based (6 digits, every 30 seconds)');
     console.log(`\nThe same as a link, for apps that accept one:\n  ${uri}\n`);

@@ -102,7 +102,7 @@ describe('the Sales page', () => {
       await screen.findByRole('heading', { name: 'Sales', level: 1 }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.title).toBe('Sales · Herbal Commerce Admin'),
+      expect(document.title).toBe('Sales · Herbal Dot Admin'),
     );
     expect(within(menu).getByRole('link', { name: 'Sales' })).toHaveAttribute(
       'aria-current',
@@ -703,7 +703,7 @@ describe('downloading the Sales report', () => {
         `from=2026-11-25&to=2026-11-25&productId=${ASH.id}&format=xlsx`,
       )]: fileOf(
         FILE_TYPES.xlsx,
-        'herbal-commerce-sales-2026-11-25-to-2026-11-25-narrowed.xlsx',
+        'herbal-dot-sales-2026-11-25-to-2026-11-25-narrowed.xlsx',
       ),
     });
     await figure('Sales');
@@ -711,12 +711,12 @@ describe('downloading the Sales report', () => {
     await downloadAs(user, 'Excel');
     expect(
       await screen.findByText(
-        'Downloaded herbal-commerce-sales-2026-11-25-to-2026-11-25-narrowed.xlsx',
+        'Downloaded herbal-dot-sales-2026-11-25-to-2026-11-25-narrowed.xlsx',
       ),
     ).toBeInTheDocument();
     expect(saved).toEqual([
       {
-        name: 'herbal-commerce-sales-2026-11-25-to-2026-11-25-narrowed.xlsx',
+        name: 'herbal-dot-sales-2026-11-25-to-2026-11-25-narrowed.xlsx',
         url: 'blob:report',
       },
     ]);
@@ -733,15 +733,9 @@ describe('downloading the Sales report', () => {
         '2026-11-25',
       ),
       [EXPORT('sales', 'from=2026-11-01&to=2026-11-25&unit=week&format=pdf')]:
-        fileOf(
-          FILE_TYPES.pdf,
-          'herbal-commerce-sales-2026-11-01-to-2026-11-25.pdf',
-        ),
+        fileOf(FILE_TYPES.pdf, 'herbal-dot-sales-2026-11-01-to-2026-11-25.pdf'),
       [EXPORT('sales', 'from=2026-11-01&to=2026-11-25&unit=week&format=csv')]:
-        fileOf(
-          FILE_TYPES.csv,
-          'herbal-commerce-sales-2026-11-01-to-2026-11-25.zip',
-        ),
+        fileOf(FILE_TYPES.csv, 'herbal-dot-sales-2026-11-01-to-2026-11-25.zip'),
     });
     await figure('Sales');
 
@@ -767,7 +761,7 @@ describe('downloading the Sales report', () => {
     await user.click(within(choices).getByRole('button', { name: 'PDF' }));
     expect(
       await screen.findByText(
-        'Downloaded herbal-commerce-sales-2026-11-01-to-2026-11-25.pdf',
+        'Downloaded herbal-dot-sales-2026-11-01-to-2026-11-25.pdf',
       ),
     ).toBeInTheDocument();
     // The choices go once one is made, the button keeping the focus.
@@ -781,8 +775,8 @@ describe('downloading the Sales report', () => {
     await downloadAs(user, 'CSV files');
     await waitFor(() => expect(saved).toHaveLength(2));
     expect(saved.map((file) => file.name)).toEqual([
-      'herbal-commerce-sales-2026-11-01-to-2026-11-25.pdf',
-      'herbal-commerce-sales-2026-11-01-to-2026-11-25.zip',
+      'herbal-dot-sales-2026-11-01-to-2026-11-25.pdf',
+      'herbal-dot-sales-2026-11-01-to-2026-11-25.zip',
     ]);
     expect(api.unexpected).toEqual([]);
   });
@@ -806,10 +800,7 @@ describe('downloading the Sales report', () => {
     ).toBeNull();
 
     held.release(
-      fileOf(
-        FILE_TYPES.pdf,
-        'herbal-commerce-sales-2026-10-27-to-2026-11-25.pdf',
-      )(),
+      fileOf(FILE_TYPES.pdf, 'herbal-dot-sales-2026-10-27-to-2026-11-25.pdf')(),
     );
     expect(
       await screen.findByRole('button', { name: 'Download' }),
@@ -868,7 +859,7 @@ describe('downloading the Sales report', () => {
           }),
         fileOf(
           FILE_TYPES.xlsx,
-          'herbal-commerce-sales-2026-10-27-to-2026-11-25.xlsx',
+          'herbal-dot-sales-2026-10-27-to-2026-11-25.xlsx',
         ),
       ],
     });
@@ -890,7 +881,7 @@ describe('downloading the Sales report', () => {
     const { user } = openSales('/sales/places', {
       [EXPORT('sales', 'from=2026-10-27&to=2026-11-25&format=pdf')]: fileOf(
         FILE_TYPES.pdf,
-        'herbal-commerce-sales-2026-10-27-to-2026-11-25.pdf',
+        'herbal-dot-sales-2026-10-27-to-2026-11-25.pdf',
       ),
     });
     await screen.findByRole('heading', { name: 'States' });

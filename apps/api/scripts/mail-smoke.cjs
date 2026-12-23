@@ -10,7 +10,7 @@ const transport = nodemailer.createTransport({
 
 transport
   .sendMail({
-    from: 'Herbal Commerce <no-reply@herbal.local>',
+    from: 'Herbal Dot <no-reply@herbal.local>',
     to: 'test.customer1@example.com',
     subject: 'Smoke test',
     text: 'Hello from the Mailpit smoke test.',

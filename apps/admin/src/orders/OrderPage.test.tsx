@@ -64,9 +64,7 @@ describe("an order's page", () => {
     expect(
       await screen.findByRole('heading', { name: `Order ${PACKED.reference}` }),
     ).toBeInTheDocument();
-    expect(document.title).toBe(
-      `Order ${PACKED.reference} · Herbal Commerce Admin`,
-    );
+    expect(document.title).toBe(`Order ${PACKED.reference} · Herbal Dot Admin`);
     // The way back, not the menu's link.
     await user.click(
       within(screen.getByRole('main')).getByRole('link', { name: 'Orders' }),

@@ -29,11 +29,11 @@ test('reads headings, paragraphs and lists', () => {
 
 test('keeps a paragraph’s line breaks, so an address stays on its lines', () => {
   assert.deepEqual(
-    readMarks('Herbal Commerce\n12 Market Road\nBengaluru 560001'),
+    readMarks('Herbal Dot\n12 Market Road\nBengaluru 560001'),
     [
       {
         kind: 'paragraph',
-        text: 'Herbal Commerce\n12 Market Road\nBengaluru 560001',
+        text: 'Herbal Dot\n12 Market Road\nBengaluru 560001',
       },
     ],
   );

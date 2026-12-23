@@ -68,10 +68,7 @@ const envSchema = z.object({
     .default('info'),
   SMTP_HOST: z.string().min(1).default('127.0.0.1'),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
-  MAIL_FROM: z
-    .string()
-    .min(3)
-    .default('Herbal Commerce <no-reply@herbal.local>'),
+  MAIL_FROM: z.string().min(3).default('Herbal Dot <no-reply@herbal.local>'),
   WEB_BASE_URL: z
     .string()
     .regex(/^https?:\/\//)

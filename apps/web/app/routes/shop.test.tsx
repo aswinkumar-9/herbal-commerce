@@ -503,7 +503,7 @@ describe('what the shop tells search engines and link previews', () => {
 
   it('is listed, at its own address, when nothing is asked', () => {
     const all = tags('');
-    expect(all).toContainEqual({ title: 'Shop · Herbal Commerce' });
+    expect(all).toContainEqual({ title: 'Shop · Herbal Dot' });
     expect(all).toContainEqual({
       tagName: 'link',
       rel: 'canonical',
@@ -515,7 +515,7 @@ describe('what the shop tells search engines and link previews', () => {
   it('asks not to be listed for a search or a filter, named by its words', () => {
     const all = tags('?q=tulsi', 'tulsi');
     expect(all).toContainEqual({
-      title: 'Results for “tulsi” · Herbal Commerce',
+      title: 'Results for “tulsi” · Herbal Dot',
     });
     expect(all).toContainEqual({ name: 'robots', content: 'noindex, follow' });
     expect(all).not.toContainEqual(

@@ -150,7 +150,7 @@ describe('a page that can’t be made', () => {
       screen.getByRole('navigation', { name: 'Main' }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.title).toBe('Page not found · Herbal Commerce'),
+      expect(document.title).toBe('Page not found · Herbal Dot'),
     );
   });
 
@@ -172,7 +172,7 @@ describe('a page that can’t be made', () => {
       '/categories?page=2',
     );
     await waitFor(() =>
-      expect(document.title).toBe('Back in a moment · Herbal Commerce'),
+      expect(document.title).toBe('Back in a moment · Herbal Dot'),
     );
   });
 

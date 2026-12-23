@@ -8,7 +8,7 @@ const LINK = {
   email: 'dev@example.com',
   fullName: 'Dev Patel',
   key: 'JBSWY3DPEHPK3PXP',
-  uri: 'otpauth://totp/Herbal%20Commerce:dev%40example.com?secret=JBSWY3DPEHPK3PXP',
+  uri: 'otpauth://totp/Herbal%20Dot:dev%40example.com?secret=JBSWY3DPEHPK3PXP',
   expiresAt: '2099-11-22T10:00:00.000Z',
 };
 const NOT_UNDERSTOOD =

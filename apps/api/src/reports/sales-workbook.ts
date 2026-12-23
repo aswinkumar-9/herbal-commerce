@@ -262,7 +262,7 @@ function summarySheet(book: Workbook, input: SalesWorkbookInput) {
   ];
   const title = sheet.addRow(['Sales report']);
   title.font = { bold: true, size: 16 };
-  sheet.addRow(['Herbal Commerce']);
+  sheet.addRow(['Herbal Dot']);
   sheet.addRow([]);
   for (const [name, value] of [
     ['Period', periodName(report.period)],
@@ -417,7 +417,7 @@ function dashboard(
   ];
   sheet.getCell('B1').value = 'Sales report';
   sheet.getCell('B1').font = { bold: true, size: 18 };
-  sheet.getCell('B2').value = `Herbal Commerce · ${periodName(
+  sheet.getCell('B2').value = `Herbal Dot · ${periodName(
     report.period,
   )}, compared with ${periodName(report.previousPeriod)}`;
   sheet.getCell('B2').font = { color: { argb: MUTED } };
@@ -597,7 +597,7 @@ export async function salesWorkbook(
   input: SalesWorkbookInput,
 ): Promise<Buffer> {
   const book = new Workbook();
-  book.creator = 'Herbal Commerce';
+  book.creator = 'Herbal Dot';
   book.created = input.preparedAt;
   // The totals' formulas are worked out again as the file opens: a result
   // of 0 is not kept in the file.

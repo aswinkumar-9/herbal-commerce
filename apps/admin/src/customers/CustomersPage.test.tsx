@@ -27,7 +27,7 @@ describe('the Customers page', () => {
       await screen.findByRole('heading', { name: 'Customers', level: 1 }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/customers');
-    expect(document.title).toBe('Customers · Herbal Commerce Admin');
+    expect(document.title).toBe('Customers · Herbal Dot Admin');
     await screen.findByRole('list', { name: 'Customers' });
     expect(rows()).toHaveLength(2);
     const [kapoor, rao] = rows() as [HTMLElement, HTMLElement];

@@ -379,7 +379,7 @@ describe('downloading the customers', () => {
         'from=2026-10-27&to=2026-11-25&unit=week&format=csv',
       )]: fileOf(
         FILE_TYPES.csv,
-        'herbal-commerce-customers-2026-10-27-to-2026-11-25.zip',
+        'herbal-dot-customers-2026-10-27-to-2026-11-25.zip',
       ),
     });
     await figure('Customers');
@@ -402,7 +402,7 @@ describe('downloading the customers', () => {
     );
     await waitFor(() =>
       expect(saved.map((file) => file.name)).toEqual([
-        'herbal-commerce-customers-2026-10-27-to-2026-11-25.zip',
+        'herbal-dot-customers-2026-10-27-to-2026-11-25.zip',
       ]),
     );
     expect(api.unexpected).toEqual([]);

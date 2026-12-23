@@ -30,7 +30,7 @@ describe('a support request’s page', () => {
         level: 1,
       }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('S-7KQ2M9XD · Herbal Commerce Admin');
+    expect(document.title).toBe('S-7KQ2M9XD · Herbal Dot Admin');
     expect(messages().map((item) => item.textContent)).toEqual([
       'Asha RaoCustomer · 1 Dec 2026, 14:45It was shipped a week ago.\nStill not here.',
       'Ravi KumarStaff · 2 Dec 2026, 10:00It reaches you tomorrow.',

@@ -121,7 +121,7 @@ describe('csvZip', () => {
   it('holds the note first, then each table numbered in order, as a zip', async () => {
     const at = new Date('2026-11-25T06:45:00.000Z');
     const file = await csvZip(
-      ['Sales report · Herbal Commerce', 'Period: 1 Nov 2026'],
+      ['Sales report · Herbal Dot', 'Period: 1 Nov 2026'],
       [
         table({ sheet: 'Summary', rows: [['a']] }),
         table({ sheet: 'Sales by day' }),
@@ -139,7 +139,7 @@ describe('csvZip', () => {
       '03-pack-sizes-sku.csv',
     ]);
     expect(await zip.file('00-about.txt')?.async('string')).toBe(
-      'Sales report · Herbal Commerce\r\nPeriod: 1 Nov 2026\r\n',
+      'Sales report · Herbal Dot\r\nPeriod: 1 Nov 2026\r\n',
     );
     expect(await zip.file('01-summary.csv')?.async('string')).toBe(
       `${BOM}Name\r\na\r\n`,
