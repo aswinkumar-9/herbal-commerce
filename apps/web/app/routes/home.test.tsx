@@ -227,7 +227,7 @@ describe('what the home page tells search engines and link previews', () => {
   it('has its title and description', () => {
     const all = tags({ origin: 'https://shop.example.com' });
     expect(all).toContainEqual({
-      title: 'Herbal Commerce · Herbs from our own fields',
+      title: 'Herbal Dot · Herbs from our own fields',
     });
     expect(all).toContainEqual({
       name: 'description',
@@ -259,7 +259,7 @@ describe('what the home page tells search engines and link previews', () => {
 
   it('has its title alone when the page could not be made', () => {
     expect(tags()).toEqual([
-      { title: 'Herbal Commerce · Herbs from our own fields' },
+      { title: 'Herbal Dot · Herbs from our own fields' },
     ]);
   });
 });

@@ -137,7 +137,7 @@ describe('the categories page', () => {
 
     expect(router.state.location.pathname).toBe('/catalog/categories');
     await waitFor(() =>
-      expect(document.title).toBe('Categories · Herbal Commerce Admin'),
+      expect(document.title).toBe('Categories · Herbal Dot Admin'),
     );
     expect(rowNames()).toEqual(['Hair Care', 'Skin Care', 'Herbal Teas']);
     expect(

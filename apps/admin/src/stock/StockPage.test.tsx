@@ -73,7 +73,7 @@ describe('the Stock page', () => {
     await user.click(within(menu).getByRole('link', { name: 'Stock' }));
 
     expect(await products()).toEqual(['Amla Shampoo', 'Bhringraj Oil']);
-    expect(document.title).toBe('Stock · Herbal Commerce Admin');
+    expect(document.title).toBe('Stock · Herbal Dot Admin');
     expect(packsOf(SHAMPOO)).toEqual(['100 ml', '200 ml', '500 ml']);
     expect(row(SHAMPOO, '100 ml')).toHaveTextContent('AML-SHA-100');
     expect(row(SHAMPOO, '100 ml')).toHaveTextContent('In stock');

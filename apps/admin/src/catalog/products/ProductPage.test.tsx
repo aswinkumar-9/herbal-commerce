@@ -89,7 +89,7 @@ describe('a new product', () => {
       },
     });
     await waitFor(() =>
-      expect(document.title).toBe('New product · Herbal Commerce Admin'),
+      expect(document.title).toBe('New product · Herbal Dot Admin'),
     );
     expect(
       screen.getByText(/A new product starts as a draft/),
@@ -278,7 +278,7 @@ describe('changing a product', () => {
       },
     });
     await waitFor(() =>
-      expect(document.title).toBe('Bhringraj Oil · Herbal Commerce Admin'),
+      expect(document.title).toBe('Bhringraj Oil · Herbal Dot Admin'),
     );
     expect(screen.getByLabelText('Name')).toHaveValue('Bhringraj Oil');
     expect(screen.getByLabelText('Slug')).toHaveAccessibleDescription(

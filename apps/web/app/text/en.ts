@@ -3,8 +3,8 @@
 // later as files like this one.
 export const text = {
   shop: {
-    // The shop's name until the owner confirms it.
-    name: 'Herbal Commerce',
+    // The shop's name, chosen by the owner on 2026-12-23 (ADR 0058).
+    name: 'Herbal Dot',
   },
   skipLink: 'Skip to content',
   // Read out while the next page is on its way.
@@ -229,7 +229,7 @@ export const text = {
   categoryPage: {
     // When staff gave the category no description: no claim, only facts.
     description: (name: string) =>
-      `${name} at Herbal Commerce. Prices include GST, and delivery is free from ₹499.`,
+      `${name} at Herbal Dot. Prices include GST, and delivery is free from ₹499.`,
     trail: 'You are here',
     empty: 'Nothing here yet. Please come back soon.',
     more: 'Show more',
@@ -264,7 +264,7 @@ export const text = {
   // can be bought now. Delivery and the order's total come at checkout.
   cart: {
     title: 'Your cart',
-    description: 'The herbs in your Herbal Commerce cart.',
+    description: 'The herbs in your Herbal Dot cart.',
     empty: 'Your cart is empty.',
     emptyHint: 'Choose a pack size on any product page to add it here.',
     browse: 'See all products',
@@ -357,7 +357,7 @@ export const text = {
   // The customer's orders, the newest first (part 14D).
   orders: {
     title: 'Your orders',
-    description: 'Your Herbal Commerce orders.',
+    description: 'Your Herbal Dot orders.',
     intro: 'The newest first. Open one to see where it stands.',
     // What is in it at a glance: its first product, and how many others.
     what: (first: string, more: number) =>
@@ -390,7 +390,7 @@ export const text = {
   // cancelling (part 14D).
   order: {
     title: (reference: string) => `Order ${reference}`,
-    description: 'Your Herbal Commerce order.',
+    description: 'Your Herbal Dot order.',
     reference: 'Quote this reference if you contact us.',
     allOrders: 'All your orders',
     status: {
@@ -568,7 +568,7 @@ export const text = {
   // which packs, why, what is wrong, and 1 to 3 photos of it.
   returnPage: {
     title: (reference: string) => `Return packs of order ${reference}`,
-    description: 'Ask to send packs of your Herbal Commerce order back.',
+    description: 'Ask to send packs of your Herbal Dot order back.',
     intro: (until: string) =>
       `Packs that arrived damaged, are not what you ordered, or are past their date can be sent back until ${until}. Our team checks your request, then books a courier to collect them. Your money for them comes back once they arrive.`,
     back: (reference: string) => `Back to order ${reference}`,
@@ -652,7 +652,7 @@ export const text = {
   // password, as the API gives (ADR 0007).
   signIn: {
     title: 'Sign in',
-    description: 'Sign in to your Herbal Commerce account.',
+    description: 'Sign in to your Herbal Dot account.',
     intro: 'Welcome back. Sign in to see your account.',
     forPage: 'Sign in to see that page.',
     // Coming from "Add to cart" on a product page (part 14C).
@@ -686,7 +686,7 @@ export const text = {
   // the address has an account already, as the API's is (ADR 0007).
   signUp: {
     title: 'Create an account',
-    description: 'Create your Herbal Commerce account.',
+    description: 'Create your Herbal Dot account.',
     intro:
       'It takes a minute. We will send you a link to confirm your email address.',
     name: 'Your name',
@@ -718,7 +718,7 @@ export const text = {
   // link can't use it up.
   verifyEmail: {
     title: 'Confirm your email address',
-    description: 'Confirm the email address of your Herbal Commerce account.',
+    description: 'Confirm the email address of your Herbal Dot account.',
     intro: 'One more step: confirm that this email address is yours.',
     confirm: 'Confirm my email address',
     confirming: 'Confirming',
@@ -748,7 +748,7 @@ export const text = {
   // 14B). The same answer whether or not the address has an account.
   forgotPassword: {
     title: 'Forgot your password?',
-    description: 'Choose a new password for your Herbal Commerce account.',
+    description: 'Choose a new password for your Herbal Dot account.',
     intro:
       'Enter the email address of your account, and we will send you a link to choose a new password.',
     submit: 'Send the link',
@@ -767,7 +767,7 @@ export const text = {
   },
   resetPassword: {
     title: 'Choose a new password',
-    description: 'Choose a new password for your Herbal Commerce account.',
+    description: 'Choose a new password for your Herbal Dot account.',
     intro:
       'Once it is saved, every device signed in to your account is signed out.',
     password: 'New password',
@@ -792,7 +792,7 @@ export const text = {
   // details and addresses.
   account: {
     title: 'Your account',
-    description: 'Your Herbal Commerce account.',
+    description: 'Your Herbal Dot account.',
     // The way to the customer's orders (part 14D).
     orders: {
       title: 'Your orders',
@@ -868,7 +868,7 @@ export const text = {
   address: {
     newTitle: 'Add an address',
     editTitle: 'Edit address',
-    description: 'A delivery address in your Herbal Commerce account.',
+    description: 'A delivery address in your Herbal Dot account.',
     intro: 'Where we deliver, anywhere in India.',
     fullName: 'Full name',
     phone: 'Mobile number',
@@ -916,7 +916,7 @@ export const text = {
   // every session, this one too.
   changePassword: {
     title: 'Change your password',
-    description: 'Change the password of your Herbal Commerce account.',
+    description: 'Change the password of your Herbal Dot account.',
     intro:
       'Changing it signs you out on every device, this one too. Then sign in with the new password.',
     current: 'Current password',
@@ -936,7 +936,7 @@ export const text = {
   // proof, once nothing is still on its way.
   deleteAccount: {
     title: 'Delete your account',
-    description: 'Delete your Herbal Commerce account.',
+    description: 'Delete your Herbal Dot account.',
     intro: 'This cannot be undone. Enter your password to delete your account.',
     erased: {
       title: 'What we erase',
@@ -977,7 +977,7 @@ export const text = {
   // on the page and says so by email. Text only.
   support: {
     title: 'Your help requests',
-    description: 'Your questions to Herbal Commerce, and our answers.',
+    description: 'Your questions to Herbal Dot, and our answers.',
     intro:
       'Ask about an order, a payment, a product or your account. We answer here, and email you when we do.',
     ask: 'Ask for help',
@@ -1012,7 +1012,7 @@ export const text = {
     // Asking: the form.
     new: {
       title: 'Ask for help',
-      description: 'Ask Herbal Commerce a question.',
+      description: 'Ask Herbal Dot a question.',
       intro:
         'We answer as soon as we can, on the page of your request, and email you when we do.',
       topic: 'What is it about?',
@@ -1044,11 +1044,11 @@ export const text = {
     },
     // One request: its messages, and the reply.
     request: {
-      description: 'Your help request to Herbal Commerce.',
+      description: 'Your help request to Herbal Dot.',
       about: 'About',
       orderLink: (reference: string) => `Order ${reference}`,
       you: 'You',
-      shop: 'Herbal Commerce',
+      shop: 'Herbal Dot',
       messages: 'Messages',
       standing: {
         OPEN: 'Waiting for our answer. We email you when we reply.',
@@ -1084,7 +1084,7 @@ export const text = {
   notifications: {
     title: 'Notifications',
     description:
-      'News of your orders, your returns and your help requests at Herbal Commerce.',
+      'News of your orders, your returns and your help requests at Herbal Dot.',
     intro:
       'Each step of your orders and returns, and our replies to your help requests. The latest 20 show here.',
     empty: 'Nothing here yet',
@@ -1128,26 +1128,26 @@ export const text = {
       privacy: {
         title: 'Privacy policy',
         description:
-          'The privacy policy of Herbal Commerce: what personal details we keep, why, and for how long.',
+          'The privacy policy of Herbal Dot: what personal details we keep, why, and for how long.',
       },
       terms: {
         title: 'Terms and conditions',
         description:
-          'The terms for ordering from Herbal Commerce and for using its website.',
+          'The terms for ordering from Herbal Dot and for using its website.',
       },
       refunds: {
         title: 'Refunds and cancellations',
         description:
-          'When an order from Herbal Commerce can be cancelled or returned, and how the money comes back.',
+          'When an order from Herbal Dot can be cancelled or returned, and how the money comes back.',
       },
       shipping: {
         title: 'Shipping and delivery',
         description:
-          'Where Herbal Commerce delivers, what delivery costs, and how long it takes.',
+          'Where Herbal Dot delivers, what delivery costs, and how long it takes.',
       },
       contact: {
         title: 'Contact us',
-        description: 'How to reach Herbal Commerce.',
+        description: 'How to reach Herbal Dot.',
       },
     },
     updated: 'Last updated',
@@ -1159,7 +1159,7 @@ export const text = {
   productPage: {
     // When staff gave the product no summary: no claim, only facts.
     description: (name: string) =>
-      `${name} at Herbal Commerce. Prices include GST, and delivery is free from ₹499.`,
+      `${name} at Herbal Dot. Prices include GST, and delivery is free from ₹499.`,
     photos: 'Photos',
     // Before the brand's name, which leads to its products in the shop.
     by: 'By',

@@ -364,7 +364,7 @@ describe('what a category tells search engines and link previews', () => {
 
   it('names it, describes it, and lists it at its own address', () => {
     const all = tags(HAIR);
-    expect(all).toContainEqual({ title: 'Hair Care · Herbal Commerce' });
+    expect(all).toContainEqual({ title: 'Hair Care · Herbal Dot' });
     expect(all).toContainEqual({
       name: 'description',
       content: 'Oils and powders for the hair',
@@ -382,7 +382,7 @@ describe('what a category tells search engines and link previews', () => {
     ).toContainEqual({
       name: 'description',
       content:
-        'Wellness at Herbal Commerce. Prices include GST, and delivery is free from ₹499.',
+        'Wellness at Herbal Dot. Prices include GST, and delivery is free from ₹499.',
     });
   });
 

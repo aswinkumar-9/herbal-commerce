@@ -97,7 +97,7 @@ function paymentPage(payment) {
     order_id: payment.razorpayOrderId,
     amount: payment.totalRupees * 100,
     currency: 'INR',
-    name: 'Herbal Commerce (test mode)',
+    name: 'Herbal Dot (test mode)',
     description: `Order ${payment.reference}`,
     // A made-up phone number, to save typing one on Razorpay's page.
     prefill: { email, contact: '9000090000' },

@@ -422,7 +422,7 @@ describe('a download', () => {
     });
 
   it('takes a file of the type asked for, with the token, by the name the API gave it', async () => {
-    const name = 'herbal-commerce-sales-2026-11-01-to-2026-11-25.xlsx';
+    const name = 'herbal-dot-sales-2026-11-01-to-2026-11-25.xlsx';
     const api = fakeApi({ [`GET ${EXPORT}`]: file(XLSX, name) });
     setAccessToken('t1');
 

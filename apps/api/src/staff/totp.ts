@@ -112,7 +112,7 @@ export function verifyTotp(
 export function otpauthUri(
   secret: string,
   account: string,
-  issuer = 'Herbal Commerce',
+  issuer = 'Herbal Dot',
 ): string {
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`;
   return (

@@ -27,7 +27,7 @@ const INVITATION: SetupLink = {
   email: 'dev@example.com',
   fullName: 'Dev Patel',
   key: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
-  uri: 'otpauth://totp/Herbal%20Commerce:dev%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Herbal%20Commerce&algorithm=SHA1&digits=6&period=30',
+  uri: 'otpauth://totp/Herbal%20Dot:dev%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Herbal%20Dot&algorithm=SHA1&digits=6&period=30',
   expiresAt: '2099-11-22T10:00:00.000Z',
 };
 const RESET: SetupLink = { ...INVITATION, purpose: 'AUTHENTICATOR_RESET' };
@@ -82,9 +82,7 @@ describe('accepting an invitation', () => {
       await screen.findByRole('heading', { name: 'Welcome, Dev Patel' }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.title).toBe(
-        'Accept your invitation · Herbal Commerce Admin',
-      ),
+      expect(document.title).toBe('Accept your invitation · Herbal Dot Admin'),
     );
     expect(router.state.location.pathname).toBe('/accept-invite');
     expect(router.state.location.search).toBe('');
@@ -150,7 +148,7 @@ describe('accepting an invitation', () => {
     await screen.findByRole('heading', { name: 'Welcome, Dev Patel' });
 
     await user.type(field('New password'), 'too short');
-    await user.click(button('Join Herbal Commerce'));
+    await user.click(button('Join Herbal Dot'));
     expect(field('New password')).toHaveAccessibleDescription(
       expect.stringContaining('Use at least 16 characters'),
     );
@@ -160,7 +158,7 @@ describe('accepting an invitation', () => {
     await user.type(field('New password'), PASSWORD);
     await user.type(field('The same password again'), `${PASSWORD}!`);
     await user.type(field('Authenticator code'), '12a34');
-    await user.click(button('Join Herbal Commerce'));
+    await user.click(button('Join Herbal Dot'));
 
     expect(field('The same password again')).toHaveAccessibleDescription(
       expect.stringContaining('The two passwords are not the same'),
@@ -183,7 +181,7 @@ describe('accepting an invitation', () => {
     });
     await fillInvitation(user);
 
-    await user.click(button('Join Herbal Commerce'));
+    await user.click(button('Join Herbal Dot'));
 
     expect(
       await screen.findByText(
@@ -220,7 +218,7 @@ describe('accepting an invitation', () => {
     });
     const user = userEvent.setup();
     await fillInvitation(user);
-    await user.click(button('Join Herbal Commerce'));
+    await user.click(button('Join Herbal Dot'));
 
     await screen.findByRole('link', { name: 'Go to sign in' });
     expect(
@@ -250,7 +248,7 @@ describe('accepting an invitation', () => {
     });
     await fillInvitation(user);
 
-    await user.click(button('Join Herbal Commerce'));
+    await user.click(button('Join Herbal Dot'));
 
     await waitFor(() =>
       expect(field('Authenticator code')).toHaveAccessibleDescription(
@@ -285,7 +283,7 @@ describe('accepting an invitation', () => {
     });
     await fillInvitation(user);
 
-    await user.click(button('Join Herbal Commerce'));
+    await user.click(button('Join Herbal Dot'));
 
     expect(
       await screen.findByText('This link no longer works'),
@@ -332,7 +330,7 @@ describe('accepting an invitation', () => {
     const { user, api } = invitation({ [ACCEPT]: answer.answer });
     await fillInvitation(user);
 
-    await user.click(button('Join Herbal Commerce'));
+    await user.click(button('Join Herbal Dot'));
     await user.click(button('Setting up…'));
     // Enter in a field sends the form too, and so may anything else.
     await user.type(field('Authenticator code'), '{Enter}');

@@ -80,7 +80,7 @@ describe('the products list', () => {
     ]);
     expect(router.state.location.pathname).toBe('/catalog/products');
     await waitFor(() =>
-      expect(document.title).toBe('Products · Herbal Commerce Admin'),
+      expect(document.title).toBe('Products · Herbal Dot Admin'),
     );
     const oil = screen
       .getByRole('link', { name: 'Bhringraj Oil' })

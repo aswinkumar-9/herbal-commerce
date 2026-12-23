@@ -137,7 +137,7 @@ describe('the sign-in page', () => {
     const tags = meta({
       loaderData: { next: null, origin: ORIGIN },
     } as unknown as Parameters<typeof meta>[0]) as MetaDescriptor[];
-    expect(tags).toContainEqual({ title: 'Sign in · Herbal Commerce' });
+    expect(tags).toContainEqual({ title: 'Sign in · Herbal Dot' });
     expect(tags).toContainEqual({ name: 'robots', content: 'noindex, follow' });
   });
 });

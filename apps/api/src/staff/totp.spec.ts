@@ -128,8 +128,8 @@ describe('secrets and setup links', () => {
 
   it('builds the otpauth link authenticator apps understand', () => {
     expect(otpauthUri('JBSWY3DPEHPK3PXP', 'dev.super1@example.com')).toBe(
-      'otpauth://totp/Herbal%20Commerce:dev.super1%40example.com' +
-        '?secret=JBSWY3DPEHPK3PXP&issuer=Herbal%20Commerce' +
+      'otpauth://totp/Herbal%20Dot:dev.super1%40example.com' +
+        '?secret=JBSWY3DPEHPK3PXP&issuer=Herbal%20Dot' +
         '&algorithm=SHA1&digits=6&period=30',
     );
   });

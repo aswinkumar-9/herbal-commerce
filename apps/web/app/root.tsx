@@ -44,7 +44,8 @@ export const links: Route.LinksFunction = () => [
     type: 'font/woff2',
     crossOrigin: 'anonymous' as const,
   })),
-  { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+  { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+  { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
 ];
 
 // Every page's document. The theme's first step runs before anything is

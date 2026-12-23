@@ -563,7 +563,7 @@ describe('downloading the orders', () => {
     const { user, api } = openOrders('/sales/orders', {
       [EXPORT('orders', 'from=2026-10-27&to=2026-11-25&format=pdf')]: fileOf(
         FILE_TYPES.pdf,
-        'herbal-commerce-orders-2026-10-27-to-2026-11-25.pdf',
+        'herbal-dot-orders-2026-10-27-to-2026-11-25.pdf',
       ),
     });
     await tile('To pack');
@@ -581,7 +581,7 @@ describe('downloading the orders', () => {
     await user.click(within(choices).getByRole('button', { name: 'PDF' }));
     await waitFor(() =>
       expect(saved.map((file) => file.name)).toEqual([
-        'herbal-commerce-orders-2026-10-27-to-2026-11-25.pdf',
+        'herbal-dot-orders-2026-10-27-to-2026-11-25.pdf',
       ]),
     );
     expect(api.unexpected).toEqual([]);

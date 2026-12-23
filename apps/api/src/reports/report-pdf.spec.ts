@@ -719,7 +719,7 @@ describe('pdfDocument', () => {
       pageOrientation?: string;
     }[];
     const texts = (front?.section ?? []).map(textOf);
-    expect(texts.slice(0, 2)).toEqual(['HERBAL COMMERCE', 'Sales report']);
+    expect(texts.slice(0, 2)).toEqual(['HERBAL DOT', 'Sales report']);
     expect(texts).toContain('Tiles');
     expect(texts).toContain('Notes');
     expect(tables?.pageOrientation).toBe('landscape');
@@ -761,7 +761,7 @@ describe('pdfDocument', () => {
     const head = header(2, 5, pageSize('portrait')) as ContentColumns;
     expect(head.columns.map(textOf)).toEqual([
       'Sales report · 1 Nov 2026 to 25 Nov 2026',
-      'Herbal Commerce',
+      'Herbal Dot',
     ]);
     expect(head.margin).toEqual([40, 20, 40, 0]);
   });
@@ -769,7 +769,7 @@ describe('pdfDocument', () => {
   it('names the file inside: its title, the shop, and when it was prepared', () => {
     expect(document.info).toMatchObject({
       title: 'Sales report, 1 Nov 2026 to 25 Nov 2026',
-      author: 'Herbal Commerce',
+      author: 'Herbal Dot',
       subject: 'All sales',
       creationDate: ABOUT.preparedAt,
     });

@@ -61,7 +61,7 @@ describe('the Refunds tab', () => {
       await screen.findByRole('heading', { name: 'Refunds', level: 1 }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/orders/refunds');
-    expect(document.title).toBe('Refunds · Herbal Commerce Admin');
+    expect(document.title).toBe('Refunds · Herbal Dot Admin');
     expect(
       within(tabs()).getByRole('link', { name: 'Refunds' }),
     ).toHaveAttribute('aria-current', 'page');

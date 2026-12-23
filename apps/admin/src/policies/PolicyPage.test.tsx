@@ -52,7 +52,7 @@ describe('a policy page in the console', () => {
       await screen.findByRole('heading', { name: 'Privacy policy', level: 1 }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.title).toBe('Privacy policy · Herbal Commerce Admin'),
+      expect(document.title).toBe('Privacy policy · Herbal Dot Admin'),
     );
     expect(await box()).toHaveValue(DRAFT_TEXT);
     expect(
@@ -367,7 +367,7 @@ describe('a policy page in the console', () => {
       [POLICY('privacy')]: answer(
         detailOf({
           draft: {
-            body: 'Herbal Commerce\nMarket Road\n\n- First item\n  goes on here',
+            body: 'Herbal Dot\nMarket Road\n\n- First item\n  goes on here',
             updatedAt: SAVED_AT,
             updatedBy: RAVI_REF,
           },
@@ -377,8 +377,8 @@ describe('a policy page in the console', () => {
 
     await box();
     const shown = preview();
-    const paragraph = within(shown).getByText(/Herbal Commerce/);
-    expect(paragraph.textContent).toBe('Herbal Commerce\nMarket Road');
+    const paragraph = within(shown).getByText(/Herbal Dot/);
+    expect(paragraph.textContent).toBe('Herbal Dot\nMarket Road');
     expect(paragraph).toHaveClass('whitespace-pre-line');
     const item = within(shown).getByRole('listitem');
     expect(item.textContent).toBe('First item\ngoes on here');

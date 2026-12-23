@@ -458,7 +458,7 @@ describe('downloading the stock', () => {
       ),
       [EXPORT('stock', 'from=2026-10-27&to=2026-11-25&format=pdf')]: fileOf(
         FILE_TYPES.pdf,
-        'herbal-commerce-stock-2026-10-27-to-2026-11-25.pdf',
+        'herbal-dot-stock-2026-10-27-to-2026-11-25.pdf',
       ),
     });
     await tile('Out of stock');
@@ -475,7 +475,7 @@ describe('downloading the stock', () => {
     await user.click(within(choices).getByRole('button', { name: 'PDF' }));
     await waitFor(() =>
       expect(saved.map((file) => file.name)).toEqual([
-        'herbal-commerce-stock-2026-10-27-to-2026-11-25.pdf',
+        'herbal-dot-stock-2026-10-27-to-2026-11-25.pdf',
       ]),
     );
     expect(api.unexpected).toEqual([]);

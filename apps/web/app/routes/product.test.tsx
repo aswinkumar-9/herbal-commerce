@@ -523,7 +523,7 @@ describe('what it tells link previews', () => {
   it('is a product named by itself, at its one address', () => {
     const all = tags();
     expect(all).toContainEqual({
-      title: 'Ashwagandha Capsules · Herbal Commerce',
+      title: 'Ashwagandha Capsules · Herbal Dot',
     });
     expect(all).toContainEqual({
       name: 'description',
@@ -557,7 +557,7 @@ describe('what it tells link previews', () => {
     expect(all).toContainEqual({
       name: 'description',
       content:
-        'Ashwagandha Capsules at Herbal Commerce. Prices include GST, and delivery is free from ₹499.',
+        'Ashwagandha Capsules at Herbal Dot. Prices include GST, and delivery is free from ₹499.',
     });
   });
 

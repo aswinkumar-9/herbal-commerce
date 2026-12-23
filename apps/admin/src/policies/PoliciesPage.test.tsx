@@ -34,7 +34,7 @@ describe('the policy pages list', () => {
       await screen.findByRole('heading', { name: 'Policy pages', level: 1 }),
     ).toBeInTheDocument();
     await waitFor(() =>
-      expect(document.title).toBe('Policy pages · Herbal Commerce Admin'),
+      expect(document.title).toBe('Policy pages · Herbal Dot Admin'),
     );
     const rows = within(
       await screen.findByRole('list', { name: 'Policy pages' }),

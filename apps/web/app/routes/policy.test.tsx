@@ -11,7 +11,7 @@ const PRIVACY: Policy = {
   body: [
     '## Who we are',
     '',
-    'Herbal Commerce',
+    'Herbal Dot',
     'Market Road, Bengaluru',
     '',
     '## What we keep',
@@ -58,8 +58,8 @@ describe('a policy page', () => {
         .map((heading) => heading.textContent),
     ).toEqual(['Who we are', 'What we keep']);
     // An address keeps its lines; a list item its own.
-    const address = within(article).getByText(/Herbal Commerce/);
-    expect(address.textContent).toBe('Herbal Commerce\nMarket Road, Bengaluru');
+    const address = within(article).getByText(/Herbal Dot/);
+    expect(address.textContent).toBe('Herbal Dot\nMarket Road, Bengaluru');
     expect(address).toHaveClass('whitespace-pre-line');
     expect(
       within(within(article).getByRole('list'))
@@ -128,12 +128,12 @@ describe('what a policy page tells search engines and link previews', () => {
   it('names the page and its own address once published', () => {
     const tags = metaOf('shipping', PRIVACY);
     expect(tags).toContainEqual({
-      title: 'Shipping and delivery · Herbal Commerce',
+      title: 'Shipping and delivery · Herbal Dot',
     });
     expect(tags).toContainEqual({
       name: 'description',
       content:
-        'Where Herbal Commerce delivers, what delivery costs, and how long it takes.',
+        'Where Herbal Dot delivers, what delivery costs, and how long it takes.',
     });
     expect(tags).toContainEqual({
       tagName: 'link',

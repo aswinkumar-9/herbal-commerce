@@ -222,7 +222,7 @@ describe('every page’s frame', () => {
     );
     const bar = screen.getByRole('navigation', { name: 'Main' });
     expect(
-      within(bar).getByRole('link', { name: 'Herbal Commerce' }),
+      within(bar).getByRole('link', { name: 'Herbal Dot' }),
     ).toHaveAttribute('href', '/');
     expect(screen.getByRole('contentinfo')).toHaveTextContent(
       'Prices include GST.',

@@ -74,7 +74,7 @@ describe('the brands page', () => {
 
     expect(router.state.location.pathname).toBe('/catalog/brands');
     await waitFor(() =>
-      expect(document.title).toBe('Brands · Herbal Commerce Admin'),
+      expect(document.title).toBe('Brands · Herbal Dot Admin'),
     );
     expect(rows()).toEqual([
       expect.stringMatching(/^Dabur.*dabur.*No products/),

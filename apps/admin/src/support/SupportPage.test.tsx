@@ -35,7 +35,7 @@ describe('the Support page', () => {
       await screen.findByRole('heading', { name: 'Support', level: 1 }),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/support');
-    expect(document.title).toBe('Support · Herbal Commerce Admin');
+    expect(document.title).toBe('Support · Herbal Dot Admin');
     await screen.findByRole('list', { name: 'Requests' });
     const [general, order] = rows() as [HTMLElement, HTMLElement];
     expect(general).toHaveTextContent(

@@ -98,7 +98,7 @@ function openOrder({
                   keyId: 'rzp_test_ABCDEFGHijkl01',
                   razorpayOrderId: 'order_RB58MiP5SPFYyM',
                   totalRupees: 498,
-                  shopName: 'Herbal Commerce',
+                  shopName: 'Herbal Dot',
                   description: 'Order 7KQ2M9XDPA',
                   email: 'asha@example.com',
                   phone: '9845012345',

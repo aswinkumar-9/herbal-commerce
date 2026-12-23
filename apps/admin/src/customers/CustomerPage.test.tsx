@@ -30,7 +30,7 @@ describe("a customer's page", () => {
     expect(
       await screen.findByRole('heading', { name: 'Asha Rao', level: 1 }),
     ).toBeInTheDocument();
-    expect(document.title).toBe('Asha Rao · Herbal Commerce Admin');
+    expect(document.title).toBe('Asha Rao · Herbal Dot Admin');
     expect(card('Account')).toHaveTextContent(
       'Emailasha.rao@example.comEmail confirmed2 Nov 2026, 09:20Orders3 orders',
     );

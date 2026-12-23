@@ -57,7 +57,7 @@ const TAB_FILES: Record<TabFormat, { extension: 'zip' | 'pdf'; type: string }> =
 // The zip's note: what the download is, then how its files read.
 function aboutLines(about: About): string[] {
   return [
-    `${about.title} · Herbal Commerce`,
+    `${about.title} · Herbal Dot`,
     '',
     `Period: ${about.period}`,
     ...(about.comparedWith ? [`Compared with: ${about.comparedWith}`] : []),

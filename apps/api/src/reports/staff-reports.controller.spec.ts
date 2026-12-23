@@ -131,7 +131,7 @@ describe('StaffReportsController', () => {
     const file = Buffer.from('xlsx');
     const exports = {
       sales: jest.fn().mockResolvedValue({
-        fileName: 'herbal-commerce-sales-2026-11-01-to-2026-11-25.xlsx',
+        fileName: 'herbal-dot-sales-2026-11-01-to-2026-11-25.xlsx',
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         file,
       }),
@@ -155,7 +155,7 @@ describe('StaffReportsController', () => {
     expect(streamed.getHeaders()).toEqual({
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       disposition:
-        'attachment; filename="herbal-commerce-sales-2026-11-01-to-2026-11-25.xlsx"',
+        'attachment; filename="herbal-dot-sales-2026-11-01-to-2026-11-25.xlsx"',
       length: 4,
     });
 
@@ -179,7 +179,7 @@ describe('StaffReportsController', () => {
     'gives the %s report as CSV files in a zip at GET /v1/staff/reports/%s/export, never kept on the way',
     async (report, method) => {
       const file = Buffer.from('zip!');
-      const fileName = `herbal-commerce-${report}-2026-11-01-to-2026-11-25.zip`;
+      const fileName = `herbal-dot-${report}-2026-11-01-to-2026-11-25.zip`;
       const exports = {
         [report]: jest
           .fn()

@@ -7,7 +7,7 @@ export function Brand() {
         <Leaf aria-hidden="true" className="size-5" />
       </span>
       <div className="leading-tight">
-        <p className="font-semibold">Herbal Commerce</p>
+        <p className="font-semibold">Herbal Dot</p>
         <p className="text-sm text-ink-muted">Admin console</p>
       </div>
     </div>

@@ -227,7 +227,7 @@ export function reportFileName(
   extension: 'xlsx' | 'zip' | 'pdf',
 ): string {
   const narrowed = isFiltered(filters) ? '-narrowed' : '';
-  return `herbal-commerce-${report}-${period.from}-to-${period.to}${narrowed}.${extension}`;
+  return `herbal-dot-${report}-${period.from}-to-${period.to}${narrowed}.${extension}`;
 }
 
 // What a bar of a chart covers, in words: a day, a week, a month, a
