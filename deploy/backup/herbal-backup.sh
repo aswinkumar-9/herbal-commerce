@@ -73,7 +73,10 @@ open_backup() {
   [ -d "$dir" ] || die "there is no backup $name in BACKUP_DIR"
   [ ! -t 0 ] || die "give the backup key's private half on standard input"
   trap 'rm -f /tmp/identity /tmp/database.dump /tmp/media.list' EXIT
-  cat >/tmp/identity
+  # A key piped from Windows PowerShell may start with a byte order mark and
+  # end its lines with CR LF, which age refuses.
+  bom=$(printf '\357\273\277')
+  tr -d '\r' | sed "1s/^$bom//" >/tmp/identity
   grep -q '^AGE-SECRET-KEY-' /tmp/identity || die "standard input is not an age private key"
   (cd "$dir" && sha256sum -c -s SHA256SUMS) || die "$name is damaged: its files don't match SHA256SUMS"
   age --decrypt --identity /tmp/identity "$dir/database.dump.age" >/tmp/database.dump ||

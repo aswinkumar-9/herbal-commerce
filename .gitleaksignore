@@ -1,0 +1,21 @@
+# Findings that are not secrets (part 20, ADR 0057), by gitleaks'
+# fingerprint: commit, file, rule and line. Add one only after checking
+# the value is made up, and say what it is.
+
+# The NestJS starter's badge link, with its sample token "abc123def456...".
+0404f611eb59240922748fb5b61e3403fa76b3b2:apps/api/README.md:generic-api-key:5
+
+# A shortened example access token in the API's documentation.
+24e92dbbdc1f90a5921d85cbe24061ac5080558f:docs/api-specification.md:generic-api-key:104
+
+# Made-up link tokens in the website's tests and its build check.
+2055a529d2523fbc443f86971eebc6bff2be5e30:apps/web/app/routes/account-forms.test.tsx:generic-api-key:12
+2055a529d2523fbc443f86971eebc6bff2be5e30:apps/web/app/routes/account-links.test.ts:generic-api-key:32
+2055a529d2523fbc443f86971eebc6bff2be5e30:apps/web/scripts/check-build.ts:generic-api-key:325
+
+# A made-up setup link token in the console's tests.
+7c5f58d953e95d41e56b4dfc6afee1ff36a62c08:apps/admin/src/setup/SetupLinkPage.test.tsx:generic-api-key:19
+7c5f58d953e95d41e56b4dfc6afee1ff36a62c08:apps/admin/src/setup/setup-api.test.ts:generic-api-key:5
+
+# A made-up code secret in the API's tests.
+d4727b00c7e9bcab238fa55f5c4d17128edc76c5:apps/api/src/staff/setup-links.service.spec.ts:generic-api-key:12
