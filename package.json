@@ -21,6 +21,7 @@
     "admin:typecheck": "pnpm --filter admin typecheck",
     "web:dev": "pnpm --filter web dev",
     "web:build": "pnpm --filter web build",
+    "web:a11y": "pnpm --filter web a11y",
     "web:start": "pnpm --filter web start",
     "web:test": "pnpm --filter web test",
     "web:lint": "pnpm --filter web lint",

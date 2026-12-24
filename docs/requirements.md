@@ -190,7 +190,7 @@ For the website and the Android and iOS apps:
 - **More:**
   - a personalised dashboard, and real-time notifications;
   - advanced search and filters;
-  - an installable web app (PWA), offline where it makes sense, and several languages;
+  - an installable web app (PWA), offline where it makes sense (the website since part 21, ADR 0058), and several languages;
   - clear security steps, and faster checkout;
   - skeleton screens while pages load.
 

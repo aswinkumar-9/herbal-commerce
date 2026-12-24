@@ -131,6 +131,7 @@ Emails sent in development never leave your machine. Read them in Mailpit at htt
 | `pnpm web:lint` | Run the linter on the website |
 | `pnpm web:typecheck` | Type-check the website |
 | `pnpm web:build` | Build the website into `apps/web/build`, compress its files, then check the build: each page's security policy and nonce, nothing inline but the theme's step, pictures only from the media address, no source maps, the cache rules, signing in, and forms from another site refused |
+| `pnpm web:a11y` | After `pnpm web:build`: open every page of the built website in headless Chrome, as a phone and a desktop, light and dark, and check it against WCAG 2.2 AA with axe-core, text on pictures measured from its pixels (needs Google Chrome, or `CHROME_PATH`) |
 | `pnpm web:start` | Serve the built website at http://localhost:3001 (stop `web:dev` first) |
 | `pnpm design:test` | Run the design system's tests: the foundations, the CSS being up to date, and every look's contrast |
 | `pnpm design:typecheck` | Type-check the design system and its preview page |
@@ -518,6 +519,13 @@ The website shows the shop to anyone, without signing in (ADR 0039). Its pages a
 
 **As it runs in production:** `pnpm web:build`, then `pnpm web:start`. Only the built website has its full security policy: in development, Vite needs inline code.
 
+**As an app, and offline** (ADR 0058), in the built website only:
+- **Installing:** the browser's own install button, or "Install the app" in the footer. On an iPhone, it shows the steps: Share, then "Add to Home Screen".
+- **Offline:** pages opened while signed out open again without the internet, with a note that prices may have changed. The cart, checkout and your account always need it, and show "You're offline" instead.
+- **Updates:** a new build takes over on its own, and open pages offer Refresh.
+- **Development:** `pnpm web:dev` removes any service worker a build left behind.
+- **On an Android phone, over USB:** a service worker needs HTTPS or `localhost`. With USB debugging on, start the website with `$env:WEB_HOST = '127.0.0.1'` set, because `localhost` on Windows is IPv6 only and `adb reverse` arrives on `127.0.0.1`. Then run `adb reverse tcp:3001 tcp:3001` and `adb reverse tcp:3000 tcp:3000` (for the photos), and open http://localhost:3001 in Chrome on the phone.
+
 The built website needs a key for customers' sign-in cookies (ADR 0041), at least 32 random characters, kept secret. Set it in the terminal before `pnpm web:start`; this makes one without showing it:
 
 ```powershell
@@ -528,7 +536,7 @@ A new key signs every customer out. `pnpm web:dev` needs none: it makes its own,
 
 **Settings** (environment variables, all optional on a laptop): `WEB_PORT` (3001), `WEB_HOST` (localhost), `WEB_ORIGIN` (the website's own address, for link previews), `WEB_API_URL` (the API), `WEB_MEDIA_BASE_URL` (the API's `MEDIA_BASE_URL`: photos from anywhere else are left out), `WEB_TRUST_PROXY` (proxies allowed to report the customer's IP), `WEB_INDEXING` (`on` only for the live shop: until then every page asks search engines not to list it), `WEB_SESSION_SECRET` (the sign-in cookies' key: needed by the built website) and `WEB_API_CACHE_SECONDS` (how long the API's public answers are kept, 0 to 600: 60 for the built website, so prices, stock and policy pages may lag the console by a minute, and 0 with `pnpm web:dev`, so a change shows at once). The server refuses to start on a bad one. See ADR 0039 and ADR 0041.
 
-**The owner's pictures:** the originals stay outside the repository. After a new one, `pnpm --filter web art "<their folder>"` writes the WebP copies and the link preview picture into `apps/web/app/art/`.
+**The owner's pictures:** the originals stay outside the repository. After a new one, `pnpm --filter web art "<their folder>"` writes the WebP copies and the link preview picture into `apps/web/app/art/`. After a new app icon, `node apps/web/scripts/make-icons.mjs "<its file>"` writes the favicons, the app icons and the iPhone icon into `apps/web/public/` and the console's favicon (ADR 0058).
 
 ## Invite an Admin
 
@@ -1435,8 +1443,9 @@ No host is chosen yet. The setup is in `deploy/` (ADR 0057). On a Linux server w
 │   └── web/                    the customer website (ADR 0039): React Router in framework mode, its pages made on the server
 │       ├── server.ts           starts the website server: Vite's live reload in development, the build in production
 │       ├── server/             the Express app: security headers, the customer's IP, forms only from this site, the built files and their compressed copies
-│       ├── app/                the pages (routes/), their parts (components/), asking the API (*.server.ts), the sign-in cookie (session.server.ts), the words (text/en.ts), the owner's pictures as WebP (art/)
-│       ├── scripts/            check-build.ts and precompress.ts (run by `pnpm web:build`), theme-init-plugin.ts (the theme's step, inline), make-art.ts (`pnpm --filter web art`)
+│       ├── app/                the pages (routes/), their parts (components/), asking the API (*.server.ts), the sign-in cookie (session.server.ts), the words (text/en.ts), the owner's pictures as WebP (art/), the service worker (worker/)
+│       ├── public/             the icons and the app's manifest (ADR 0058)
+│       ├── scripts/            check-build.ts and precompress.ts (run by `pnpm web:build`), theme-init-plugin.ts (the theme's step, inline), worker-plugin.ts (the service worker), make-art.ts (`pnpm --filter web art`), make-icons.mjs (the icons), check-a11y.ts (`pnpm web:a11y`), stand-in-api.ts (the API both checks start)
 │       └── .claude/skills/     the website's design rules (landing-page-design)
 ├── packages/
 │   └── design/                 the design system, @herbal/design (ADR 0036)
