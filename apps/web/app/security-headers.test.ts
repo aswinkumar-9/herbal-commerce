@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FILE_POLICY,
+  WORKER_POLICY,
   baseHeaders,
   documentPolicy,
   mediaSource,
@@ -50,9 +51,13 @@ describe('a page’s security policy', () => {
     expect(policy.get('img-src')).toBe(`'self' blob: ${MEDIA}/`);
   });
 
-  it('turns no string into HTML or script (Trusted Types)', () => {
+  it('turns no string into HTML or script (Trusted Types), with one policy: the service worker’s', () => {
     expect(policy.get('require-trusted-types-for')).toBe("'script'");
-    expect(policy.get('trusted-types')).toBe("'none'");
+    expect(policy.get('trusted-types')).toBe('herbal-worker');
+  });
+
+  it('runs a service worker only from the website itself', () => {
+    expect(policy.get('worker-src')).toBe("'self'");
   });
 
   it('sends forms only to the website and Razorpay’s payment page, and can’t be framed', () => {
@@ -84,6 +89,10 @@ describe('the product photos’ folder', () => {
 describe('the policy for everything that is not a page', () => {
   it('lets nothing run, and nobody frame it', () => {
     expect(FILE_POLICY).toBe("default-src 'none'; frame-ancestors 'none'");
+  });
+
+  it('lets the service worker fetch from the website itself, and load nothing', () => {
+    expect(WORKER_POLICY).toBe("default-src 'none'; connect-src 'self'");
   });
 });
 

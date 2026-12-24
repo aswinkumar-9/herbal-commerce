@@ -22,7 +22,11 @@ import {
 } from 'vitest';
 import { loadConfig } from '../app/config.server.ts';
 import { RETURN_FORM_MOST_BYTES } from '../app/returns.ts';
-import { CLIENT_IP_HEADER } from '../app/security-headers.ts';
+import {
+  CLIENT_IP_HEADER,
+  FILE_POLICY,
+  WORKER_POLICY,
+} from '../app/security-headers.ts';
 import { FORM_MOST_BYTES, createWebsite } from './app.ts';
 
 // React Router's handler, standing in: it says which IP the page code was
@@ -69,6 +73,7 @@ async function start(
 }
 
 const SCRIPT = `export const words = ${JSON.stringify('Tulsi '.repeat(500))};`;
+const WORKER = `self.addEventListener('fetch', () => {}); // ${'herbal '.repeat(200)}`;
 
 beforeAll(() => {
   clientDir = mkdtempSync(join(tmpdir(), 'herbal-web-'));
@@ -88,6 +93,8 @@ beforeAll(() => {
     join(clientDir, 'favicon.svg'),
     '<svg xmlns="http://www.w3.org/2000/svg"/>',
   );
+  writeFileSync(join(clientDir, 'sw.js'), WORKER);
+  writeFileSync(join(clientDir, 'sw.js.br'), brotliCompressSync(WORKER));
 });
 afterAll(() => {
   rmSync(clientDir, { recursive: true, force: true });
@@ -191,6 +198,23 @@ describe('the website server', () => {
     expect(small.headers.has('content-encoding')).toBe(false);
     expect(small.headers.has('vary')).toBe(false);
     expect(await small.text()).toBe('export {};');
+  });
+
+  it('serves the service worker under its own policy, checked for a new version on every visit (part 21)', async () => {
+    await start();
+    for (const encoding of ['br', 'identity']) {
+      const response = await fetch(`${base}/sw.js`, {
+        headers: { 'accept-encoding': encoding },
+      });
+      expect(response.headers.get('content-security-policy')).toBe(
+        WORKER_POLICY,
+      );
+      expect(response.headers.get('cache-control')).toBe('no-cache');
+      expect(response.headers.get('content-type')).toMatch(/^text\/javascript/);
+      expect(await response.text()).toBe(WORKER);
+    }
+    const other = await fetch(`${base}/favicon.svg`);
+    expect(other.headers.get('content-security-policy')).toBe(FILE_POLICY);
   });
 
   it('serves the other public files for an hour', async () => {

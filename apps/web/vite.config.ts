@@ -3,6 +3,7 @@ import { reactRouter } from '@react-router/dev/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { themeInit } from './scripts/theme-init-plugin.ts';
+import { serviceWorker } from './scripts/worker-plugin.ts';
 
 // The customer website (ADR 0039). The website server (server.ts) runs Vite
 // inside itself on a laptop, so there is no Vite server port here.
@@ -13,6 +14,7 @@ export default defineConfig({
     tailwindcss(),
     ...(process.env['VITEST'] ? [] : [reactRouter()]),
     themeInit(),
+    serviceWorker(),
   ],
   build: {
     // No public source maps (docs/security.md), and every font and picture

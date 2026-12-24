@@ -30,7 +30,7 @@ describe('what every page knows', () => {
     fetchMock.mockReset();
   });
 
-  it('is only whether a customer is signed in, how many packs their cart holds and how many notifications are new: never their session', async () => {
+  it('is only whether a customer is signed in, how many packs their cart holds, how many notifications are new and when the page was made: never their session', async () => {
     fetchMock.mockImplementation(async (url) =>
       String(url).endsWith('/unread')
         ? answer(200, { unread: 2 })
@@ -76,6 +76,7 @@ describe('what every page knows', () => {
       signedIn: true,
       cartPacks: 3,
       unread: 2,
+      madeAt: expect.any(Number),
     });
     const calls = fetchMock.mock.calls as [URL, RequestInit][];
     expect(calls.map(([url]) => String(url)).sort()).toEqual([
@@ -94,6 +95,7 @@ describe('what every page knows', () => {
       signedIn: false,
       cartPacks: null,
       unread: null,
+      madeAt: expect.any(Number),
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -106,6 +108,7 @@ describe('what every page knows', () => {
       signedIn: true,
       cartPacks: null,
       unread: null,
+      madeAt: expect.any(Number),
     });
   });
 });
@@ -128,6 +131,16 @@ describe('what every page asks for first', () => {
       // From the shop itself, never another site.
       expect(fonts[index]?.href).toMatch(/^\//);
     }
+  });
+
+  it('names the manifest a browser installs the shop from, and the icons', () => {
+    expect(links()).toEqual(
+      expect.arrayContaining([
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ]),
+    );
   });
 });
 

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useLocation, useNavigation } from 'react-router';
 import { text } from '../text/en.ts';
+import { OfflineNotes } from './OfflineNotes.tsx';
 import { SiteFooter } from './SiteFooter.tsx';
 import { SiteHeader } from './SiteHeader.tsx';
 
@@ -31,6 +32,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
       </main>
       <SiteFooter inert={menuOpen} />
       <PageLoading />
+      <OfflineNotes />
     </>
   );
 }

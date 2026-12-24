@@ -26,238 +26,23 @@ import type { Server } from 'node:http';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ServerBuild } from 'react-router';
+import {
+  ADDRESS_ID,
+  DELIVERED_ID,
+  ORDER,
+  ORDER_ID,
+  ORDER_LIST,
+  PHOTO_ID,
+  TULSI_LINE,
+  answers,
+} from './stand-in-api.ts';
 
 process.env.NODE_ENV = 'production';
 // A built website needs a key for its sign-in cookies: a fresh one here.
 process.env['WEB_SESSION_SECRET'] = randomBytes(32).toString('base64url');
 
-// The stand-in for the API: one category with one product, and one
-// subcategory in it with the same product, of one brand (part 15B), or busy
-// when asked to be.
+// The stand-in for the API (stand-in-api.ts), busy when asked to be.
 let busy = false;
-const WELLNESS = { name: 'Wellness', slug: 'wellness', description: null };
-const TEAS = { name: 'Herbal Teas', slug: 'herbal-teas', description: null };
-const BRAND = { name: 'Herbal Works', slug: 'herbal-works' };
-const TULSI = {
-  name: 'Tulsi Drops',
-  slug: 'tulsi-drops',
-  summary: 'Holy basil',
-  fromPriceRupees: 299,
-  imageUrl: 'http://127.0.0.1:3000/media/products/k-small.webp',
-};
-const ADDRESS_ID = '0b6f3c1e-8f3a-4c55-9a51-3c2b1d7e9f10';
-// The order placed at checkout (part 14C).
-const ORDER_ID = '4f7c2a9e-3b1d-4e8a-9c6f-2d5b8e1a7c30';
-const TULSI_LINE = {
-  sku: 'TUL-TEA-100',
-  productName: 'Tulsi Tea',
-  quantity: 100,
-  unit: 'G',
-  packs: 2,
-  mrpRupees: 250,
-  priceRupees: 220,
-  gstRate: 5,
-  lineTotalRupees: 440,
-  gstRupees: 21,
-};
-const ORDER = {
-  id: ORDER_ID,
-  reference: '7KQ2M9XDPA',
-  status: 'PENDING_PAYMENT',
-  holdExpiresAt: '2026-11-07T14:57:38.771Z',
-  createdAt: '2026-11-07T14:42:38.771Z',
-  packedAt: null,
-  shippedAt: null,
-  courierName: null,
-  trackingNumber: null,
-  deliveredAt: null,
-  itemsTotalRupees: 440,
-  itemsGstRupees: 21,
-  deliveryChargeRupees: 49,
-  totalRupees: 489,
-  items: [TULSI_LINE],
-  delivery: {
-    fullName: 'Asha Verma',
-    phone: '9845012345',
-    line1: '12 MG Road',
-    line2: null,
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    pincode: '560001',
-  },
-  payment: null,
-  returnUntil: null,
-  returns: [],
-};
-// An order delivered a day ago, whose packs can be asked back (part 16A),
-// and the photo the API takes for its return.
-const DELIVERED_ID = '9d2e4b7a-1c3f-4a5e-8b6d-0f1e2a3b4c5d';
-const DELIVERED = {
-  ...ORDER,
-  id: DELIVERED_ID,
-  reference: 'R4TW8NHB6C',
-  status: 'DELIVERED',
-  packedAt: '2026-11-08T05:30:00.000Z',
-  shippedAt: '2026-11-08T11:05:00.000Z',
-  courierName: 'Blue Courier',
-  trackingNumber: 'BC1234567890',
-  deliveredAt: '2026-11-10T09:20:00.000Z',
-  payment: { paidAt: '2026-11-07T14:45:00.000Z', refunds: [] },
-  returnUntil: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
-};
-const PHOTO_ID = 'e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b';
-// The customer's orders (part 14D): that order, with what is in it.
-const ORDER_LIST = {
-  orders: [
-    {
-      id: ORDER_ID,
-      reference: ORDER.reference,
-      status: 'PAID',
-      totalRupees: 489,
-      holdExpiresAt: ORDER.holdExpiresAt,
-      createdAt: ORDER.createdAt,
-      firstProductName: 'Tulsi Tea',
-      moreProducts: 1,
-    },
-  ],
-  nextBefore: null,
-};
-const answers: Record<string, unknown> = {
-  '/v1/categories': {
-    categories: [{ ...WELLNESS, subcategories: [TEAS] }],
-  },
-  '/v1/brands': { brands: [BRAND] },
-  '/v1/products': {
-    products: [{ ...TULSI, inStock: true }],
-    total: 1,
-    page: 1,
-    nextPage: null,
-  },
-  '/v1/products/tulsi-drops': {
-    ...TULSI,
-    description: null,
-    ingredients: 'Tulsi leaf extract',
-    usage: null,
-    type: 'AYURVEDIC_MEDICINE',
-    licenceNumber: '25D/123/2015',
-    manufacturerName: 'Herbal Works',
-    manufacturerAddress: 'Mysuru',
-    countryOfOrigin: 'India',
-    category: { name: WELLNESS.name, slug: WELLNESS.slug, parent: null },
-    brand: BRAND,
-    variants: [
-      {
-        sku: 'TUL-30',
-        quantity: 30,
-        unit: 'ML',
-        mrpRupees: 349,
-        priceRupees: 299,
-        inStock: true,
-      },
-    ],
-    images: [
-      {
-        url: 'http://127.0.0.1:3000/media/products/k-large.webp',
-        thumbnailUrl: TULSI.imageUrl,
-        altText: 'Tulsi Drops',
-        width: 1200,
-        height: 1200,
-      },
-    ],
-  },
-  '/v1/categories/wellness/products': {
-    category: { ...WELLNESS, parent: null, subcategories: [TEAS] },
-    products: [TULSI],
-    nextAfter: null,
-  },
-  '/v1/categories/herbal-teas/products': {
-    category: {
-      ...TEAS,
-      parent: { name: WELLNESS.name, slug: WELLNESS.slug },
-      subcategories: [],
-    },
-    products: [TULSI],
-    nextAfter: null,
-  },
-  // A customer signing in (any email and password will do), and who they
-  // are.
-  '/v1/auth/login': {
-    accessToken: 'stand.in.access-token',
-    tokenType: 'Bearer',
-    expiresIn: 900,
-    refreshToken: 'stand-in-refresh-token-0123456789',
-  },
-  '/v1/me': { fullName: 'Asha Verma', email: 'asha@example.com' },
-  // Their one delivery address.
-  '/v1/me/addresses': {
-    addresses: [
-      {
-        id: ADDRESS_ID,
-        fullName: 'Asha Verma',
-        phone: '9845012345',
-        line1: '12 MG Road',
-        line2: null,
-        city: 'Bengaluru',
-        state: 'Karnataka',
-        pincode: '560001',
-        isDefault: true,
-      },
-    ],
-  },
-  // Their cart: one line, two packs (part 14C).
-  '/v1/me/cart': {
-    items: [
-      {
-        product: { name: 'Tulsi Tea', slug: 'tulsi-tea', imageUrl: null },
-        sku: 'TUL-TEA-100',
-        quantity: 100,
-        unit: 'G',
-        mrpRupees: 250,
-        priceRupees: 220,
-        packs: 2,
-        lineTotalRupees: 440,
-        status: 'AVAILABLE',
-      },
-    ],
-    packs: 2,
-    subtotalRupees: 440,
-    mrpTotalRupees: 500,
-  },
-  // Checkout: the cart priced as an order, and the order it places.
-  '/v1/me/checkout': {
-    items: [TULSI_LINE],
-    itemsTotalRupees: 440,
-    itemsGstRupees: 21,
-    deliveryChargeRupees: 49,
-    totalRupees: 489,
-  },
-  '/v1/me/orders': ORDER,
-  [`/v1/me/orders/${ORDER_ID}`]: ORDER,
-  // Paying on Razorpay's page: the Razorpay order the API made, and the
-  // order once the payment is confirmed.
-  [`/v1/me/orders/${ORDER_ID}/payment`]: {
-    reference: ORDER.reference,
-    totalRupees: 489,
-    holdExpiresAt: ORDER.holdExpiresAt,
-    razorpayKeyId: 'rzp_test_ABCDEFGHijkl01',
-    razorpayOrderId: 'order_RB58MiP5SPFYyM',
-  },
-  [`/v1/me/orders/${ORDER_ID}/payment/confirm`]: { ...ORDER, status: 'PAID' },
-  // Cancelling it (part 14D).
-  [`/v1/me/orders/${ORDER_ID}/cancel`]: { ...ORDER, status: 'CANCELLED' },
-  // A return of the delivered order: its photo, then the return (part 16A).
-  [`/v1/me/orders/${DELIVERED_ID}`]: DELIVERED,
-  [`/v1/me/orders/${DELIVERED_ID}/return-photos`]: { id: PHOTO_ID },
-  [`/v1/me/orders/${DELIVERED_ID}/returns`]: DELIVERED,
-  '/v1/auth/register': { message: 'If this email address can be used…' },
-  // Only the privacy policy is published; the rest answer 404.
-  '/v1/policies/privacy': {
-    page: 'privacy',
-    version: 1,
-    body: '## Who we are\n\nA shop.\n\n- One\n- Two',
-    publishedAt: '2026-11-21T10:05:00.000Z',
-  },
-};
 // What the website asked the API, by method and path.
 const asked: string[] = [];
 // The Idempotency-Key each order was placed with.
@@ -408,10 +193,22 @@ async function checkPage(
     "style-src 'self'",
     "require-trusted-types-for 'script'",
     "frame-ancestors 'none'",
+    "worker-src 'self'",
   ]) {
     if (!policy.includes(needed)) {
       problems.push(`${where} the policy lacks ${needed}`);
     }
+  }
+  // One Trusted Types policy, the service worker's, which accepts only its
+  // address (part 21): never a second one, a default one or duplicates.
+  const trustedTypes = policy
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith('trusted-types'));
+  if (trustedTypes.join() !== 'trusted-types herbal-worker') {
+    problems.push(
+      `${where} Trusted Types allows more than the worker's policy: ${trustedTypes.join('; ')}`,
+    );
   }
   for (const script of html.match(/<script\b[^>]*>/g) ?? []) {
     if (!/\bsrc=/.test(script) && !script.includes(`nonce="${nonce}"`)) {
@@ -938,6 +735,100 @@ async function checkCompression(): Promise<void> {
   }
 }
 
+// The service worker (part 21): one classic script under its own policy,
+// checked for a new version on every visit; the offline page; and the
+// header that lets the worker keep a page, only on a page anyone may see,
+// for a visitor who is signed out.
+async function checkWorker(): Promise<void> {
+  const where = 'service worker:';
+  const worker = await fetch(`${base}/sw.js`);
+  const code = await worker.text();
+  if (
+    worker.status !== 200 ||
+    !worker.headers.get('content-type')?.startsWith('text/javascript') ||
+    worker.headers.get('content-security-policy') !==
+      "default-src 'none'; connect-src 'self'" ||
+    worker.headers.get('cache-control') !== 'no-cache' ||
+    /^\s*(import|export)\b/m.test(code) ||
+    !code.includes('herbal-pages-')
+  ) {
+    problems.push(`${where} /sw.js is not served as the worker`);
+  }
+  for (const [path, status, kept] of [
+    ['/', 200, true],
+    ['/products/tulsi-drops', 200, true],
+    ['/privacy', 200, true],
+    ['/offline', 200, false],
+    ['/sign-in', 200, false],
+    ['/products/no-such-product', 404, false],
+  ] as const) {
+    const response = await fetch(`${base}${path}`);
+    await response.arrayBuffer();
+    if (response.status !== status) {
+      problems.push(`${where} ${path} answered ${response.status}`);
+    }
+    if ((response.headers.get('x-herbal-offline') === 'keep') !== kept) {
+      problems.push(
+        `${where} ${path} ${kept ? 'may not' : 'may'} be kept for offline use`,
+      );
+    }
+  }
+}
+
+// Installing the shop as an app (part 21): a page names the manifest, the
+// iPhone's icon and the browser bar's colour in each theme; the manifest
+// and every icon are served as what they are, under the policy for files.
+async function checkInstalling(): Promise<void> {
+  const where = 'installing:';
+  const html = await (await fetch(`${base}/`)).text();
+  for (const needed of [
+    'rel="manifest" href="/manifest.webmanifest"',
+    'rel="apple-touch-icon" href="/apple-touch-icon.png"',
+    'name="theme-color" media="(prefers-color-scheme: light)"',
+    'name="theme-color" media="(prefers-color-scheme: dark)"',
+    'name="apple-mobile-web-app-title" content="Herbal Dot"',
+  ]) {
+    if (!html.includes(needed)) {
+      problems.push(`${where} the home page lacks ${needed}`);
+    }
+  }
+  const response = await fetch(`${base}/manifest.webmanifest`);
+  const manifest = (await response.json()) as { icons: { src: string }[] };
+  const served: [string, string | null, string | null][] = [
+    [
+      '/manifest.webmanifest',
+      response.headers.get('content-type'),
+      response.headers.get('content-security-policy'),
+    ],
+  ];
+  for (const path of [
+    ...manifest.icons.map((icon) => icon.src),
+    '/apple-touch-icon.png',
+    '/favicon.ico',
+  ]) {
+    const icon = await fetch(`${base}${path}`);
+    await icon.arrayBuffer();
+    served.push([
+      path,
+      icon.headers.get('content-type'),
+      icon.headers.get('content-security-policy'),
+    ]);
+  }
+  for (const [path, type, policy] of served) {
+    const expected = path.endsWith('.webmanifest')
+      ? 'application/manifest+json'
+      : path.endsWith('.ico')
+        ? 'image/vnd.microsoft.icon'
+        : 'image/png';
+    if (!type?.startsWith(expected)) {
+      problems.push(`${where} ${path} is served as ${type}, not ${expected}`);
+    }
+    if (policy !== "default-src 'none'; frame-ancestors 'none'") {
+      problems.push(`${where} ${path} is not under the policy for files`);
+    }
+  }
+}
+
 // Signing up through the built website: the form asks the API to make the
 // account and says to check the inbox, without the password. Opening an
 // emailed link asks nothing of the API: only its button does, so a mail
@@ -1008,6 +899,8 @@ try {
   await checkCache(`/reset-password.data?token=${TOKEN}`, 'private, no-store');
   await checkCache('/assets/no-such-file.js', 'no-store');
   await checkCompression();
+  await checkInstalling();
+  await checkWorker();
   // The product's page and its data were both opened by now: the API was
   // asked once, its answer kept (app/api.server.ts).
   const productAsked = asked.filter(

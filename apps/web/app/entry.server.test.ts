@@ -2,7 +2,7 @@
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { RouterContextProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
-import { handleDataRequest } from './entry.server.tsx';
+import { handleDataRequest, mayBeKept } from './entry.server.tsx';
 
 type Args = Parameters<typeof handleDataRequest>[1];
 const DATA = JSON.stringify({ products: Array(200).fill('Tulsi Drops') });
@@ -89,5 +89,56 @@ describe('the data a page asks for as the customer moves on', () => {
     // Still marked, so a cache in between keeps the two apart.
     expect(plain.headers.get('vary')).toBe('Cookie, Accept-Encoding');
     expect(await plain.text()).toBe(DATA);
+  });
+});
+
+describe('a page the service worker may keep for offline use (part 21)', () => {
+  const page = (
+    leaf: string,
+    root: { signedIn: boolean } = { signedIn: false },
+    errors: Record<string, unknown> | null = null,
+  ) =>
+    ({
+      staticHandlerContext: {
+        matches: ['root', 'routes/pages', leaf].map((id) => ({
+          route: { id },
+        })),
+        loaderData: { root },
+        errors,
+      },
+    }) as unknown as Parameters<typeof mayBeKept>[2];
+  const asked = (method = 'GET') =>
+    new Request('http://localhost/', { method });
+
+  it('is one anyone may see, made whole for a visitor who is signed out', () => {
+    for (const leaf of [
+      'routes/home',
+      'routes/shop',
+      'routes/category',
+      'routes/product',
+      'routes/policy',
+    ]) {
+      expect(mayBeKept(asked(), 200, page(leaf))).toBe(true);
+    }
+  });
+
+  it('is never a customer’s, a form, the cart, the account, a failure or a HEAD', () => {
+    expect(
+      mayBeKept(asked(), 200, page('routes/home', { signedIn: true })),
+    ).toBe(false);
+    for (const leaf of [
+      'routes/sign-in',
+      'routes/cart',
+      'routes/checkout',
+      'routes/account',
+      'routes/offline',
+    ]) {
+      expect(mayBeKept(asked(), 200, page(leaf))).toBe(false);
+    }
+    expect(mayBeKept(asked(), 404, page('routes/product'))).toBe(false);
+    expect(
+      mayBeKept(asked(), 200, page('routes/product', undefined, { x: 1 })),
+    ).toBe(false);
+    expect(mayBeKept(asked('HEAD'), 200, page('routes/home'))).toBe(false);
   });
 });

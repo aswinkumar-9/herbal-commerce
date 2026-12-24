@@ -1,3 +1,4 @@
+import { SHOP_CANVAS } from '@herbal/design';
 import { SHOP_FONT_FILES } from '@herbal/design/shop-fonts';
 import { useContext } from 'react';
 import type { ReactNode } from 'react';
@@ -11,14 +12,16 @@ import { unreadCount } from './notifications.server.ts';
 import { sessionMiddleware, sessionOf } from './session.server.ts';
 import { SiteFrame } from './components/SiteFrame.tsx';
 import { ErrorPage } from './components/StatusPages.tsx';
+import { text } from './text/en.ts';
+import { DEVICE_THEME } from './theme.ts';
 
 // Before every page and data request: the customer's sign-in (ADR 0041).
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware];
 
 // What every page needs to know, for the menu: whether a customer is
 // signed in, how many packs their cart holds (part 14C) and how many of
-// their notifications are new (part 18B). Nothing else of the session ever
-// reaches the browser.
+// their notifications are new (part 18B), and when the page was made
+// (part 21). Nothing else of the session ever reaches the browser.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const [packs, unread] = await Promise.all([
     cartPacks(request, context),
@@ -28,6 +31,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     signedIn: sessionOf(context).current !== null,
     cartPacks: packs,
     unread,
+    // A page that comes to life long after this is a copy the service
+    // worker kept (OfflineNotes).
+    madeAt: Date.now(),
   };
 }
 
@@ -44,6 +50,9 @@ export const links: Route.LinksFunction = () => [
     type: 'font/woff2',
     crossOrigin: 'anonymous' as const,
   })),
+  // What a browser needs to install the shop as an app (part 21), and the
+  // icons a tab, the installed app and an iPhone's Home Screen show.
+  { rel: 'manifest', href: '/manifest.webmanifest' },
   { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
   { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
 ];
@@ -58,6 +67,25 @@ export function Layout({ children }: { children: ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
+        {/* The browser's bar in the page's colour, as the device is set;
+            theme.ts follows the switch once the page comes to life. */}
+        <meta
+          name="theme-color"
+          media={DEVICE_THEME.light}
+          content={SHOP_CANVAS.light}
+          data-for="light"
+        />
+        <meta
+          name="theme-color"
+          media={DEVICE_THEME.dark}
+          content={SHOP_CANVAS.dark}
+          data-for="dark"
+        />
+        {/* Added to an iPhone's Home Screen, the shop opens on its own,
+            under its name. The manifest tells every other browser. */}
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content={text.shop.name} />
         {/* The theme's first step, inline under the page's nonce: it runs
             before the page is drawn, with no file to fetch first. The
             browser runs it once, as it reads the page; React leaves it be,

@@ -21,6 +21,7 @@ import { RETURN_FORM_MOST_BYTES } from '../app/returns.ts';
 import {
   CLIENT_IP_HEADER,
   FILE_POLICY,
+  WORKER_POLICY,
   baseHeaders,
 } from '../app/security-headers.ts';
 import { RAZORPAY_RETURN_PATH, paymentReturn } from './payment-return.ts';
@@ -52,7 +53,14 @@ export function createWebsite({
     app.use(devMiddleware);
   }
   if (clientDir) {
-    const filePolicy = (response: Response): void => {
+    const filePolicy = (response: Response, path: string): void => {
+      // The service worker (part 21), as it is or compressed: under its own
+      // policy, and checked for a new version on every visit.
+      if (/[\\/]sw\.js(\.br|\.gz)?$/.test(path)) {
+        response.setHeader('Content-Security-Policy', WORKER_POLICY);
+        response.setHeader('Cache-Control', 'no-cache');
+        return;
+      }
       response.setHeader('Content-Security-Policy', FILE_POLICY);
     };
     // A built file's name holds its content's hash, so it never changes:

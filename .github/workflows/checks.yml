@@ -1,7 +1,8 @@
 # The checks GitHub runs on every pull request and every push to main
 # (part 19, ADR 0056): lint, types, unit tests, formatting and the
 # production builds of the API, the admin console, the website and the
-# design system. Each check runs even when one before it fails, so a single
+# design system, and the website's accessibility in headless Chrome (part
+# 21, ADR 0058). Each check runs even when one before it fails, so a single
 # run shows everything there is to fix. After a merge, the Docker images are
 # built too (part 20, ADR 0057).
 name: Checks
@@ -97,8 +98,12 @@ jobs:
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm --filter web format:check
       - name: Website build, with its types, started under a stand-in API
+        id: web-build
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: pnpm web:build
+      - name: Website accessibility, every page in headless Chrome (axe-core)
+        if: ${{ !cancelled() && steps.web-build.outcome == 'success' }}
+        run: pnpm web:a11y
 
       # The design system
       - name: Design system types
